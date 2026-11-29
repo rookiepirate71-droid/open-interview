@@ -4,7 +4,7 @@ Voice-first placement interview practice for students. Hear a question, answer a
 
 Built for the Inclusive Education track of Scaler × Wispr Flow, Round 2.
 
-- [YouTube demo](https://youtu.be/QLcn2cPai9A)
+- [YouTube demo](https://youtu.be/aJ4vMHBx7dk)
 - [Pitch deck](submission/open-interview-scaler-round-2-pitch.pdf)
 - [Interactive preview](https://open-interview-websi-hsdtagrs.onslate.in/demo.html)
 
