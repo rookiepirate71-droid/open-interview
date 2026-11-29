@@ -1,0 +1,18 @@
+{
+  "id": "adv-004-duplicate-competencies",
+  "kind": "adversarial",
+  "source": "synthetic",
+  "company": "Contoso Synthetic Cloud",
+  "title": "Backend Engineer, API Platform",
+  "category": "backend",
+  "seniority": "senior",
+  "createdAt": "2026-11-01T00:00:00.000Z",
+  "expectedFindings": [
+    "duplicate competency names",
+    "overlapping signals",
+    "taxonomy merge needed",
+    "repeated requirements"
+  ],
+  "warning": "Synthetic fixture for rubric-quality testing. Not a real posting.",
+  "text": "Contoso Synthetic Cloud is hiring a Backend Engineer for our API Platform team. You will design APIs, architect API systems, and own REST API design. Responsibilities include API development, API architecture, API design reviews, and building API services. You will work on microservices, service-oriented architecture, distributed systems, and backend services. Requirements: experience with API design, API architecture, REST API design, API development, microservices, service-oriented architecture, distributed systems, and backend service development. You will also collaborate with frontend engineers on API contracts and API schemas. The role requires strong API design skills and a track record of shipping API platforms."
+}

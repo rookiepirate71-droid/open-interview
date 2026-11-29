@@ -1,0 +1,5 @@
+# Full text stays local; the manifest and adversarial fixtures are tracked.
+jds/
+baseline/
+q05/
+manifest.partial.json

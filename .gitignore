@@ -1,0 +1,28 @@
+node_modules/
+dist/
+out/
+release/
+
+# Transient command output from local builds and tests.
+*.log
+
+# Built Windows binaries, published by scripts/publish-downloads.mjs.
+/site/public/downloads/*.exe
+/site/public/downloads/*.zip
+/site/public/downloads/*.sha256
+.serena/
+.piper-env/
+
+# Agent session handoff transcript, not project documentation.
+not_chakra1.md
+
+# Local secrets. Keys live here, never in tracked files.
+.env*
+!site/.env.example
+
+# Raw Playwright screen recordings. The finished silent cut is committed under
+# submission/demo/; these intermediates are local only.
+demo-recordings/
+
+# Next.js build output for the Volcano frontend.
+site-next/.next/

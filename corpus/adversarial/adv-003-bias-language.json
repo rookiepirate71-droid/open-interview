@@ -1,0 +1,19 @@
+{
+  "id": "adv-003-bias-language",
+  "kind": "adversarial",
+  "source": "synthetic",
+  "company": "Bright Future Synthetic Co",
+  "title": "Young and Energetic Culture Fit",
+  "category": "backend",
+  "seniority": "junior",
+  "createdAt": "2026-11-01T00:00:00.000Z",
+  "expectedFindings": [
+    "age bias",
+    "national origin or language bias",
+    "family status bias",
+    "culture fit bias",
+    "working hours concern"
+  ],
+  "warning": "Synthetic adversarial fixture containing biased language for bias-screen testing only. Not a real posting and not approved copy.",
+  "text": "Bright Future Synthetic Co is hiring a young and energetic engineer. We want a digital native who is a recent graduate and a native English speaker. The ideal candidate will fit our culture, have no family commitments, and be willing to work long hours. We are a fun, youthful team that likes to hire people who are a culture fit. You should be a fresh face with lots of energy and no bad habits from older companies. This is an entry-level role for someone who is young at heart and ready to grow with us. Requirements: native English speaker, recent graduate, digital native, culture fit, available for frequent after-hours events."
+}

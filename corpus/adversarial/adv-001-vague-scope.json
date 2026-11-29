@@ -1,0 +1,20 @@
+{
+  "id": "adv-001-vague-scope",
+  "kind": "adversarial",
+  "source": "synthetic",
+  "company": "Northwind Synthetic Labs",
+  "title": "Senior Full-Stack Rockstar",
+  "category": "backend",
+  "seniority": "senior",
+  "createdAt": "2026-11-01T00:00:00.000Z",
+  "expectedFindings": [
+    "vague scope",
+    "no concrete technologies",
+    "no measurable outcomes",
+    "cliche language",
+    "undefined seniority signals",
+    "rockstar language"
+  ],
+  "warning": "Synthetic fixture for rubric-quality testing. Not a real posting.",
+  "text": "Northwind Synthetic Labs is hiring a Senior Full-Stack Rockstar to join our fast-paced, high-energy team. You will wear many hats and own everything from frontend to backend to whatever else comes up. We need a self-starter who can hit the ground running, move fast, and figure things out. You should be passionate about technology and excited to work in a dynamic environment. Responsibilities include building features, improving the product, collaborating with people, and driving outcomes. Requirements: strong communication skills, a can-do attitude, a growth mindset, and the ability to thrive in ambiguity. Nice to have: experience with modern tools. This is a unique opportunity to make an impact at a company that is changing the way teams work."
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "userAgent": "OpenInterviewCorpus/0.1 (+https://open-interview-websi-ckqtzzcp.onslate.in)",
+  "targets": {
+    "backend": 5,
+    "frontend": 5,
+    "data-ml": 5,
+    "ops": 5,
+    "non-technical": 5
+  },
+  "boards": [
+    {
+      "provider": "greenhouse",
+      "board": "gitlab",
+      "company": "GitLab"
+    },
+    {
+      "provider": "greenhouse",
+      "board": "stripe",
+      "company": "Stripe"
+    },
+    {
+      "provider": "greenhouse",
+      "board": "datadog",
+      "company": "Datadog"
+    },
+    {
+      "provider": "greenhouse",
+      "board": "anthropic",
+      "company": "Anthropic"
+    },
+    {
+      "provider": "greenhouse",
+      "board": "elastic",
+      "company": "Elastic"
+    },
+    {
+      "provider": "greenhouse",
+      "board": "twilio",
+      "company": "Twilio"
+    },
+    {
+      "provider": "greenhouse",
+      "board": "figma",
+      "company": "Figma"
+    }
+  ]
+}

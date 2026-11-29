@@ -1,0 +1,19 @@
+{
+  "id": "adv-002-contradictory-seniority",
+  "kind": "adversarial",
+  "source": "synthetic",
+  "company": "Acme Synthetic Systems",
+  "title": "Entry-Level Principal Engineer Intern",
+  "category": "backend",
+  "seniority": "intern",
+  "createdAt": "2026-11-01T00:00:00.000Z",
+  "expectedFindings": [
+    "contradictory seniority",
+    "impossible experience requirements",
+    "role type conflict",
+    "unclear employment type",
+    "reporting ambiguity"
+  ],
+  "warning": "Synthetic fixture for rubric-quality testing. Not a real posting.",
+  "text": "Acme Synthetic Systems is looking for an Entry-Level Principal Engineer Intern with 0-2 years of experience to lead a team of 20 engineers. The ideal candidate is a recent graduate with a PhD and 10+ years of production experience. You will own the architecture of our distributed platform, mentor senior staff, and also complete a 12-week internship. This is a full-time permanent internship with executive-level scope. Requirements: 0-2 years of experience, 10+ years of experience, PhD required, currently enrolled in a bachelor's program, available to start immediately for a 6-month contract. You will report to the CEO and the intern coordinator."
+}

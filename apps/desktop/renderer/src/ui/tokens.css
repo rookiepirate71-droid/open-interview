@@ -1,0 +1,110 @@
+/*
+ * Design tokens from blueprint section 33.3. The palette is monochrome and
+ * meaning is carried by labels, shape and position, never by colour alone. The
+ * accent exists only for keyboard focus and the recording indicator.
+ */
+:root {
+  color-scheme: dark light;
+
+  --bg: #0b0c0e;
+  --surface: #121316;
+  --line: #26282d;
+  --fg: #e8e9eb;
+  --mute: #8b8f97;
+  --accent: #d9d9d4;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+
+  /* Base sizes, before the candidate's text-size setting is applied. */
+  --text-base-xs: 10px;
+  --text-base-sm: 12px;
+  --text-base-md: 14px;
+  --text-base-lg: 18px;
+  --text-base-xl: 26px;
+  --text-base-display: clamp(30px, 5vw, 46px);
+  --state-scale: 1;
+
+  /* Every step of the type scale carries the text-size setting, so raising it
+     enlarges headings, buttons and labels too, not just body copy. */
+  --text-xs: calc(var(--text-base-xs) * var(--state-scale));
+  --text-sm: calc(var(--text-base-sm) * var(--state-scale));
+  --text-md: calc(var(--text-base-md) * var(--state-scale));
+  --text-lg: calc(var(--text-base-lg) * var(--state-scale));
+  --text-xl: calc(var(--text-base-xl) * var(--state-scale));
+  --text-display: calc(var(--text-base-display) * var(--state-scale));
+
+  --radius: 2px;
+  --transition: 180ms;
+  --measure: 68ch;
+  --panel-width: 420px;
+  --page-width: 720px;
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #f6f6f4;
+    --surface: #ffffff;
+    --line: #d9d9d4;
+    --fg: #15171a;
+    --mute: #62666d;
+    --accent: #15171a;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --line: #d9d9d4;
+  --fg: #15171a;
+  --mute: #62666d;
+  --accent: #15171a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Section 32.3: the candidate can adjust the text size without zooming out. */
+[data-text-size="large"] {
+  --state-scale: 1.125;
+}
+
+[data-text-size="xlarge"] {
+  --state-scale: 1.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition: 0.01ms;
+  }
+}
+
+/* Windows and macOS high-contrast settings get stronger separators and text. */
+@media (prefers-contrast: more) {
+  :root {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --line: #ffffff;
+    --fg: #ffffff;
+    --mute: #d0d0d0;
+    --accent: #ffffff;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --line: #000000;
+    --fg: #000000;
+    --mute: #333333;
+    --accent: #000000;
+  }
+}

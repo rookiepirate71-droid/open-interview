@@ -1,0 +1,136 @@
+{
+  "name": "local-voice-interview-core",
+  "version": "0.1.9",
+  "description": "Local-first voice interviewer that builds a rubric from your own job posting and never records.",
+  "author": "Open Interview",
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "audit:dead-code": "node scripts/audit/dead-code.cjs",
+    "clean": "node scripts/clean.mjs",
+    "clean:build": "node scripts/clean.mjs --build-only",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "package": "electron-vite build && electron-builder --win --x64 --publish never",
+    "package:msi": "electron-vite build && electron-builder --win msi --x64 --publish never",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs",
+    "measure:tts": "node scripts/measure-tts.mjs",
+    "redteam:local": "tsx scripts/red-team-local.ts",
+    "gameday:failover": "tsx scripts/failover-game-day.ts",
+    "benchmark:all": "tsx scripts/benchmark-all.ts",
+    "measure:battery": "tsx scripts/measure-battery-impact.ts",
+    "measure:aec": "tsx scripts/measure-aec-parity.ts",
+    "soak:memory": "tsx scripts/measure-memory-soak.ts",
+    "licenses:generate": "node scripts/generate-notices.mjs",
+    "sbom:generate": "node scripts/generate-sbom.mjs",
+    "checksums:generate": "node scripts/generate-checksums.mjs",
+    "size:check": "node scripts/check-release-size.mjs",
+    "native:check": "node scripts/check-native-modules.mjs",
+    "e2e": "playwright test && pnpm e2e:browser",
+    "e2e:proxy": "playwright test e2e/proxy.spec.ts",
+    "e2e:crash": "playwright test e2e/crash.spec.ts",
+    "e2e:models": "playwright test e2e/models.spec.ts",
+    "e2e:browser": "pnpm --dir site build && playwright test -c playwright.browser.config.ts",
+    "publish:downloads": "node scripts/publish-downloads.mjs",
+    "verify:downloads": "node scripts/verify-downloads.mjs",
+    "verify:seo": "node site/scripts/verify-seo.mjs",
+    "verify:live": "node scripts/verify-live-site.mjs",
+    "e2e:seo": "playwright test -c playwright.seo.config.ts",
+    "record:demo": "node scripts/record-demo.mjs",
+    "security": "node scripts/security/check-electron-hardening.mjs && node scripts/security/check-log-privacy.mjs && node scripts/security/check-process-boundaries.mjs && node scripts/security/check-electron-version.mjs && node scripts/security/check-egress.mjs",
+    "security:artifacts": "node scripts/security/check-no-sourcemaps.mjs && node scripts/security/check-bundle-size.mjs",
+    "security:electronegativity": "node scripts/security/check-electronegativity.mjs",
+    "audit": "pnpm audit --prod --audit-level high",
+    "rubrics:validate": "tsx packages/rubrics/scripts/validateContent.ts",
+    "icon": "pwsh -NoProfile -File scripts/make-icon.ps1",
+    "e2e:desktop": "playwright test e2e/desktop.spec.ts",
+    "e2e:mute": "playwright test e2e/mute.spec.ts",
+    "e2e:providers": "playwright test e2e/providers.spec.ts",
+    "e2e:live": "playwright test e2e/live-gnani.spec.ts",
+    "scan:release": "node scripts/scan-release.mjs",
+    "publish:stratus": "node scripts/publish-stratus.mjs",
+    "release:local": "node scripts/release-local.mjs",
+    "release:plan": "node scripts/release-local.mjs --dry-run"
+  },
+  "build": {
+    "appId": "dev.openinterview.app",
+    "productName": "Open Interview",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/main/**/*",
+      "out/preload/**/*",
+      "out/renderer/**/*",
+      "models.json",
+      "package.json"
+    ],
+    "asar": true,
+    "afterPack": "scripts/apply-fuses.mjs",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "msi",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "open-interview-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "include": "build/installer.nsh",
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Open Interview"
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Open Interview"
+    }
+  },
+  "devDependencies": {
+    "@doyensec/electronegativity": "^1.10.3",
+    "@electron/fuses": "^2.1.3",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "axe-core": "^4.14.0",
+    "electron": "^44.7.0",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.7",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

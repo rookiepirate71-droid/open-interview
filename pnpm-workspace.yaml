@@ -1,0 +1,26 @@
+# pnpm 12 reads build-script approvals from this file.
+#
+# `onlyBuiltDependencies` and `ignoredBuiltDependencies` were removed in pnpm 11
+# and replaced by `allowBuilds`. Leaving the old list in package.json's `pnpm`
+# field therefore approved nothing: every dependency build was skipped and
+# `strictDepBuilds` (default true) failed the implicit pre-script install with
+# ERR_PNPM_IGNORED_BUILDS.
+#
+# A package absent from this map is unreviewed and fails the install, which is
+# the tripwire we want: when pnpm names a new package in "Ignored build scripts",
+# add it here after reading what its script does.
+#
+# `electron` is deliberately absent. 44.7.0 publishes no scripts at all: the
+# binary is downloaded on first require (index.js -> install.js), so approving
+# a build for it would be dead config that auto-approves any script a future
+# electron adds.
+allowBuilds:
+  # Links the platform binary that electron-vite and vitest transform with.
+  esbuild: true
+  # install = `node ./script/select-7z-arch.js`, which picks the 7z that the MSI
+  # target (`pnpm package:msi`) extracts with.
+  electron-winstaller: true
+  # postinstall is a donation notice that swallows its own errors:
+  #   node -e "try{require('./_postinstall')}catch(e){}" || exit 0
+  # Denied on purpose, so it never runs and never returns as unreviewed.
+  es5-ext: false

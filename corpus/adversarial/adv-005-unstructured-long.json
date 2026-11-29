@@ -1,0 +1,20 @@
+{
+  "id": "adv-005-unstructured-long",
+  "kind": "adversarial",
+  "source": "synthetic",
+  "company": "Omni Synthetic Works",
+  "title": "Everything Engineer",
+  "category": "backend",
+  "seniority": "unspecified",
+  "createdAt": "2026-11-01T00:00:00.000Z",
+  "expectedFindings": [
+    "no role clarity",
+    "too many competencies",
+    "duration mismatch",
+    "no prioritization",
+    "unrealistic scope",
+    "mixed functions"
+  ],
+  "warning": "Synthetic fixture for rubric-quality testing. Not a real posting.",
+  "text": "Omni Synthetic Works is hiring an Everything Engineer to do all of the following: build React frontends; design Postgres schemas; write Go services; train machine learning models; manage Kubernetes; run security reviews; write marketing copy; close enterprise deals; provide customer support; prepare financial forecasts; negotiate contracts; design brand assets; run recruitment; manage payroll; write documentation; fix laptops; maintain the office network; plan events; file taxes; and support the CEO. You will also be responsible for the product roadmap, pricing, partnerships, and legal compliance. Requirements: 15+ years of experience in software engineering, sales, marketing, finance, design, and legal; willingness to work across every time zone; ability to context-switch hourly; strong written and verbal communication; a portfolio of shipped products and signed enterprise deals. This role reports to everyone and has no defined scope. We are a small team, so you will wear many hats and do whatever it takes."
+}
