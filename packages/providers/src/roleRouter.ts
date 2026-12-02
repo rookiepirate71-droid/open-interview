@@ -666,6 +666,9 @@ export function createRoutedProviders({
             return adapter.respond(safe, {
               ...options,
               onFirstToken: markFirstToken,
+              ...(candidate.location === "cloud" && options.systemPrompt !== undefined
+                ? { systemPrompt: redactForExternal(options.systemPrompt) }
+                : {}),
               ...(candidate.location === "cloud" && options.directive
                 ? { directive: redactDirective(options.directive) }
                 : {}),

@@ -46,12 +46,13 @@ describe("registerIpcHandlers", () => {
     expect([...channels].sort()).toEqual([...IPC_CHANNEL_VALUES].sort());
   });
 
-  it("declares 42 request channels and three event channels", () => {
-    expect(IPC_CHANNEL_VALUES).toHaveLength(42);
+  it("declares 48 request channels and four event channels", () => {
+    expect(IPC_CHANNEL_VALUES).toHaveLength(48);
     expect(IPC_EVENT_CHANNEL_VALUES).toEqual([
       "rubric:extract-progress",
       "models:download-progress",
       "deep-link:open-session",
+      "duplex:event",
     ]);
   });
 
@@ -151,6 +152,16 @@ describe("registerIpcHandlers", () => {
       electron.listeners.get("voice:benchmark")!(trusted),
     ).rejects.toThrow(/Invalid voice:benchmark request/);
     expect(benchmark).not.toHaveBeenCalled();
+  });
+
+  it("guards and disables experimental duplex start", async () => {
+    electron.listeners.clear();
+    registerIpcHandlers(handlers, policy);
+    const start = electron.listeners.get("duplex:start")!;
+    await expect(start(untrusted, "r1", true)).rejects.toBeInstanceOf(UntrustedSenderError);
+    await expect(start(trusted, "", true)).rejects.toThrow(/Invalid duplex:start request/);
+    await expect(start(trusted, "r1", false)).rejects.toThrow(/Invalid duplex:start request/);
+    await expect(start(trusted, "r1", true)).rejects.toThrow(/unavailable/);
   });
 
   it("guards every registered listener", async () => {

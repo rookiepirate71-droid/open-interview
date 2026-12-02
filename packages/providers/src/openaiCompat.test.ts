@@ -61,6 +61,32 @@ describe("createOpenAiCompatInterviewer", () => {
     expect(payload.response_format?.type).toBe("json_schema");
   });
 
+  it("redacts recognized identifiers in external system prompts", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => completion());
+    const interviewer = createOpenAiCompatInterviewer({
+      baseUrl: "https://api.example.test/v1", model: "test", structuredOutput: "schema", fetcher,
+    });
+    await interviewer.respond([candidate], {
+      systemPrompt: "Use the job context. Contact ada@example.com or +1 555 010 9999.",
+    });
+    const payload = JSON.parse(String(fetcher.mock.calls[0]![1]?.body)) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(payload.messages[0].content).toBe("Use the job context. Contact [email] or [phone].");
+  });
+
+  it("preserves loopback system prompts unless the profile marks a cloud proxy", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => completion());
+    const prompt = "Job contact ada@example.com";
+    const options = { baseUrl: "http://127.0.0.1:4321/v1", model: "test", structuredOutput: "schema" as const, fetcher };
+    await createOpenAiCompatInterviewer(options).respond([candidate], { systemPrompt: prompt });
+    await createOpenAiCompatInterviewer({ ...options, redactSystemPrompt: true }).respond([candidate], { systemPrompt: prompt });
+    const prompts = fetcher.mock.calls.map(([, init]) =>
+      (JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> }).messages[0].content,
+    );
+    expect(prompts).toEqual([prompt, "Job contact [email]"]);
+  });
+
   it("uses the Sarvam api-subscription-key header when requested", async () => {
     const fetcher = vi.fn(
       async (_input: RequestInfo | URL, _init?: RequestInit) => completion(),
@@ -175,6 +201,23 @@ describe("createOpenAiCompatBrain", () => {
     role: "Backend engineer",
     level: "senior",
   };
+
+  it("redacts system prompts for opening retries and scoring", async () => {
+    let attempt = 0;
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
+      expect(body.messages[0].content).toBe("Job [email]; brief [phone].");
+      attempt += 1;
+      if (attempt === 1) return new Response("schema unsupported", { status: 400 });
+      if (attempt === 2) return completion(JSON.stringify({ greeting: "Welcome", question: "Introduce yourself and describe a project" }));
+      return completion(JSON.stringify({ level: "4", evidence: ["cut checkout time"], rationale: "Strong: cut checkout time" }));
+    });
+    const brain = createOpenAiCompatBrain({ baseUrl: "https://api.example.test/v1", model: "test", structuredOutput: "schema", fetcher });
+    const systemPrompt = "Job ada@example.com; brief +1 555 010 9999.";
+    await brain.openingQuestion({ type: "ask", competencyId: "performance", questionSeed: "Describe your work." }, { systemPrompt });
+    await brain.judge(judgeInput, { systemPrompt });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
 
   it("opens with the opening schema and the dynamic system prompt", async () => {
     const fetcher = vi.fn(

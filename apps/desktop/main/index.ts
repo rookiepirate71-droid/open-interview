@@ -7,6 +7,10 @@ import { composeApp } from "./composition";
 import { deepLinkFromArgv, parseDeepLink, registerDeepLinkProtocol } from "./deepLink";
 import { startDevTestServer } from "./devServer";
 import { createHandlers } from "./ipc/handlers";
+import { createExperimentalDuplexGateway } from "./experimentalDuplexGateway";
+import { createExperimentalDuplexSession } from "./experimentalDuplexSession";
+import { createExperimentalDuplexTransport } from "./experimentalDuplexTransport";
+import { loadDeveloperDuplexAsr } from "./experimentalDuplexConfig";
 import { registerIpcHandlers } from "./ipc/register";
 import { createMemoryMonitor } from "./memoryMonitor";
 import { readWindowBounds, saveWindowBounds, type WindowBounds } from "./windowState";
@@ -172,7 +176,17 @@ async function bootstrap(): Promise<void> {
   const target = rendererTarget();
 
   registerAppProtocol(target.rendererDirectory);
-  registerIpcHandlers(handlers, senderPolicyFor(target));
+  const duplexGateway = createExperimentalDuplexGateway({
+    enabled: !app.isPackaged && process.env.OPEN_INTERVIEW_DEV_DUPLEX === "1",
+    loadAsrFactory: () => loadDeveloperDuplexAsr(process.env.OPEN_INTERVIEW_DEV_DUPLEX_ASR),
+    loadRubric: (versionId) => handlers.getRubric(versionId),
+    sequentialActive: async () => servicesReady.interview.turnInProgress() || (await handlers.getLiveSession()).active,
+    createSession: createExperimentalDuplexSession,
+    createTransport: createExperimentalDuplexTransport,
+    openSocket: (url) => new WebSocket(url),
+    serverUrl: "ws://127.0.0.1:8081/ws",
+  });
+  registerIpcHandlers(handlers, senderPolicyFor(target), duplexGateway);
   installPermissionHandler();
   registerDeepLinkProtocol();
   devTestServer = await startDevTestServer(handlers);

@@ -22,6 +22,14 @@ export const IPC_CHANNELS = {
     requestEnd: "voice:request-end",
     end: "voice:end",
   },
+  duplex: {
+    available: "duplex:available",
+    start: "duplex:start",
+    frame: "duplex:frame",
+    interrupt: "duplex:interrupt",
+    resume: "duplex:resume",
+    close: "duplex:close",
+  },
   models: {
     listModelAssets: "models:assets",
     downloadModel: "models:download",
@@ -74,11 +82,13 @@ export const IPC_EVENT_CHANNELS = {
   extractionProgress: "rubric:extract-progress",
   modelDownloadProgress: "models:download-progress",
   deepLinkOpenSession: "deep-link:open-session",
+  duplexEvent: "duplex:event",
 } as const;
 
 /** The flat union of every channel string, for registries and tests. */
 export const IPC_CHANNEL_VALUES: readonly string[] = [
   ...Object.values(IPC_CHANNELS.voice),
+  ...Object.values(IPC_CHANNELS.duplex),
   ...Object.values(IPC_CHANNELS.models),
   ...Object.values(IPC_CHANNELS.rubric),
   ...Object.values(IPC_CHANNELS.sessions),

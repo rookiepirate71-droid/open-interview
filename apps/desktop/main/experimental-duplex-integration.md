@@ -1,0 +1,43 @@
+# Experimental developer duplex preview
+
+This is a developer-only preview, not a completed interview mode. The existing Whisper–Ollama–Piper interview remains the default and cannot run concurrently with the preview. Packaged builds always disable the preview. There is no supplied real streaming ASR plugin, no reliable interviewer transcript, no scoring, and no saved report. The model's rolling text is not proof of what was actually spoken. The session rejects every final answer rather than scoring it against an unverified question.
+
+## Running the preview
+
+1. Run the parent workspace's experimental server on `127.0.0.1:8081` using a real compatible model and its required dependencies. Model inference, latency and hardware have not been validated by these changes.
+2. Provide a **trusted** local ASR plugin as an absolute path to an ES module. This repository supplies no real ASR plugin; the test fixture is not an ASR implementation. The plugin is arbitrary code running in the main process and can access local files and the network. Review and restrict it yourself. The app cannot enforce that it remains local.
+3. In an unpackaged development run only, set `OPEN_INTERVIEW_DEV_DUPLEX=1` and `OPEN_INTERVIEW_DEV_DUPLEX_ASR` to the absolute plugin path before starting Electron. Create and approve a rubric, open Home, read the developer-preview warning, check the per-run consent box and start the preview.
+4. Use Interrupt to clear queued output while keeping input live; Resume advances to a new context version. Stop, focus loss, window destruction, device error, server failure or ASR failure tears the preview down. The negotiated sample rate must be supported by the audio device; no implicit resampling is done.
+
+The loopback server is **unauthenticated** and accessible to other local processes. Do not use private interview data. Private rubric anchors, red flags and source text are not intentionally sent, but the approved question text must also be checked for private material: the adapter cannot detect secrets embedded in public text. Neither the ASR plugin nor local server provides a production security boundary. Audio already handed to the operating system or already heard cannot be retracted.
+
+### ASR plugin contract
+
+The ES module exports `createAsr({sampleRateHz, frameSize})`, returning an object, or a promise for an object, with:
+
+- `onFrame(frame, signal)`: an asynchronous function accepting a mono `Float32Array` of exactly `frameSize` samples and an `AbortSignal`, returning a promise of an array of up to 16 `{kind: "partial" | "final", text: string}` observations. Text is limited to 8,000 characters. The plugin must honor abort, avoid blocking the main event loop, and keep audio and text local. The gateway bounds the backlog and stops the preview on invalid output, overflow or failure.
+- `close()`: releases plugin resources. It is called during teardown; plugin code must cooperate with cancellation.
+
+Partial and final ASR observations remain local observations. Neither advances the server state, clears playback, produces an answer record or invokes the existing evaluator. Explicit interruption advances the version and invalidates output; an accepted state acknowledgement is required before Resume completes. The initial public context expires after 60 seconds. After expiration use Interrupt and Resume to publish a fresh version, or stop the preview.
+
+## Transport and device boundaries
+
+The main process generates the session ID and owns turn and version. It connects the approved question, external protocol transport and ASR plugin through guarded IPC. The renderer connects captured `Float32Array` frames to IPC with a bounded, awaited send and feeds returned frames to deadline-aware output. State changes and expiry clear scheduled output; disconnect and stop release the microphone and close the session. Frames are filtered by session, turn, version and expiration. Client timers and the audio worklet enforce expiry, but scheduling can be delayed and already rendered audio cannot be recalled.
+
+The preview requests browser echo cancellation and fails closed unless its actual microphone track reports `echoCancellation: true` or `all`. A missing or false setting, `remote-only`, an ended or disabled track, multiple tracks, or an explicit browser/capability contradiction prevents startup. A separate probe is not used to authorize the preview. The setting is rechecked before forwarding a completed input frame, before accepting output, and during the periodic stall check; losing it stops the device and reports an error. Optional capability data may be unavailable and is not taken as proof of support. Because checks run outside the audio worklet and a browser setting is not an acoustic measurement, the check cannot guarantee suppression or immediately recall audio already rendered. Real speaker/microphone leakage, feedback and interruption behavior still require target-device testing.
+
+The initial context `accepted` acknowledgement indicates only publication; audio is gated until `injected`. Injection does not prove model adherence. The server rejects browser origins, but other local processes can connect. The preview does not reconnect, persist state, or verify real-time operation.
+
+## Remaining work before a product interview
+
+A production integration needs an authenticated transport and plugin isolation, a validated streaming ASR, exact spoken-question evidence, the existing rubric flow and evaluator, final-answer and transcript policies, report persistence, consent and accessibility review, recovery and reconnect behavior, and end-to-end real-model and device testing. Acoustic interruption, model adherence and latency have not been established.
+
+## Focused checks
+
+From `open-interview`, with Node 22.6+ supporting type stripping and the parent project's Python dependencies installed:
+
+```sh
+node --experimental-strip-types --test apps/desktop/main/experimentalDuplexConfig.test.mjs apps/desktop/main/experimentalDuplexGateway.test.mjs apps/desktop/main/experimentalDuplexSession.test.mjs apps/desktop/main/experimentalDuplexSession.integration.test.mjs apps/desktop/main/experimentalDuplexTransport.test.mjs apps/desktop/main/experimentalDuplexTransport.integration.test.mjs apps/desktop/renderer/duplexPreview.test.mjs apps/desktop/renderer/duplexAudio.test.mjs
+```
+
+The session and transport integration tests use the real local server with a fake engine. The Vitest IPC integration uses fake Electron, ASR, socket and audio devices. These tests do not validate a real model, ASR, microphone, speakers, packaged app or actual latency. Run the server fixture from the `open-interview` directory because it imports the parent workspace's `interview_server.py`.

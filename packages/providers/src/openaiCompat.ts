@@ -30,6 +30,7 @@ import {
   verdictFormat,
 } from "./localPrompts";
 import { providerTimeouts, withTimeout } from "./localTransport";
+import { redactForExternal } from "./roleRouter";
 
 /**
  * One adapter for every provider that speaks the OpenAI chat-completions
@@ -51,6 +52,8 @@ export type OpenAiCompatOptions = {
   /** Sarvam uses `api-subscription-key`; the OpenAI-compatible default is Bearer. */
   apiKeyHeader?: "authorization" | "api-subscription-key";
   structuredOutput: StructuredOutput;
+  /** Redact recognized identifiers from system prompts, even on loopback proxies. */
+  redactSystemPrompt?: boolean;
   fetcher?: typeof fetch;
   timeoutMs?: number;
 };
@@ -148,6 +151,9 @@ type RequestSettings = {
 function createClient(options: OpenAiCompatOptions) {
   const label = options.label?.trim() || "The provider";
   const endpoint = endpointFor(options.baseUrl);
+  const loopback = ["127.0.0.1", "localhost", "[::1]", "::1"].includes(endpoint.hostname);
+  // A non-loopback endpoint is external even if its profile was mislabeled.
+  const redactSystemPrompt = options.redactSystemPrompt === true || !loopback;
   const fetcher = options.fetcher ?? fetch;
   const timeoutMs = options.timeoutMs ?? providerTimeouts.chat;
 
@@ -175,7 +181,11 @@ function createClient(options: OpenAiCompatOptions) {
       headers,
       body: JSON.stringify({
         model: options.model,
-        messages,
+        messages: redactSystemPrompt
+          ? messages.map((message) => message.role === "system"
+              ? { ...message, content: redactForExternal(message.content) }
+              : message)
+          : messages,
         temperature: settings.temperature,
         max_tokens: settings.maxTokens,
         ...(format ? { response_format: format } : {}),
@@ -354,6 +364,9 @@ export function createOpenAiCompatBrain(
         );
         return createGroundedOpeningQuestion(content, client.label);
       } catch (error) {
+        if (signal?.aborted || (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError"))) {
+          throw error;
+        }
         lastError = error;
         if (
           attempt === 2 ||
@@ -400,6 +413,9 @@ export function createOpenAiCompatBrain(
         }
         return validateVerdict(input, parsed);
       } catch (error) {
+        if (signal?.aborted || (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError"))) {
+          throw error;
+        }
         lastError = error;
         if (
           attempt === 2 ||
