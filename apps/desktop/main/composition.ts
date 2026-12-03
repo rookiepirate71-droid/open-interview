@@ -227,6 +227,7 @@ export async function composeApp(userData: string): Promise<AppComposition> {
             ? { apiKeyHeader: "api-subscription-key" as const }
             : {}),
           structuredOutput: profile.capabilities.structuredOutput,
+          redactSystemPrompt: profile.dataLeavesDevice,
           fetcher: systemProxyFetch,
         };
         const interviewerModel = profile.models.interviewer;

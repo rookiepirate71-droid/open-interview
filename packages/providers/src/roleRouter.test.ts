@@ -347,6 +347,37 @@ describe("createRoutedProviders", () => {
     expect(seen[0].content).not.toContain("ada@example.com");
   });
 
+  it("redacts the cloud system prompt while preserving a local fallback prompt", async () => {
+    const prompt = "Job contact ada@example.com; brief phone +1 555 010 9999.";
+    const seen: Array<{ location: string; prompt?: string }> = [];
+    const router = createRoutedProviders({
+      policy: { localOnly: false },
+      candidates: {
+        stt: [candidate("local-whisper", "local", sttAdapter())],
+        llm: [
+          candidate("cloud", "cloud", {
+            async respond(_messages: ConversationMessage[], options: { systemPrompt?: string }) {
+              seen.push({ location: "cloud", prompt: options.systemPrompt });
+              throw new Error("cloud unavailable");
+            },
+          }),
+          candidate("local", "local", {
+            async respond(_messages: ConversationMessage[], options: { systemPrompt?: string }) {
+              seen.push({ location: "local", prompt: options.systemPrompt });
+              return "local reply";
+            },
+          }),
+        ],
+        tts: [candidate("local-piper", "local", ttsAdapter())],
+      },
+    });
+    await expect(router.providers.interviewer.respond([], { systemPrompt: prompt })).resolves.toBe("local reply");
+    expect(seen).toEqual([
+      { location: "cloud", prompt: "Job contact [email]; brief phone [phone]." },
+      { location: "local", prompt },
+    ]);
+  });
+
   it("records which candidate and model handled each stage", async () => {
     const router = createRoutedProviders({
       candidates: {

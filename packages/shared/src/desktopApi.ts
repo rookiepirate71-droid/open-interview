@@ -69,6 +69,11 @@ export type InterviewBrain =
  */
 export type AnswerMode = "voice" | "text";
 
+export type DuplexPreviewIdentity = { sessionId: string; turnId: number; version: number };
+export type DuplexPreviewStart = DuplexPreviewIdentity & { sampleRateHz: number; frameSize: number };
+export type DuplexPreviewChunk = DuplexPreviewIdentity & { pcm: Float32Array; expiresAt: number; expiresAtMs: number };
+export type DuplexPreviewEvent = { type: "clear" | "failure"; sessionId: string };
+
 export type SpokenReply = {
   reply: string;
   audio: Uint8Array;
@@ -247,6 +252,14 @@ export type DesktopApi = {
     candidateBrief?: string,
     answerMode?: AnswerMode,
   ): Promise<SpokenReply>;
+  /** Developer-only preview; requires per-run consent and a trusted ASR plugin. */
+  duplexAvailable?(): Promise<boolean>;
+  startExperimentalDuplex?(rubricVersionId: string, consent: boolean): Promise<DuplexPreviewStart>;
+  duplexFrame?(sessionId: string, frame: Float32Array): Promise<DuplexPreviewChunk | null>;
+  duplexInterrupt?(sessionId: string): Promise<DuplexPreviewIdentity>;
+  duplexResume?(sessionId: string): Promise<DuplexPreviewIdentity>;
+  duplexClose?(sessionId?: string): Promise<boolean>;
+  onDuplexEvent?(listener: (event: DuplexPreviewEvent) => void): () => void;
   submitAudio(audio: Uint8Array): Promise<SpokenReply>;
   submitText(text: string): Promise<SpokenReply>;
   requestEndConfirmation(): Promise<SpokenReply>;
