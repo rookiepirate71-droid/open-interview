@@ -51,6 +51,7 @@ tar -C "$WORK" -czf "$TAR_PATH" "$PKG_STEM"
 if command -v dpkg-deb >/dev/null 2>&1; then
   DEB_ROOT="$WORK/deb"
   mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share/applications"
+  chmod 0755 "$DEB_ROOT" "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share" "$DEB_ROOT/usr/share/applications"
   cp "$BINARY_PATH" "$DEB_ROOT/usr/bin/open-interview-rune"
   chmod 0755 "$DEB_ROOT/usr/bin/open-interview-rune"
   cp "$BUNDLE_DIR/share/applications/open-interview-rune.desktop" \

@@ -38,6 +38,7 @@ qualia: writeup
 - **Cloud System-Prompt Redaction Fix (**`T-069decea6e9e`**, closes **`BUG-03`**)** — Applied pattern redaction to routed cloud and external OpenAI-compatible system prompts while preserving local profiles; 65/65 tests passed (`8ca968f`). [[claim:C-dcb92a5093c1]] [[claim:C-a630081aa8d4]]
 - **Low-RAM (4/8/12/16 GB) & Intel i5/i7 CPU-Constrained Benchmark (**`T-7589494bc29d`**)** — Measured 20 reps/condition on 1/2/4 x86 CPUs (`C-bdc46524810c`, `C-4d2bddf558c7`): `faster-whisper-tiny.en` INT8 p95 767/412/310 ms (695–735 MiB RSS) on 13.12 s audio; Study null-engine loop p95 0.0092–0.0093 ms/frame (90–98 MiB RSS); authored `research/low-ram-cpu-benchmarks.md` with 4/8/12/16 GB lowest-settings profiles.
 - **Full 11/11 **`--with-gpu`** L4 Verification & Signoff (**`T-e714f5cbf046`**, **`T-0ac33d98bf93`**)** — All **11/11 stages passed (0 failed, 0 skipped, 659.08 s, **`run-20261206T151421Z`**)** with atomic JSON/JSONL `run_id` agreement, 11 live stage rows (`C-2a04c81c303d`), 9 fresh run-namespaced L4 GPU rows (`C-58384f314591` rev 4), and `nvidia-smi` confirmed 0 MiB / 0 processes after exit. [[claim:C-852cf3dc2a21]]
+- **Native Rust Rune Desktop App (**`open-interview/rune-desktop`**, **`T-444e5605f90e`**..**`T-1979e1e9b22a`**)** — Built zero-Electron native GPU desktop application pinned to `anomalyco/rune` (`rev cd14bcba`, modeled on `anomalyco/opencode-rune`) with 6 decoupled `#![forbid(unsafe_code)]` crates (`oi-hardware` live CPU/RAM/GPU/disk probe + empirical tier recommender, `oi-vault` 0600 encrypted BYOK vault + fail-closed consent + budget cap + BUG-03 PII redaction, `oi-installer` 1-button SHA-256 verified stack installer, `oi-updater` semver/channel feed + SHA-256 staging + `.bak` rollback swap, `oi-voice-core` 6 locked modes + StudyContainer + admission & unverified-scoring guards + `:8765` gateway bridge, `oi-theme` Brutalist Parchment/Obsidian), 6-screen interactive Rune UI (20/20 tests, 0 clippy warnings, 7/7 headless Lavapipe PNG renders inspected), Linux `.tar.gz`/`.deb` + macOS + Windows packaging scripts, `latest.json` manifest builder, and CI/CD templates (`ci-templates/` + `scripts/install-github-workflows.sh`, needed because OAuth token lacks `workflow` scope). [[claim:C-57b6baf7e40c]] [[claim:C-1b7812f38213]] [[claim:C-3feb1c94062d]] [[claim:C-743d4093e927]]
 
 ---
 
@@ -83,8 +84,8 @@ qualia: writeup
 
 ## Failed / Ruled-Out Tasks (Archived)
 
-- `T-534a5ab91864`** — Cap GPU with offload (Failed / Ruled Out):** Upstream CPU offload dispatched before checkpoint load [[claim:C-232a976042e4]] and crashed on meta tensors during warmup after order repair [[claim:C-e09143f1669e]]; superseded by CPU-first NF4 main-transformer quantization (`T-518d2ef70531`, `T-7c1bf6d3c5a5`).
-- `T-bf5e1177415f`** — Initial Desktop Voice Bridge (Failed / Superseded):** Replaced by opt-in streaming desktop bridge (`T-adff15a95bc9`, `T-3e39273c2cea`, `T-96425361472a`, `T-8003fef7e0b5`).
+- `T-534a5ab91864`\*\* — Cap GPU with offload (Failed / Ruled Out):\*\* Upstream CPU offload dispatched before checkpoint load [[claim:C-232a976042e4]] and crashed on meta tensors during warmup after order repair [[claim:C-e09143f1669e]]; superseded by CPU-first NF4 main-transformer quantization (`T-518d2ef70531`, `T-7c1bf6d3c5a5`).
+- `T-bf5e1177415f`\*\* — Initial Desktop Voice Bridge (Failed / Superseded):\*\* Replaced by opt-in streaming desktop bridge (`T-adff15a95bc9`, `T-3e39273c2cea`, `T-96425361472a`, `T-8003fef7e0b5`).
 
 ---
 
