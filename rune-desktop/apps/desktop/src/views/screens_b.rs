@@ -537,7 +537,18 @@ pub fn updates_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                         .mono()
                         .build(k),
                 )
-                .child(row().gap(8.0).child(auto_btn).child(check_btn)),
+                .child(row().gap(8.0).child(auto_btn).child(check_btn).children(
+                    matches!(s.updater_state, UpdaterState::Available(_)).then(|| {
+                        action_button(
+                            "install-update",
+                            "Download & Install Update",
+                            true,
+                            p,
+                            hair,
+                            |st| st.spawn_install_available_update(),
+                        )
+                    }),
+                )),
         )
         .child(kv_row("Installed Version", format!("v{APP_VERSION}"), p))
         .child(kv_row(

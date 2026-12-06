@@ -6,7 +6,8 @@ use oi_installer::{
 };
 use oi_updater::{
     DEFAULT_RELEASE_FEED_URL, ReleaseChannel, UpdateDecision, UpdaterState, check_remote_feed,
-    current_target_triple,
+    current_target_triple, download_and_stage_update, extract_binary_from_archive,
+    swap_binary_with_rollback,
 };
 use oi_vault::{AuthorizationDecision, ByokVault, ProviderId, redact_for_cloud_prompt};
 use oi_voice_core::{
@@ -305,6 +306,70 @@ impl AppState {
                 }
                 Ok(UpdateDecision::InvalidManifest(msg)) | Err(msg) => {
                     s.updater_state = UpdaterState::Error(msg);
+                }
+            });
+        });
+    }
+
+    pub fn spawn_install_available_update(&mut self) {
+        let offer = match &self.updater_state {
+            UpdaterState::Available(offer) => offer.clone(),
+            _ => return,
+        };
+        let Some(handle) = self.app_handle.clone() else {
+            return;
+        };
+        let ver = offer.version.clone();
+        self.updater_state = UpdaterState::Downloading {
+            version: ver.clone(),
+            bytes_done: 0,
+            bytes_total: offer.artifact.size_bytes,
+        };
+        self.status_toast = format!("Downloading & SHA-256 verifying v{ver}...");
+        let staging_dir = std::env::temp_dir().join("open-interview-rune-updates");
+        let _ = rune::task::spawn("oi-updater-install", move || {
+            let h_prog = handle.clone();
+            let v_prog = ver.clone();
+            let staged = download_and_stage_update(&offer, &staging_dir, move |done, total| {
+                let v = v_prog.clone();
+                h_prog.update(move |s, _| {
+                    s.updater_state = UpdaterState::Downloading {
+                        version: v,
+                        bytes_done: done,
+                        bytes_total: total,
+                    };
+                });
+            });
+            let result = staged.and_then(|archive| {
+                let extract_dir = staging_dir.join(format!("extract-{ver}"));
+                let bin_name = if cfg!(windows) {
+                    "open-interview-rune.exe"
+                } else {
+                    "open-interview-rune"
+                };
+                let extracted = extract_binary_from_archive(
+                    &archive,
+                    &offer.artifact.archive_kind,
+                    &extract_dir,
+                    bin_name,
+                )?;
+                let current_exe = std::env::current_exe()
+                    .map_err(|e| format!("resolve current_exe failed: {e}"))?;
+                let _backup = swap_binary_with_rollback(&current_exe, &extracted)?;
+                Ok(current_exe)
+            });
+            handle.update(move |s, _| match result {
+                Ok(path) => {
+                    s.updater_state = UpdaterState::ReadyToRestart {
+                        version: ver.clone(),
+                        staged_path: path,
+                    };
+                    s.status_toast =
+                        format!("Update v{ver} verified & swapped; restart to launch.");
+                }
+                Err(msg) => {
+                    s.updater_state = UpdaterState::Error(msg.clone());
+                    s.status_toast = msg;
                 }
             });
         });

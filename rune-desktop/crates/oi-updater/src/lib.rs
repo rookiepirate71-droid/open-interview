@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 pub const DEFAULT_RELEASE_FEED_URL: &str =
     "https://github.com/rookiepirate71-droid/open-interview/releases/latest/download/latest.json";
@@ -333,6 +334,183 @@ pub fn swap_binary_with_rollback(
         let _ = fs::set_permissions(target_exe, fs::Permissions::from_mode(0o755));
     }
     Ok(backup)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppliedUpdate {
+    pub version: String,
+    pub target: String,
+    pub sha256: String,
+    pub staged_archive: PathBuf,
+    pub replaced_exe: PathBuf,
+    pub backup_exe: PathBuf,
+}
+
+/// Downloads an offered update archive over HTTP(S) and verifies its SHA-256 digest before staging.
+pub fn download_and_stage_update<F: FnMut(u64, u64)>(
+    offer: &UpdateOffer,
+    staging_dir: &Path,
+    on_progress: F,
+) -> Result<PathBuf, String> {
+    let resp = ureq::get(&offer.artifact.url)
+        .call()
+        .map_err(|e| format!("Download update {} failed: {e}", offer.artifact.url))?;
+    let reader = resp.into_body().into_reader();
+    stage_verified_payload(reader, &offer.artifact, staging_dir, on_progress)
+}
+
+/// Extracts `binary_name` from a verified `tar.gz`, `zip`, or `raw` update archive.
+pub fn extract_binary_from_archive(
+    archive_path: &Path,
+    archive_kind: &str,
+    extract_dir: &Path,
+    binary_name: &str,
+) -> Result<PathBuf, String> {
+    if archive_kind == "raw" {
+        return Ok(archive_path.to_path_buf());
+    }
+    if extract_dir.exists() {
+        let _ = fs::remove_dir_all(extract_dir);
+    }
+    fs::create_dir_all(extract_dir).map_err(|e| format!("create extract dir failed: {e}"))?;
+
+    match archive_kind {
+        "tar.gz" => {
+            let out = Command::new("tar")
+                .args([
+                    "-xzf",
+                    &archive_path.to_string_lossy(),
+                    "-C",
+                    &extract_dir.to_string_lossy(),
+                ])
+                .output()
+                .map_err(|e| format!("failed invoking tar: {e}"))?;
+            if !out.status.success() {
+                return Err(format!(
+                    "tar extraction failed: {}",
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ));
+            }
+        }
+        "zip" => {
+            #[cfg(windows)]
+            let out = Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    &format!(
+                        "Expand-Archive -Force -Path '{}' -DestinationPath '{}'",
+                        archive_path.display(),
+                        extract_dir.display()
+                    ),
+                ])
+                .output()
+                .map_err(|e| format!("failed invoking Expand-Archive: {e}"))?;
+            #[cfg(not(windows))]
+            let out = Command::new("unzip")
+                .args([
+                    "-o",
+                    &archive_path.to_string_lossy(),
+                    "-d",
+                    &extract_dir.to_string_lossy(),
+                ])
+                .output()
+                .map_err(|e| format!("failed invoking unzip: {e}"))?;
+            if !out.status.success() {
+                return Err(format!(
+                    "zip extraction failed: {}",
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ));
+            }
+        }
+        other => return Err(format!("Unsupported archive kind: {other}")),
+    }
+
+    find_file_recursive(extract_dir, binary_name).ok_or_else(|| {
+        format!(
+            "Extracted archive {} did not contain expected binary '{binary_name}'",
+            archive_path.display()
+        )
+    })
+}
+
+fn find_file_recursive(dir: &Path, filename: &str) -> Option<PathBuf> {
+    let entries = fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_file() && p.file_name().and_then(|n| n.to_str()) == Some(filename) {
+            return Some(p);
+        }
+        if p.is_dir()
+            && let Some(found) = find_file_recursive(&p, filename)
+        {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// Complete end-to-end self-update: fetch manifest, verify semver/channel, download archive,
+/// verify SHA-256, extract binary, and atomically swap `target_exe` keeping `<target_exe>.bak`.
+pub fn apply_update_from_feed<F: FnMut(u64, u64)>(
+    feed_url: &str,
+    current_version: &str,
+    channel: ReleaseChannel,
+    target_exe: &Path,
+    staging_dir: &Path,
+    on_progress: F,
+) -> Result<AppliedUpdate, String> {
+    let decision = check_remote_feed(feed_url, current_version, channel)?;
+    let offer = match decision {
+        UpdateDecision::Available(offer) => offer,
+        UpdateDecision::UpToDate { current, latest } => {
+            return Err(format!(
+                "Already up to date (current {current}, latest {latest})"
+            ));
+        }
+        UpdateDecision::ChannelFiltered {
+            subscribed,
+            manifest,
+        } => {
+            return Err(format!(
+                "Update filtered by channel (subscribed {}, feed {})",
+                subscribed.label(),
+                manifest.label()
+            ));
+        }
+        UpdateDecision::UnsupportedTarget { target } => {
+            return Err(format!("No target artifact in manifest for {target}"));
+        }
+        UpdateDecision::UpdaterTooOld { current, required } => {
+            return Err(format!(
+                "Updater {current} older than minimum required {required}"
+            ));
+        }
+        UpdateDecision::InvalidManifest(msg) => return Err(msg),
+    };
+
+    let staged_archive = download_and_stage_update(&offer, staging_dir, on_progress)?;
+    let extract_dir = staging_dir.join(format!("extract-{}", offer.version));
+    let bin_name = if cfg!(windows) {
+        "open-interview-rune.exe"
+    } else {
+        "open-interview-rune"
+    };
+    let extracted_bin = extract_binary_from_archive(
+        &staged_archive,
+        &offer.artifact.archive_kind,
+        &extract_dir,
+        bin_name,
+    )?;
+    let backup_exe = swap_binary_with_rollback(target_exe, &extracted_bin)?;
+    Ok(AppliedUpdate {
+        version: offer.version,
+        target: offer.target,
+        sha256: offer.artifact.sha256,
+        staged_archive,
+        replaced_exe: target_exe.to_path_buf(),
+        backup_exe,
+    })
 }
 
 fn is_valid_sha256_hex(s: &str) -> bool {

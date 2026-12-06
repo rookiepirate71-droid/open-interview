@@ -71,7 +71,89 @@ fn st_save_key(s: &mut AppState, prov: oi_vault::ProviderId, draft: &str) -> boo
     }
 }
 
+fn parse_cli_flag(args: &[String], flag: &str) -> Option<String> {
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == flag {
+            return args.get(i + 1).cloned();
+        }
+        if let Some(rest) = args[i].strip_prefix(&format!("{flag}=")) {
+            return Some(rest.to_string());
+        }
+        i += 1;
+    }
+    None
+}
+
+fn maybe_handle_headless_cli() -> bool {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        let ver = std::env::var("OPEN_INTERVIEW_RUNE_VERSION_LABEL")
+            .unwrap_or_else(|_| state::APP_VERSION.to_string());
+        println!(
+            "open-interview-rune {ver} ({})",
+            oi_updater::current_target_triple()
+        );
+        return true;
+    }
+    if let Some(feed_url) = parse_cli_flag(&args, "--self-update-from") {
+        let current_ver = parse_cli_flag(&args, "--current-version")
+            .unwrap_or_else(|| state::APP_VERSION.to_string());
+        let channel = match parse_cli_flag(&args, "--channel")
+            .unwrap_or_else(|| "stable".to_string())
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "beta" => oi_updater::ReleaseChannel::Beta,
+            "nightly" => oi_updater::ReleaseChannel::Nightly,
+            _ => oi_updater::ReleaseChannel::Stable,
+        };
+        let target_exe = match parse_cli_flag(&args, "--target-exe") {
+            Some(p) => std::path::PathBuf::from(p),
+            None => match std::env::current_exe() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("Failed resolving current executable: {e}");
+                    std::process::exit(2);
+                }
+            },
+        };
+        let staging_dir = parse_cli_flag(&args, "--staging-dir")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::env::temp_dir().join("open-interview-rune-self-update"));
+
+        match oi_updater::apply_update_from_feed(
+            &feed_url,
+            &current_ver,
+            channel,
+            &target_exe,
+            &staging_dir,
+            |_, _| {},
+        ) {
+            Ok(applied) => {
+                println!(
+                    "{{\"status\":\"updated\",\"version\":\"{}\",\"target\":\"{}\",\"sha256\":\"{}\",\"replaced_exe\":\"{}\",\"backup_exe\":\"{}\"}}",
+                    applied.version,
+                    applied.target,
+                    applied.sha256,
+                    applied.replaced_exe.display(),
+                    applied.backup_exe.display(),
+                );
+            }
+            Err(e) => {
+                eprintln!("Self-update failed: {e}");
+                std::process::exit(1);
+            }
+        }
+        return true;
+    }
+    false
+}
+
 fn main() {
+    if maybe_handle_headless_cli() {
+        return;
+    }
     let spec = AppSpec::<AppState> {
         min_size: Some((960.0, 620.0)),
         on_key: Some(on_key),
