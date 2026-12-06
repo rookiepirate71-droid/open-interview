@@ -373,9 +373,34 @@ describe("createRoutedProviders", () => {
     });
     await expect(router.providers.interviewer.respond([], { systemPrompt: prompt })).resolves.toBe("local reply");
     expect(seen).toEqual([
-      { location: "cloud", prompt: "Job contact [email]; brief phone [phone]." },
+      { location: "cloud", prompt: "Job contact [email]; brief phone +[phone]." },
       { location: "local", prompt },
     ]);
+  });
+
+  it("does not start a fallback after the caller cancels the cloud request", async () => {
+    const controller = new AbortController();
+    let localCalls = 0;
+    const router = createRoutedProviders({
+      policy: { localOnly: false },
+      candidates: {
+        stt: [],
+        llm: [
+          candidate("cloud", "cloud", {
+            async respond() {
+              controller.abort();
+              controller.signal.throwIfAborted();
+              return "unreachable";
+            },
+          }),
+          candidate("local", "local", llmAdapter("local reply", () => { localCalls += 1; })),
+        ],
+        tts: [],
+      },
+    });
+    await expect(router.providers.interviewer.respond([], { signal: controller.signal }))
+      .rejects.toMatchObject({ name: "AbortError" });
+    expect(localCalls).toBe(0);
   });
 
   it("records which candidate and model handled each stage", async () => {

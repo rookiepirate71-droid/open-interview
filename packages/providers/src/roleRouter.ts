@@ -675,6 +675,7 @@ export function createRoutedProviders({
             });
           },
           {
+            failover: () => !options.signal?.aborted,
             tokens: (reply) =>
               estimateTokens(
                 messages.map((message) => message.content).join(" ") + reply,

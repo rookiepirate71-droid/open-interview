@@ -628,7 +628,7 @@ export async function composeApp(userData: string): Promise<AppComposition> {
             systemPrompt,
           });
         } catch (error) {
-          if (!brain.fallbackModel) {
+          if (signal?.aborted || !brain.fallbackModel) {
             throw error;
           }
           console.warn(

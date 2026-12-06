@@ -72,7 +72,7 @@ describe("createOpenAiCompatInterviewer", () => {
     const payload = JSON.parse(String(fetcher.mock.calls[0]![1]?.body)) as {
       messages: Array<{ role: string; content: string }>;
     };
-    expect(payload.messages[0].content).toBe("Use the job context. Contact [email] or [phone].");
+    expect(payload.messages[0].content).toBe("Use the job context. Contact [email] or +[phone].");
   });
 
   it("preserves loopback system prompts unless the profile marks a cloud proxy", async () => {
@@ -206,7 +206,7 @@ describe("createOpenAiCompatBrain", () => {
     let attempt = 0;
     const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-      expect(body.messages[0].content).toBe("Job [email]; brief [phone].");
+      expect(body.messages[0].content).toBe("Job [email]; brief +[phone].");
       attempt += 1;
       if (attempt === 1) return new Response("schema unsupported", { status: 400 });
       if (attempt === 2) return completion(JSON.stringify({ greeting: "Welcome", question: "Introduce yourself and describe a project" }));
@@ -217,6 +217,30 @@ describe("createOpenAiCompatBrain", () => {
     await brain.openingQuestion({ type: "ask", competencyId: "performance", questionSeed: "Describe your work." }, { systemPrompt });
     await brain.judge(judgeInput, { systemPrompt });
     expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(["opening", "scoring"] as const)("does not retry a timed-out %s request", async (stage) => {
+    const keepAlive = setTimeout(() => {}, 100);
+    const fetcher = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init!.signal!;
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      }),
+    );
+    const brain = createOpenAiCompatBrain({
+      baseUrl: "https://api.example.test/v1", model: "test", structuredOutput: "schema", fetcher, timeoutMs: 10,
+    });
+    const options = { systemPrompt: "Job ada@example.com" };
+    try {
+      const result = stage === "opening"
+        ? brain.openingQuestion({ type: "ask", competencyId: "performance", questionSeed: "Describe your work." }, options)
+        : brain.judge(judgeInput, options);
+      await expect(result).rejects.toMatchObject({ name: "TimeoutError" });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(String(fetcher.mock.calls[0]![1]?.body)).not.toContain("ada@example.com");
+    } finally {
+      clearTimeout(keepAlive);
+    }
   });
 
   it("opens with the opening schema and the dynamic system prompt", async () => {

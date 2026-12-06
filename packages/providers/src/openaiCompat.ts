@@ -176,6 +176,8 @@ function createClient(options: OpenAiCompatOptions) {
     const format = withFormat
       ? responseFormat(options.structuredOutput, spec)
       : undefined;
+    const requestSignal = withTimeout(signal, timeoutMs);
+    requestSignal.throwIfAborted();
     const response = await fetcher(endpoint, {
       method: "POST",
       headers,
@@ -190,13 +192,16 @@ function createClient(options: OpenAiCompatOptions) {
         max_tokens: settings.maxTokens,
         ...(format ? { response_format: format } : {}),
       }),
-      signal: withTimeout(signal, timeoutMs),
+      signal: requestSignal,
       redirect: "error",
     });
     if (!response.ok) {
-      throw await requestError(response, label);
+      const error = await requestError(response, label);
+      requestSignal.throwIfAborted();
+      throw error;
     }
     const body: unknown = await response.json().catch(() => undefined);
+    requestSignal.throwIfAborted();
     const content =
       typeof body === "object" && body !== null && "choices" in body
         ? (body as { choices?: Array<{ message?: { content?: unknown } }> })
