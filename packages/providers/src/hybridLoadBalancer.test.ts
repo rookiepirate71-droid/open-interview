@@ -89,6 +89,25 @@ describe("HybridLoadBalancer", () => {
     expect(first).toHaveBeenCalledTimes(2); await flush(); s.close();
   });
 
+  it("does not let a pre-open success bypass the cooldown and prefers local over cloud", async () => {
+    vi.useFakeTimers();
+    const slow = deferred<string>(), trial = deferred<string>();
+    const local = vi.fn().mockImplementationOnce(() => slow.promise).mockRejectedValueOnce(new Error("fail")).mockImplementationOnce(() => trial.promise);
+    const cloud = vi.fn(async () => "cloud");
+    const s = scheduler([candidate("c", cloud, { location: "cloud", maxChargeMicros: 1 }), candidate("a", local, { concurrency: 2 })]);
+    s.openSession({ id: "s", approvedResidencies: ["eu"], cloudConsent: true, maxCloudRequestMicros: 1, maxCloudSessionMicros: 2 });
+    const work = request("s", { publicCloudPayload: { publicText: "public" } });
+    const old = s.submit(work);
+    await expect(s.submit(work)).rejects.toMatchObject({ code: "provider-failed" });
+    slow.resolve("old success"); await old; await flush();
+    expect(await s.submit(work)).toBe("cloud"); await flush();
+    vi.advanceTimersByTime(100);
+    const recovering = s.submit(work);
+    expect(await s.submit(work)).toBe("cloud");
+    expect(local).toHaveBeenCalledTimes(3);
+    trial.resolve("recovered"); expect(await recovering).toBe("recovered"); await flush(); s.close();
+  });
+
   it("pins and serializes a stream, without migrating after failure or unhealthiness", async () => {
     const held = deferred<string>();
     const a = vi.fn().mockImplementationOnce(() => held.promise).mockRejectedValueOnce(new Error("down"));

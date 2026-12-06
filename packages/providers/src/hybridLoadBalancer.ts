@@ -143,24 +143,27 @@ export class HybridLoadBalancer {
     if (this.closed || this.draining) return;
     this.draining = true;
     try {
-    if (this.wake) { clearTimeout(this.wake); this.wake = undefined; }
-    while (this.queue.length) {
-      const p = this.queue[0];
-      if (p.request.deadlineMs <= Date.now()) { this.cancel(p, "deadline"); continue; }
-      const matching = this.candidates.filter(c => this.eligible(p, c));
-      if (!matching.length) { this.cancel(p, "unavailable"); continue; }
-      if (p.request.streamId && p.session.activeStreams.has(p.request.streamId)) return;
-      const now = Date.now();
-      const state = matching.find(c => c.healthy && c.active < c.candidate.concurrency && !c.halfOpen && c.openUntil <= now);
-      if (!state) {
-        const next = matching.filter(c => c.healthy && c.openUntil > now).map(c => c.openUntil);
-        if (next.length) this.wake = setTimeout(() => this.drain(), Math.min(...next) - now);
-        return;
+      if (this.wake) { clearTimeout(this.wake); this.wake = undefined; }
+      while (this.queue.length && !this.closed) {
+        const p = this.queue[0];
+        const now = Date.now();
+        if (p.request.deadlineMs <= now) { this.cancel(p, "deadline"); continue; }
+        const matching = this.candidates.filter(c => this.eligible(p, c));
+        if (!matching.length) { this.cancel(p, "unavailable"); continue; }
+        if (p.request.streamId && p.session.activeStreams.has(p.request.streamId)) return;
+        const ready = matching.filter(c => c.healthy && !c.halfOpen && (c.openUntil ? c.openUntil <= now && c.active === 0 : c.active < c.candidate.concurrency));
+        const state = ready.find(c => c.candidate.location === "local") ?? ready[0];
+        if (!state) {
+          const next = matching.filter(c => c.healthy && c.openUntil > now).map(c => c.openUntil);
+          if (next.length) this.wake = setTimeout(() => this.drain(), Math.min(...next) - now);
+          return;
+        }
+        this.queue.shift();
+        this.start(p, state);
       }
-      this.queue.shift();
-      this.start(p, state);
+    } finally {
+      this.draining = false;
     }
-    } finally { this.draining = false; }
   }
 
   private start(p: Pending, state: CandidateState): void {
@@ -171,12 +174,15 @@ export class HybridLoadBalancer {
     if (c.location === "cloud") p.session.spent += c.maxChargeMicros!;
     const payload = c.location === "local" ? p.request.localPayload : { publicText: p.request.publicCloudPayload!.publicText };
     Promise.resolve().then(() => {
+      if (p.request.deadlineMs <= Date.now()) this.cancel(p, "deadline");
       if (p.controller.signal.aborted) throw new HybridError("cancelled");
       return c.run(payload, p.controller.signal);
     }).then(value => {
-      if (!p.controller.signal.aborted) { state.failures = 0; state.openUntil = 0; }
+      if (p.request.deadlineMs <= Date.now()) this.cancel(p, "deadline");
+      if (!p.controller.signal.aborted && (!state.openUntil || state.halfOpen)) { state.failures = 0; state.openUntil = 0; }
       if (!p.settled) { p.settled = true; clearTimeout(p.timer); p.request.signal?.removeEventListener("abort", p.onAbort); p.resolve(value); }
     }, () => {
+      if (p.request.deadlineMs <= Date.now()) this.cancel(p, "deadline");
       if (!p.controller.signal.aborted) {
         state.failures++;
         if (state.halfOpen || state.failures >= this.options.failureThreshold) state.openUntil = Date.now() + this.options.cooldownMs;
