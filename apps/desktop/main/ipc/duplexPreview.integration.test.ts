@@ -20,7 +20,7 @@ const fake = vi.hoisted(() => ({
 vi.mock("electron", () => ({
   ipcMain: { handle(channel: string, listener: (event: unknown, ...args: unknown[]) => Promise<unknown>) { fake.handlers.set(channel, listener); } },
   ipcRenderer: {
-    invoke(channel: string, ...args: unknown[]) { return fake.handlers.get(channel)!({ senderFrame: { url: "http://127.0.0.1:5173/", parent: null }, sender: fake.sender }, ...args); },
+    invoke(channel: string, ...args: unknown[]) { return fake.handlers.get(channel)!({ senderFrame: { url: "http://127.0.0.1:5173/", parent: null, send: fake.sender.send }, sender: fake.sender }, ...args); },
     on(channel: string, listener: (...args: unknown[]) => void) { fake.listeners.set(channel, [...(fake.listeners.get(channel) ?? []), listener]); },
     removeListener(channel: string, listener: (...args: unknown[]) => void) { fake.listeners.set(channel, (fake.listeners.get(channel) ?? []).filter((item) => item !== listener)); },
   },
@@ -82,8 +82,8 @@ describe("developer duplex preview", () => {
     });
     const started = await preview.start("r", true);
     await audioOptions!.onFrame(Float32Array.of(0, 0));
-    await audioOptions!.onFrame(Float32Array.of(0, 0));
-    expect(sent.length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(Array.from(sent[0])).toEqual([0.25, -0.5]);
     expect(observations.length).toBeGreaterThan(0);
     expect(started.sessionId).toBeTruthy();
     await preview.interrupt();

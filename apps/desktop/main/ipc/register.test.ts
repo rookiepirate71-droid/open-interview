@@ -46,8 +46,8 @@ describe("registerIpcHandlers", () => {
     expect([...channels].sort()).toEqual([...IPC_CHANNEL_VALUES].sort());
   });
 
-  it("declares 48 request channels and four event channels", () => {
-    expect(IPC_CHANNEL_VALUES).toHaveLength(48);
+  it("declares 50 request channels and four event channels", () => {
+    expect(IPC_CHANNEL_VALUES).toHaveLength(50);
     expect(IPC_EVENT_CHANNEL_VALUES).toEqual([
       "rubric:extract-progress",
       "models:download-progress",

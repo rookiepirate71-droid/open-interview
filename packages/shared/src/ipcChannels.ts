@@ -26,6 +26,8 @@ export const IPC_CHANNELS = {
     available: "duplex:available",
     start: "duplex:start",
     frame: "duplex:frame",
+    subscribeOutput: "duplex:subscribe-output",
+    ackOutput: "duplex:ack-output",
     interrupt: "duplex:interrupt",
     resume: "duplex:resume",
     close: "duplex:close",

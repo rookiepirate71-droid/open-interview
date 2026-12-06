@@ -19,6 +19,7 @@ type Options = Identity & {
   onFailure: (reason: string) => void;
   onStateAck?: (state: Identity) => void;
   onContextAck?: (ack: Identity & { status: string; frames: number | null }) => void;
+  onOutputReady?: () => void;
   /** A rolling estimate, never a final transcript or proof of spoken content. */
   onModelText?: (text: ModelText) => void;
   onPartialObservation?: (observation: Identity & { text: string }) => void;
@@ -191,6 +192,7 @@ export function createExperimentalDuplexTransport(options: Options) {
           }
           output.push(samples);
           queuedSamples += samples.length;
+          options.onOutputReady?.();
         } else if (payload.type === "model_text") {
           if (payload.final !== false || typeof payload.text !== "string" || payload.text.length > 8192) throw new Error("invalid model text");
           if (allowed(payload) && context) options.onModelText?.({ sessionId: options.sessionId, turnId, version, text: payload.text, final: false, expiresAt: context.expiresAt });

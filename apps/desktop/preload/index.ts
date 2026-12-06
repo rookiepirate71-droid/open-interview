@@ -134,6 +134,10 @@ const desktopApi: DesktopApi = {
     ipcRenderer.invoke("duplex:start" satisfies IpcChannel<"duplex", "start">, rubricVersionId, consent),
   duplexFrame: (sessionId, frame) =>
     ipcRenderer.invoke("duplex:frame" satisfies IpcChannel<"duplex", "frame">, sessionId, frame),
+  duplexSubscribeOutput: (sessionId) =>
+    ipcRenderer.invoke("duplex:subscribe-output" satisfies IpcChannel<"duplex", "subscribeOutput">, sessionId),
+  duplexAckOutput: (sessionId, deliveryId) =>
+    ipcRenderer.invoke("duplex:ack-output" satisfies IpcChannel<"duplex", "ackOutput">, sessionId, deliveryId),
   duplexInterrupt: (sessionId) =>
     ipcRenderer.invoke("duplex:interrupt" satisfies IpcChannel<"duplex", "interrupt">, sessionId),
   duplexResume: (sessionId) =>
@@ -145,7 +149,13 @@ const desktopApi: DesktopApi = {
   onDuplexEvent: (listener) => {
     const channel = "duplex:event" satisfies IpcEventChannel;
     const handler = (_event: Electron.IpcRendererEvent, value: DuplexPreviewEvent) => {
-      if (value && (value.type === "clear" || value.type === "failure") && typeof value.sessionId === "string") listener(value);
+      if (!value || typeof value.sessionId !== "string") return;
+      if (value.type === "clear" || value.type === "failure") listener(value);
+      else if (value.type === "audio" && value.pcm instanceof Float32Array &&
+               Number.isSafeInteger(value.deliveryId) && value.deliveryId > 0 &&
+               Number.isSafeInteger(value.turnId) && value.turnId >= 0 &&
+               Number.isSafeInteger(value.version) && value.version >= 0 &&
+               Number.isFinite(value.expiresAt) && value.expiresAtMs === value.expiresAt * 1000) listener(value);
     };
     ipcRenderer.on(channel, handler);
     return () => ipcRenderer.removeListener(channel, handler);

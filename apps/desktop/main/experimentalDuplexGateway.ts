@@ -12,7 +12,9 @@ export type DuplexAsrFactory = (format: { sampleRateHz: number; frameSize: numbe
 type Session = ReturnType<typeof createExperimentalDuplexSession>;
 type SessionOptions = Parameters<typeof createExperimentalDuplexSession>[0];
 type Identity = { sessionId: string; turnId: number; version: number };
-type Event = { type: "clear" | "failure"; sessionId: string };
+import type { DuplexPreviewEvent } from "../../../packages/shared/src/desktopApi";
+
+type Event = DuplexPreviewEvent;
 type Sink = (event: Event) => void;
 type Options = {
   enabled: boolean;
@@ -24,6 +26,7 @@ type Options = {
   openSocket: SessionOptions["openSocket"];
   serverUrl: string;
   startupTimeoutMs?: number;
+  outputAckTimeoutMs?: number;
 };
 
 /** One owner, bounded asynchronous ASR, no persistence or scoring. */
@@ -41,6 +44,11 @@ export function createExperimentalDuplexGateway(options: Options) {
   let pendingAck: { resolve: (identity: Identity) => void; reject: (error: Error) => void } | undefined;
   const pending: Float32Array[] = [];
   let sink: Sink | undefined;
+  let pushOutput = false;
+  let nextDeliveryId = 0;
+  let inFlight: { id: number; timer: ReturnType<typeof setTimeout> } | undefined;
+  const deliveryTimeoutMs = options.outputAckTimeoutMs ?? 2000;
+  if (!Number.isSafeInteger(deliveryTimeoutMs) || deliveryTimeoutMs < 1) throw new Error("Invalid duplex output timeout");
   const startupTimeoutMs = options.startupTimeoutMs ?? 10000;
   if (!Number.isSafeInteger(startupTimeoutMs) || startupTimeoutMs < 1) throw new Error("Invalid duplex startup timeout");
 
@@ -62,6 +70,9 @@ export function createExperimentalDuplexGateway(options: Options) {
     pendingAck?.reject(new Error("Duplex session closed"));
     pendingAck = undefined;
     pending.length = 0;
+    pushOutput = false;
+    if (inFlight) clearTimeout(inFlight.timer);
+    inFlight = undefined;
     const oldSession = session;
     const oldAsr = asr;
     session = undefined;
@@ -84,6 +95,21 @@ export function createExperimentalDuplexGateway(options: Options) {
   function requireOwner(candidate: object, sessionId: string): Identity {
     if (!active || candidate !== owner || !session || !identity || identity.sessionId !== sessionId) throw new Error("Inactive or mismatched duplex session");
     return identity;
+  }
+  function pumpOutput() {
+    if (!pushOutput || inFlight || !session || !identity || !sink) return;
+    const chunk = session.takeOutput(identity.sessionId);
+    if (!chunk) return;
+    const id = ++nextDeliveryId;
+    const run = generation;
+    // Keep the credit across a clear until the renderer acknowledges discard,
+    // so repeated state changes cannot grow the outbound IPC queue.
+    const timer = setTimeout(() => {
+      if (run === generation && inFlight?.id === id) fail();
+    }, deliveryTimeoutMs);
+    inFlight = { id, timer };
+    try { sink({ ...chunk, type: "audio", deliveryId: id }); }
+    catch { fail(); }
   }
   async function processFrames(run: number) {
     if (processing) return;
@@ -131,6 +157,7 @@ export function createExperimentalDuplexGateway(options: Options) {
           openSocket: options.openSocket, serverUrl: options.serverUrl,
           onClear: (id) => { if (run === generation) sink?.({ type: "clear", sessionId: id.sessionId }); },
           onFailure: () => { if (run === generation) fail(); },
+          onOutputReady: () => { if (run === generation) pumpOutput(); },
           onStateAck: (state) => {
             if (run !== generation || !pendingAck || !identity || state.sessionId !== identity.sessionId || state.turnId !== identity.turnId || state.version !== identity.version) throw new Error("Unexpected state acknowledgement");
             const acknowledgement = pendingAck;
@@ -172,8 +199,22 @@ export function createExperimentalDuplexGateway(options: Options) {
         session!.sendFrame(sessionId, pcm);
         pending.push(pcm.slice());
         void processFrames(generation);
-        return session!.takeOutput(sessionId) ?? null;
+        return pushOutput ? null : session!.takeOutput(sessionId) ?? null;
       } catch { fail(); throw new Error("Duplex frame transport failed"); }
+    },
+    subscribeOutput(candidate: object, sessionId: string) {
+      requireOwner(candidate, sessionId);
+      pushOutput = true;
+      pumpOutput();
+      return true;
+    },
+    acknowledgeOutput(candidate: object, sessionId: string, deliveryId: number) {
+      requireOwner(candidate, sessionId);
+      if (!pushOutput || !inFlight || inFlight.id !== deliveryId) return false;
+      clearTimeout(inFlight.timer);
+      inFlight = undefined;
+      pumpOutput();
+      return true;
     },
     async interrupt(candidate: object, sessionId: string) {
       const id = requireOwner(candidate, sessionId);

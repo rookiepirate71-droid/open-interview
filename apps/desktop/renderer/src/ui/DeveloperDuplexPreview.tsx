@@ -12,7 +12,7 @@ export function DeveloperDuplexPreview({ api, rubricVersionId }: { api: DesktopA
   const preview = useMemo(() => {
     if (!api.startExperimentalDuplex || !api.duplexFrame || !api.duplexInterrupt || !api.duplexResume || !api.duplexClose || !api.onDuplexEvent) return undefined;
     return createDuplexPreview({
-      api: { startExperimentalDuplex: api.startExperimentalDuplex, duplexFrame: api.duplexFrame, duplexInterrupt: api.duplexInterrupt, duplexResume: api.duplexResume, duplexClose: api.duplexClose, onDuplexEvent: api.onDuplexEvent },
+      api: { startExperimentalDuplex: api.startExperimentalDuplex, duplexFrame: api.duplexFrame, duplexSubscribeOutput: api.duplexSubscribeOutput, duplexAckOutput: api.duplexAckOutput, duplexInterrupt: api.duplexInterrupt, duplexResume: api.duplexResume, duplexClose: api.duplexClose, onDuplexEvent: api.onDuplexEvent },
       startAudio: startDuplexAudio,
       onFailure: (message) => { if (mounted.current) { setError(message); setStatus("idle"); } },
     });

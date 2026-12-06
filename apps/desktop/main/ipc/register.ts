@@ -5,7 +5,7 @@ import type { IpcChannel } from "../../../../packages/shared/src/ipcChannels";
 import type { IpcEventChannel } from "../../../../packages/shared/src/ipcChannels";
 import type { DesktopHandlers } from "./handlers";
 import { guard } from "./guard";
-import type { SenderPolicy } from "./sender";
+import { assertTrustedSender, type SenderPolicy } from "./sender";
 import type { createExperimentalDuplexGateway } from "../experimentalDuplexGateway";
 
 type DialogEvent = { sender: Electron.WebContents };
@@ -202,7 +202,13 @@ export function registerIpcHandlers(
       duplexDestroyListeners.set(sender, onDestroy);
       try {
         return await gateway.start(sender, rubricVersionId as string, consent as boolean, (event) => {
-          if (!sender.isDestroyed()) sender.send("duplex:event" satisfies IpcEventChannel, event);
+          if (event.type === "audio") {
+            const invocation = rawEvent as IpcMainInvokeEvent;
+            assertTrustedSender(invocation, policy, "duplex:event");
+            invocation.senderFrame!.send("duplex:event" satisfies IpcEventChannel, event);
+          } else if (!sender.isDestroyed()) {
+            sender.send("duplex:event" satisfies IpcEventChannel, event);
+          }
           if (event.type === "failure") {
             sender.removeListener("destroyed", onDestroy);
             duplexDestroyListeners.delete(sender);
@@ -220,6 +226,20 @@ export function registerIpcHandlers(
     guard(policy, "duplex:frame", (event, sessionId, frame) => {
       if (!gateway) throw new Error("Developer duplex preview is unavailable");
       return gateway.frame((event as IpcMainInvokeEvent).sender, sessionId as string, frame);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:subscribe-output" satisfies IpcChannel<"duplex", "subscribeOutput">,
+    guard(policy, "duplex:subscribe-output", (event, sessionId) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.subscribeOutput((event as IpcMainInvokeEvent).sender, sessionId as string);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:ack-output" satisfies IpcChannel<"duplex", "ackOutput">,
+    guard(policy, "duplex:ack-output", (event, sessionId, deliveryId) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.acknowledgeOutput((event as IpcMainInvokeEvent).sender, sessionId as string, deliveryId as number);
     }),
   );
   ipcMain.handle(

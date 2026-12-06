@@ -22,7 +22,7 @@ Partial and final ASR observations remain local observations. Neither advances t
 
 ## Transport and device boundaries
 
-The main process generates the session ID and owns turn and version. It connects the approved question, external protocol transport and ASR plugin through guarded IPC. The renderer connects captured `Float32Array` frames to IPC with a bounded, awaited send and feeds returned frames to deadline-aware output. State changes and expiry clear scheduled output; disconnect and stop release the microphone and close the session. Frames are filtered by session, turn, version and expiration. Client timers and the audio worklet enforce expiry, but scheduling can be delayed and already rendered audio cannot be recalled.
+The main process generates the session ID and owns turn and version. It connects the approved question, external protocol transport and ASR plugin through guarded IPC. The renderer sends captured `Float32Array` frames with a bounded, awaited request and subscribes to server audio once its playback device opens. The main process pushes audio independently of the capture requests to the initiating trusted frame. At most one pushed chunk awaits acknowledgment; the transport retains a bounded queue and closes the preview if the renderer does not acknowledge in time. Acknowledgment means the renderer accepted or discarded a chunk, not that it reached the speaker. Older clients without a subscription still pull output with `duplex:frame`; subscribed clients get `null` from that request. State changes and expiry clear scheduled output; disconnect and stop release the microphone and close the session. Frames are filtered by session, turn, version and expiration. Client timers and the audio worklet enforce expiry, but scheduling can be delayed and already rendered audio cannot be recalled.
 
 The preview requests browser echo cancellation and fails closed unless its actual microphone track reports `echoCancellation: true` or `all`. A missing or false setting, `remote-only`, an ended or disabled track, multiple tracks, or an explicit browser/capability contradiction prevents startup. A separate probe is not used to authorize the preview. The setting is rechecked before forwarding a completed input frame, before accepting output, and during the periodic stall check; losing it stops the device and reports an error. Optional capability data may be unavailable and is not taken as proof of support. Because checks run outside the audio worklet and a browser setting is not an acoustic measurement, the check cannot guarantee suppression or immediately recall audio already rendered. Real speaker/microphone leakage, feedback and interruption behavior still require target-device testing.
 
@@ -34,10 +34,10 @@ A production integration needs an authenticated transport and plugin isolation, 
 
 ## Focused checks
 
-From `open-interview`, with Node 22.6+ supporting type stripping and the parent project's Python dependencies installed:
+From `open-interview`, with a Node version supporting `--experimental-transform-types` and the parent project's Python dependencies installed:
 
 ```sh
-node --experimental-strip-types --test apps/desktop/main/experimentalDuplexConfig.test.mjs apps/desktop/main/experimentalDuplexGateway.test.mjs apps/desktop/main/experimentalDuplexSession.test.mjs apps/desktop/main/experimentalDuplexSession.integration.test.mjs apps/desktop/main/experimentalDuplexTransport.test.mjs apps/desktop/main/experimentalDuplexTransport.integration.test.mjs apps/desktop/renderer/duplexPreview.test.mjs apps/desktop/renderer/duplexAudio.test.mjs
+node --experimental-transform-types --test apps/desktop/main/experimentalDuplex*.test.mjs apps/desktop/renderer/duplex*.test.mjs
 ```
 
 The session and transport integration tests use the real local server with a fake engine. The Vitest IPC integration uses fake Electron, ASR, socket and audio devices. These tests do not validate a real model, ASR, microphone, speakers, packaged app or actual latency. Run the server fixture from the `open-interview` directory because it imports the parent workspace's `interview_server.py`.

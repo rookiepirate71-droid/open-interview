@@ -404,6 +404,8 @@ export const ipcContracts: Record<string, IpcContract> = {
   "duplex:available": { request: noArgs, response: booleanSchema },
   "duplex:start": { request: tuple({ type: "string", minLength: 1, maxLength: 256 }, { type: "boolean", const: true }), response: object({ sessionId: duplexSessionId, turnId: { type: "integer", minimum: 0 }, version: { type: "integer", minimum: 0 }, sampleRateHz: { type: "integer", minimum: 1 }, frameSize: { type: "integer", minimum: 1 } }) },
   "duplex:frame": { request: tuple(duplexSessionId, anySchema), response: nullable(object({ sessionId: duplexSessionId, turnId: { type: "integer", minimum: 0 }, version: { type: "integer", minimum: 0 }, pcm: anySchema, expiresAt: numberSchema, expiresAtMs: numberSchema })) },
+  "duplex:subscribe-output": { request: tuple(duplexSessionId), response: booleanSchema },
+  "duplex:ack-output": { request: tuple(duplexSessionId, { type: "integer", minimum: 1 }), response: booleanSchema },
   "duplex:interrupt": { request: tuple(duplexSessionId), response: object({ sessionId: duplexSessionId, turnId: { type: "integer", minimum: 0 }, version: { type: "integer", minimum: 0 } }) },
   "duplex:resume": { request: tuple(duplexSessionId), response: object({ sessionId: duplexSessionId, turnId: { type: "integer", minimum: 0 }, version: { type: "integer", minimum: 0 } }) },
   "duplex:close": { request: optionalArgs(duplexSessionId), response: booleanSchema },

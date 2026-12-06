@@ -16,6 +16,7 @@ type SessionOptions = {
   onFailure: (reason: string) => void;
   onModelText?: TransportOptions["onModelText"];
   onStateAck?: TransportOptions["onStateAck"];
+  onOutputReady?: TransportOptions["onOutputReady"];
   nowSeconds?: () => number;
 };
 
@@ -105,6 +106,7 @@ export function createExperimentalDuplexSession(options: SessionOptions) {
                 options.onStateAck?.(state);
               },
               onModelText: options.onModelText,
+              onOutputReady: () => { if (generation === run) options.onOutputReady?.(); },
             });
           } catch { rejectStart = undefined; reject(new Error("Duplex transport could not start")); }
         });

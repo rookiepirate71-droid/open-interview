@@ -72,7 +72,9 @@ export type AnswerMode = "voice" | "text";
 export type DuplexPreviewIdentity = { sessionId: string; turnId: number; version: number };
 export type DuplexPreviewStart = DuplexPreviewIdentity & { sampleRateHz: number; frameSize: number };
 export type DuplexPreviewChunk = DuplexPreviewIdentity & { pcm: Float32Array; expiresAt: number; expiresAtMs: number };
-export type DuplexPreviewEvent = { type: "clear" | "failure"; sessionId: string };
+export type DuplexPreviewEvent =
+  | { type: "clear" | "failure"; sessionId: string }
+  | (DuplexPreviewChunk & { type: "audio"; deliveryId: number });
 
 export type SpokenReply = {
   reply: string;
@@ -256,6 +258,10 @@ export type DesktopApi = {
   duplexAvailable?(): Promise<boolean>;
   startExperimentalDuplex?(rubricVersionId: string, consent: boolean): Promise<DuplexPreviewStart>;
   duplexFrame?(sessionId: string, frame: Float32Array): Promise<DuplexPreviewChunk | null>;
+  /** Select push output for this session; duplexFrame then returns null. */
+  duplexSubscribeOutput?(sessionId: string): Promise<boolean>;
+  /** Acknowledge consumption or intentional discard, not audible playback. */
+  duplexAckOutput?(sessionId: string, deliveryId: number): Promise<boolean>;
   duplexInterrupt?(sessionId: string): Promise<DuplexPreviewIdentity>;
   duplexResume?(sessionId: string): Promise<DuplexPreviewIdentity>;
   duplexClose?(sessionId?: string): Promise<boolean>;

@@ -131,4 +131,8 @@ test('preview IPC requires consent and a bounded rubric identifier', () => {
   assert.equal(validateIpcRequest('duplex:start', ['r'.repeat(257), true]).ok, false);
   assert.equal(validateIpcRequest('duplex:start', ['r1', false]).ok, false);
   assert.equal(validateIpcRequest('duplex:start', ['r1', true, { resume: 'private' }]).ok, false);
+  assert.equal(validateIpcRequest('duplex:subscribe-output', ['session']).ok, true);
+  assert.equal(validateIpcRequest('duplex:ack-output', ['session', 1]).ok, true);
+  assert.equal(validateIpcRequest('duplex:ack-output', ['session', 0]).ok, false);
+  assert.equal(validateIpcRequest('duplex:ack-output', ['session', 0.5]).ok, false);
 });
