@@ -1,0 +1,24 @@
+[package]
+name = "open-interview-rune"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Native GPU-rendered Rust desktop app for Open Interview built on Anomaly's Rune framework"
+publish = false
+
+[[bin]]
+name = "open-interview-rune"
+path = "src/main.rs"
+
+[dependencies]
+oi-hardware.workspace = true
+oi-installer.workspace = true
+oi-theme.workspace = true
+oi-updater.workspace = true
+oi-vault.workspace = true
+oi-voice-core.workspace = true
+rune.workspace = true
+rune-kit.workspace = true
+
+[lints]
+workspace = true

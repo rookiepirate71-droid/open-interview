@@ -26,3 +26,7 @@ demo-recordings/
 
 # Next.js build output for the Volcano frontend.
 site-next/.next/
+
+# Rust/Rune desktop build output and local staging caches.
+rune-desktop/target/
+rune-desktop/.staging/

@@ -1,0 +1,196 @@
+name: Open Interview (Rune) Release & Auto-Update CD
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Semantic version (e.g. 0.1.0 or 0.2.0-beta.1)
+        required: true
+        type: string
+      channel:
+        description: Release update channel
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
+          - nightly
+      draft:
+        description: Create as draft GitHub Release
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  resolve-meta:
+    name: Resolve version & channel
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      channel: ${{ steps.meta.outputs.channel }}
+    steps:
+      - id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            ver="${{ inputs.version }}"
+            ver="${ver#v}"
+            chan="${{ inputs.channel }}"
+          else
+            ver="${GITHUB_REF_NAME#v}"
+            if [[ "$ver" == *"-nightly"* ]]; then
+              chan="nightly"
+            elif [[ "$ver" == *"-beta"* || "$ver" == *"-rc"* ]]; then
+              chan="beta"
+            else
+              chan="stable"
+            fi
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
+          echo "channel=$chan" >> "$GITHUB_OUTPUT"
+
+  build-linux:
+    name: Build Linux x64
+    needs: resolve-meta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native Linux Rune dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev dpkg
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rune-desktop -> target
+          key: release-linux-x64
+      - name: Build release binary
+        working-directory: rune-desktop
+        run: cargo build -p open-interview-rune --release --locked
+      - name: Package Linux release
+        run: |
+          bash rune-desktop/apps/desktop/scripts/package-linux.sh \
+            rune-desktop/target/release/open-interview-rune \
+            "${RUNNER_TEMP}/dist-linux-x64" \
+            "${{ needs.resolve-meta.outputs.version }}" \
+            "x64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-x64
+          path: ${{ runner.temp }}/dist-linux-x64
+
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    needs: resolve-meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, host: macos-14, target: aarch64-apple-darwin }
+          - { arch: x64, host: macos-13, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rune-desktop -> target
+          key: release-macos-${{ matrix.arch }}
+      - name: Build release binary
+        working-directory: rune-desktop
+        run: cargo build -p open-interview-rune --release --locked --target ${{ matrix.target }}
+      - name: Package macOS release
+        run: |
+          bash rune-desktop/apps/desktop/scripts/package-macos.sh \
+            "rune-desktop/target/${{ matrix.target }}/release/open-interview-rune" \
+            "${RUNNER_TEMP}/dist-macos-${{ matrix.arch }}" \
+            "${{ needs.resolve-meta.outputs.version }}" \
+            "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist-macos-${{ matrix.arch }}
+
+  build-windows:
+    name: Build Windows x64
+    needs: resolve-meta
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rune-desktop -> target
+          key: release-windows-x64
+      - name: Build release binary
+        working-directory: rune-desktop
+        run: cargo build -p open-interview-rune --release --locked
+      - name: Package Windows release
+        shell: pwsh
+        run: |
+          ./rune-desktop/apps/desktop/scripts/package-windows.ps1 `
+            -BinaryPath "rune-desktop/target/release/open-interview-rune.exe" `
+            -OutDir "${{ runner.temp }}/dist-windows-x64" `
+            -Version "${{ needs.resolve-meta.outputs.version }}" `
+            -Arch "x64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows-x64
+          path: ${{ runner.temp }}/dist-windows-x64
+
+  publish-release:
+    name: Synthesize auto-updater manifest & publish GitHub Release
+    needs: [resolve-meta, build-linux, build-macos, build-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/release-all
+      - name: Flatten release artifacts & build latest.json auto-updater feed
+        run: |
+          mkdir -p "${RUNNER_TEMP}/publish"
+          find "${RUNNER_TEMP}/release-all" -type f ! -name 'SHA256SUMS' -exec cp {} "${RUNNER_TEMP}/publish/" \;
+          (cd "${RUNNER_TEMP}/publish" && sha256sum * > SHA256SUMS)
+          python3 rune-desktop/apps/desktop/scripts/build-release-manifest.py \
+            --artifacts-dir "${RUNNER_TEMP}/publish" \
+            --version "${{ needs.resolve-meta.outputs.version }}" \
+            --channel "${{ needs.resolve-meta.outputs.channel }}" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${{ needs.resolve-meta.outputs.tag }}" \
+            --notes "Open Interview (Rune) ${{ needs.resolve-meta.outputs.tag }} (${{ needs.resolve-meta.outputs.channel }})" \
+            --output "${RUNNER_TEMP}/publish/latest.json"
+          cat "${RUNNER_TEMP}/publish/latest.json"
+      - name: Publish GitHub Release with auto-updater latest.json
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.resolve-meta.outputs.tag }}
+          name: Open Interview (Rune) ${{ needs.resolve-meta.outputs.tag }}
+          prerelease: ${{ needs.resolve-meta.outputs.channel != 'stable' }}
+          draft: ${{ inputs.draft || false }}
+          generate_release_notes: true
+          files: |
+            ${{ runner.temp }}/publish/*

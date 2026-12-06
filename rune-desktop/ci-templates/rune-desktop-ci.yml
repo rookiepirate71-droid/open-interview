@@ -1,0 +1,118 @@
+name: Open Interview (Rune) CI
+
+on:
+  push:
+    branches: [main, "qualia/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rune-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  rust-check-and-test:
+    name: Rust fmt, clippy, unit & Rune UI tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rune-desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux native GUI build deps for Rune
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev \
+            libvulkan1 mesa-vulkan-drivers
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rune-desktop -> target
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run all workspace & Rune headless Runtime tests
+        run: cargo test --workspace --locked
+
+      - name: Build desktop binary & smoke headless scenes
+        run: |
+          cargo build -p open-interview-rune --profile release-quick --locked
+          mkdir -p artifacts/snaps
+          for scene in studio hardware installer byok monitor updates; do
+            ./target/release-quick/open-interview-rune \
+              --scene "$scene" \
+              --snap "artifacts/snaps/${scene}.png" \
+              --tree "artifacts/snaps/${scene}.json"
+          done
+          ls -lh artifacts/snaps
+
+      - name: Upload headless Rune snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-desktop-headless-snaps
+          path: rune-desktop/artifacts/snaps
+          retention-days: 7
+
+  manifest-and-packaging-check:
+    name: Packaging & release manifest unit check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate packaging scripts and manifest generator
+        run: |
+          bash -n rune-desktop/apps/desktop/scripts/package-linux.sh
+          bash -n rune-desktop/apps/desktop/scripts/package-macos.sh
+          python3 -m py_compile rune-desktop/apps/desktop/scripts/build-release-manifest.py
+          tmp="$(mktemp -d)"
+          echo "dummy" > "$tmp/open-interview-rune-0.1.0-linux-x64.tar.gz"
+          echo "dummy" > "$tmp/open-interview-rune-0.1.0-macos-arm64.tar.gz"
+          echo "dummy" > "$tmp/open-interview-rune-0.1.0-windows-x64.zip"
+          python3 rune-desktop/apps/desktop/scripts/build-release-manifest.py \
+            --artifacts-dir "$tmp" \
+            --version "0.1.0" \
+            --channel "stable" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/v0.1.0" \
+            --output "$tmp/latest.json"
+          cat "$tmp/latest.json"
+
+  existing-desktop-regression:
+    name: Existing TypeScript desktop regression guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
