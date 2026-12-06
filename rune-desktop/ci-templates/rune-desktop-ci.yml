@@ -68,6 +68,11 @@ jobs:
           done
           ls -lh artifacts/snaps
 
+      - name: Run E2E HTTP self-update verification
+        run: |
+          cargo build -p open-interview-rune --locked
+          CARGO_TARGET_DIR="$PWD/target" python3 scripts/verify-e2e-self-update.py
+
       - name: Upload headless Rune snapshots
         uses: actions/upload-artifact@v4
         with:
