@@ -30,6 +30,7 @@ qualia: writeup
 - [x] **Combined Load Report & Project-Level Research Paper (`T-49bd6c163aca`)** — Finalized `research/load-distribution-edge-cases-report.md` (`9512b95`) and `research/open-interview-duplex-research-paper.md` (`3d4ef32`) with all successes, failures, mistakes, metrics, claim IDs, and logs.
 - [x] **Multi-Provider Voice SDK Adapter (`T-41c49484056c`)** — Built `voice_sdk/base.py`, `voice_sdk/openai_realtime.py`, and `voice_sdk/README.md` (8/8 fake-socket tests passed, explicit cloud-audio consent & BYOK; Gemini Live / LiveKit / Pipecat documented, unwired). [[claim:C-6b6152d55f57]]
 - [x] **Hybrid Load Scheduler (`T-e3beab43a90c`)** — Built `open-interview/packages/providers/src/hybridLoadBalancer.ts`, `hybridLoadBalancer.test.ts`, and `hybridLoadBalancer.md` (9/9 isolated Vitest mock tests + strict TypeScript passed; detached, no live billing/throughput claims).
+- [x] **Async Context Delivery Actor (`T-df1e84533189`)** — Built `live_context_runtime/` (`LiveContextRuntime`, dedicated worker serializing model I/O, bounded queues, fail-closed invalidation on in-flight prefill); 8 actor + 80 root tests passed [[claim:C-0596f96f4756]] [[claim:C-b3ffb9e5d6f2]].
 
 ---
 
@@ -38,7 +39,6 @@ qualia: writeup
 *No active GPU jobs running (L4 verified 0 MiB / no processes and idling out).*
 
 ### Paused by User (Resume in UI tabs to continue)
-- [ ] `T-df1e84533189` — **Async context delivery** (`Context Delivery`) | *Depends on:* `T-7f19a7680a04` | *Closing evidence:* Bounded queue + actor serialization unit tests under `live_context_runtime/` with zero concurrent `Engine` calls.
 - [ ] `T-069decea6e9e` — **Fix cloud system-prompt redaction gap** (`Connectors`, tracks `BUG-03`) | *Depends on:* `T-aab14203bf8a` | *Closing evidence:* Regression tests proving cloud requests redact identifying patterns in system prompts while local profiles remain unredacted. [[claim:C-dcb92a5093c1]]
 
 ---
