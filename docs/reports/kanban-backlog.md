@@ -69,3 +69,19 @@ qualia: writeup
 ### 3. Fine-Tuning & YC Readiness
 - [ ] **FT-01: Gate-Driven LoRA/DPO Fine-Tuning** | *Status:* Conditional | *Depends on:* `SPIKE-01`, `SPIKE-02` | *Closing evidence:* Triggered only if held-out real-audio trials show mode-lock or rubric-probe failure; requires consented dialogue dataset manifest + before/after held-out ASR + human listening comparison.
 - [ ] **YC-01: YC Benchmark & Brutalist Demo Package** | *Status:* To Do | *Depends on:* `SPIKE-02`, `PROD-01`, `PROD-05` | *Closing evidence:* Reproducible head-to-head benchmark table (harness + local small-GPU backbone vs raw models) and live authenticated demo video/deployment.
+
+---
+
+## Failed / Ruled-Out Tasks (Archived)
+
+- [x] **`T-534a5ab91864` — Cap GPU with offload (Failed / Ruled Out):** Upstream CPU offload dispatched before checkpoint load [[claim:C-232a976042e4]] and crashed on meta tensors during warmup after order repair [[claim:C-e09143f1669e]]; superseded by CPU-first NF4 main-transformer quantization (`T-518d2ef70531`, `T-7c1bf6d3c5a5`).
+- [x] **`T-bf5e1177415f` — Initial Desktop Voice Bridge (Failed / Superseded):** Replaced by opt-in streaming desktop bridge (`T-adff15a95bc9`, `T-3e39273c2cea`, `T-96425361472a`, `T-8003fef7e0b5`).
+
+---
+
+## Inventory Coverage Check (54 Workspace Tasks Reconciled)
+
+- **Completed (51/51 covered):** Core protocol & data (`T-a1ad6acaa8ab`, `T-0f995e44d20c`, `T-ee43532169d8`, `T-2511523f02a0`, `T-ae4a45e9163b`, `T-57d81dec1868`, `T-b23198cc09d3`, `T-7036b1fae75d`, `T-f9ef3ef052a2`, `T-7f19a7680a04`), desktop/audio/preview (`T-71c612004740`, `T-886b539fecfb`, `T-adff15a95bc9`, `T-3e39273c2cea`, `T-96425361472a`, `T-8003fef7e0b5`, `T-952117c6f8fd`, `T-e0a861d09003`, `T-662737459ed4`, `T-31e91062f43e`, `T-951ee0ae3a75`, `T-16bc9e42d0ff`, `T-30a76aa64dfd`), A100/L4 GPU & ASR (`T-2c98f924c844`, `T-022b22ead090`, `T-022a2cb005d7`, `T-cc0cc267cbdd`, `T-518d2ef70531`, `T-7c1bf6d3c5a5`, `T-27f153fab8cd`, `T-d666a25860da`, `T-fe1bd25b521a`, `T-080c4496d2cb`, `T-49bd6c163aca`), CPU transport/pipeline/load (`T-fc3f190afc4c`, `T-7f1ee6eecd8c`, `T-9eabdf55cd33`, `T-0439fabd5652`), harness/product/audits (`T-b7c232a83991`, `T-aab14203bf8a`, `T-e9a0f92249df`, `T-12a6ff2c0405`, `T-d05ae82393e0`, `T-8e7801a76f64`, `T-59e37188de6c`, `T-41c49484056c`, `T-e3beab43a90c`, `T-df1e84533189`, `T-5ac73e5815a4`, `T-df0c8d3b261d`, `T-462ee221ceab`).
+- **Failed / Ruled Out (2/2 covered):** `T-534a5ab91864`, `T-bf5e1177415f`.
+- **Active / Paused (1/1 covered):** `T-069decea6e9e` (`Connectors`, paused by user, tracked as `BUG-03`).
+- **Backlog Cards (19/19 with Status, Dependencies & Closing Evidence):** `SPIKE-01..03`, `BUG-01..07`, `PROD-01..07`, `FT-01`, `YC-01`. Unmatched tasks: `0`.
