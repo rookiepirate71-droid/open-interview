@@ -15,7 +15,8 @@ globalThis.registerProcessor = (name, klass) => {
 await import(`data:text/javascript,${encodeURIComponent(duplexWorkletSource)}`);
 
 function makeDevice({ actualRate, sendFrame = () => {}, setting = true, supported = true,
-  capability = [true, false], settingsError = false, trackCount = 1, onModule = () => {} } = {}) {
+  capability = [true, false], settingsError = false, trackCount = 1,
+  onAcquire = () => {}, onResume = () => {}, onModule = () => {} } = {}) {
   const tracks = Array.from({ length: trackCount }, () => ({
     onended: null, stopCalls: 0, readyState: 'live', enabled: true, setting,
     stop() { this.stopCalls++; },
@@ -24,7 +25,7 @@ function makeDevice({ actualRate, sendFrame = () => {}, setting = true, supporte
   }));
   const stream = { getAudioTracks: () => tracks, getTracks: () => tracks };
   let requested;
-  const getUserMedia = async (constraints) => { requested = constraints; return stream; };
+  const getUserMedia = async (constraints) => { requested = constraints; await onAcquire(); return stream; };
   Object.defineProperty(globalThis, 'navigator', {
     value: { mediaDevices: { getUserMedia, getSupportedConstraints: () => ({ echoCancellation: supported }) } }, configurable: true,
   });
@@ -38,10 +39,10 @@ function makeDevice({ actualRate, sendFrame = () => {}, setting = true, supporte
       this.currentTime = 0;
       globalThis.currentTime = 0;
       this.destination = {};
-      this.audioWorklet = { addModule: async () => { onModule(tracks); } };
+      this.audioWorklet = { addModule: async () => onModule(tracks) };
       this.closeCalls = 0;
     }
-    async resume() {}
+    async resume() { await onResume(); }
     async close() { this.closeCalls++; this.state = 'closed'; }
     createMediaStreamSource(inputStream) {
       assert.equal(inputStream, stream);
@@ -89,6 +90,38 @@ function makeDevice({ actualRate, sendFrame = () => {}, setting = true, supporte
 }
 
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+
+for (const stage of ['onAcquire', 'onResume', 'onModule']) {
+  test(`preview stop cancels pending ${stage} and prevents late setup`, { timeout: 1000 }, async () => {
+    let notify, release;
+    const entered = new Promise(resolve => { notify = resolve; });
+    const pending = new Promise(resolve => { release = resolve; });
+    const d = makeDevice({ [stage]: () => { notify(); return pending; } });
+    const closed = [];
+    const preview = createDuplexPreview({
+      api: {
+        onDuplexEvent: () => () => {},
+        startExperimentalDuplex: async () => ({ sessionId: 's', turnId: 0, version: 0, sampleRateHz: 8, frameSize: 4 }),
+        duplexClose: async id => { closed.push(id); return true; },
+      },
+      startAudio: startDuplexAudio, onFailure: assert.fail,
+    });
+    const starting = assert.rejects(preview.start('r', true), /abort/i);
+    await entered;
+    await preview.stop();
+    await starting; // Must settle before the browser setup promise does.
+    assert.deepEqual(closed, ['s']);
+    assert.equal(d.tracks[0].stopCalls, stage === 'onAcquire' ? 0 : 1);
+    assert.equal(d.context?.closeCalls, stage === 'onAcquire' ? undefined : 1);
+    release();
+    await flush();
+    assert.equal(d.tracks[0].stopCalls, 1);
+    assert.equal(d.node, undefined);
+    assert.deepEqual(d.frames, []);
+    await preview.stop();
+    assert.deepEqual(closed, ['s']);
+  });
+}
 
 for (const [label, options] of [
   ['disabled', { setting: false }],

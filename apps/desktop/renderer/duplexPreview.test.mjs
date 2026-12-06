@@ -30,6 +30,19 @@ test('in-flight old audio is discarded on interruption', async () => {
   await f.preview.stop(); assert.equal(f.stops.length, 1); assert.deepEqual(f.closed, ['s']);
 });
 
+test('a late error from a stopped device does not close a newer preview', async () => {
+  const f = setup();
+  await f.preview.start('r', true);
+  const oldError = f.options().onError;
+  await f.preview.stop();
+  await f.preview.start('r', true);
+  oldError(new Error('late device error'));
+  assert.equal(f.stops.length, 1);
+  assert.deepEqual(f.closed, ['s']);
+  await f.preview.stop();
+  assert.equal(f.stops.length, 2);
+});
+
 test('disconnect stops microphone and closes IPC session', async () => {
   const f = setup(); await f.preview.start('r', true);
   f.emit({ type: 'failure', sessionId: 's' });

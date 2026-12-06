@@ -3,6 +3,8 @@ export type DuplexAudioOptions = {
   sampleRateHz: number;
   frameSize: number;
   deviceId?: string;
+  /** Cancels setup and stops the resulting device if already open. */
+  signal?: AbortSignal;
   /** Return the IPC send promise so outstanding input stays bounded. */
   onFrame(frame: Float32Array): void | Promise<void>;
   onError(error: Error): void;
@@ -88,18 +90,45 @@ class OpenInterviewDuplex extends AudioWorkletProcessor {
 registerProcessor('${duplexWorkletName}', OpenInterviewDuplex);
 `;
 
+function waitDuringSetup<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    const remove = () => signal.removeEventListener("abort", onAbort);
+    signal.addEventListener("abort", onAbort, { once: true });
+    if (signal.aborted) { remove(); onAbort(); }
+    void work.then(
+      (value) => { remove(); resolve(value); },
+      (error: unknown) => { remove(); reject(error); },
+    );
+  });
+}
+
 /** Open an AudioWorklet at the negotiated rate; no implicit frame resampling. */
 export async function startDuplexAudio(options: DuplexAudioOptions): Promise<DuplexAudio> {
-  const { sampleRateHz, frameSize } = options;
+  const { sampleRateHz, frameSize, signal } = options;
+  signal?.throwIfAborted();
   if (!Number.isSafeInteger(sampleRateHz) || sampleRateHz < 1 || sampleRateHz > 192_000 ||
       !Number.isSafeInteger(frameSize) || frameSize < 1 || frameSize > 12_000 || frameSize > sampleRateHz * 2) {
     throw new Error("Invalid duplex audio format");
   }
-  const stream = await navigator.mediaDevices.getUserMedia({
+  let acquired: MediaStream | undefined;
+  const acquiring = navigator.mediaDevices.getUserMedia({
     audio: {
       ...(options.deviceId ? { deviceId: { exact: options.deviceId } } : {}),
       channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
     },
+  }).then((stream) => {
+    if (signal?.aborted) {
+      for (const track of stream.getTracks()) track.stop();
+      signal.throwIfAborted();
+    }
+    acquired = stream;
+    return stream;
+  });
+  const stream = await waitDuringSetup(acquiring, signal).catch((error: unknown) => {
+    for (const track of acquired?.getTracks() ?? []) track.stop();
+    throw error;
   });
   let context: AudioContext | undefined;
   let source: MediaStreamAudioSourceNode | undefined;
@@ -145,6 +174,7 @@ export async function startDuplexAudio(options: DuplexAudioOptions): Promise<Dup
   function stop(): Promise<void> {
     if (stopPromise) return stopPromise;
     stopped = true;
+    signal?.removeEventListener("abort", onAbort);
     if (stallTimer !== undefined) clearInterval(stallTimer);
     inputFrames.length = 0;
     outstandingOutput.clear();
@@ -215,16 +245,24 @@ export async function startDuplexAudio(options: DuplexAudioOptions): Promise<Dup
     }
   }
 
+  function onAbort(): void {
+    void stop().catch(() => {});
+  }
+
+  signal?.addEventListener("abort", onAbort, { once: true });
   try {
+    signal?.throwIfAborted();
     requireEchoSetting();
     context = new AudioContext({ sampleRate: sampleRateHz });
     if (context.sampleRate !== sampleRateHz || !context.audioWorklet ||
         typeof AudioWorkletNode !== "function") {
       throw new Error("The negotiated audio format or AudioWorklet is unavailable");
     }
-    await context.resume();
+    await waitDuringSetup(context.resume(), signal);
+    signal?.throwIfAborted();
     workletUrl = URL.createObjectURL(new Blob([duplexWorkletSource], { type: "text/javascript" }));
-    await context.audioWorklet.addModule(workletUrl);
+    await waitDuringSetup(context.audioWorklet.addModule(workletUrl), signal);
+    signal?.throwIfAborted();
     source = context.createMediaStreamSource(stream);
     node = new AudioWorkletNode(context, duplexWorkletName, {
       numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, outputChannelCount: [1],
@@ -277,7 +315,9 @@ export async function startDuplexAudio(options: DuplexAudioOptions): Promise<Dup
       if (performance.now() - lastCaptureAt >= 3000) fail(new Error("Microphone input stalled"));
     }, 1000);
   } catch (error) {
-    await stop();
+    const cleanup = stop();
+    if (signal?.aborted) void cleanup.catch(() => {});
+    else await cleanup;
     throw error;
   }
 

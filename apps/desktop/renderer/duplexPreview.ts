@@ -17,6 +17,7 @@ export function createDuplexPreview({ api, startAudio, onFailure }: Options) {
   let clearGeneration = 0;
   let running = false;
   let stopPromise: Promise<void> | undefined;
+  let audioAbort: AbortController | undefined;
 
   function stop(): Promise<void> {
     if (stopPromise) return stopPromise;
@@ -29,6 +30,8 @@ export function createDuplexPreview({ api, startAudio, onFailure }: Options) {
     session = undefined;
     unsubscribe?.();
     unsubscribe = undefined;
+    audioAbort?.abort();
+    audioAbort = undefined;
     stopPromise = Promise.allSettled([oldDevice?.stop(), api.duplexClose(oldSession?.sessionId)]).then(() => undefined);
     return stopPromise;
   }
@@ -52,8 +55,10 @@ export function createDuplexPreview({ api, startAudio, onFailure }: Options) {
         const started = await api.startExperimentalDuplex(rubricVersionId, consent);
         if (run !== generation) throw new Error("Preview was cancelled");
         session = started;
+        audioAbort = new AbortController();
         const opened = await startAudio({
           sampleRateHz: started.sampleRateHz, frameSize: started.frameSize, deviceId,
+          signal: audioAbort.signal,
           onFrame: async (frame) => {
             const clear = clearGeneration;
             if (run !== generation || !session) return;
@@ -61,7 +66,7 @@ export function createDuplexPreview({ api, startAudio, onFailure }: Options) {
             if (run !== generation || clear !== clearGeneration || !session || !output || output.sessionId !== session.sessionId || output.turnId !== session.turnId || output.version !== session.version) return;
             device?.enqueueOutput(output.pcm, output.expiresAtMs);
           },
-          onError: fail,
+          onError: () => { if (run === generation) fail(); },
         });
         if (run !== generation) { await opened.stop(); throw new Error("Preview was cancelled"); }
         device = opened;
