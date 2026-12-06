@@ -25,14 +25,14 @@ qualia: writeup
 - [x] **Live Public Question Connector & Selector** — Built `public_interview_data/live_questions.py` and `open-interview/packages/engine/src/questionSuggestions.ts` (7/7 tests).
 - [x] **Detached Live Feedback Controller** — Built `open-interview/packages/engine/src/liveFeedback.ts` (10/10 mock tests; stays disabled until trustworthy heard-question verifier exists [[claim:C-6c16d503a362]]).
 - [x] **BYOK Credential Vault Prototype** — Built `open-interview/apps/desktop/main/byokVault.ts` (16/16 Node tests on simulated OS backends).
+- [x] **L4 24 GB GPU Edge-Case Stress Suite (`T-d666a25860da`)** — Single warm 164f/384f p95 59.11/59.34 ms (0% misses), 5x burst prefills 9.15% misses (107.33 ms p95), 2 unbatched models fit in 18.83 GiB but missed 99.375% of 80 ms deadlines. [[claim:C-58384f314591]] [[claim:C-ea6b023a84d1]]
+- [x] **L4 100% Batched Saturation Sweep & CUDA Graph Control (`T-fe1bd25b521a`)** — Shared-weight `B=1/2` passed at 56.20/66.49 ms p95 (0% misses, 9.84/11.37 GiB); `B=4/8` fit in 14.58/20.68 GiB (100% peak NVML util at B8) but accumulated deadline backlog; CUDA graphs gave ~5.3x speedup at B1 (56.08 vs 296.97 ms). Device verified 0 MiB / idle. [[claim:C-14e64bb1bb53]] [[claim:C-eacd7aee2462]]
 
 ---
 
 ## Doing (In Progress Now)
 
-- [ ] **`T-d666a25860da` — GPU L4 Load Edge Cases** (`Duplex Inference` on warm L4 `7b229bdc51054552b991c9f51f388bd0`): 80 ms-paced steady-state, 5x burst mid-stream injections, 2-session admission/OOM probe, teardown VRAM leak check, 320+ frame KV stability.
-- [ ] **`T-fe1bd25b521a` — L4 100% Saturation Sweep** (`Duplex Inference`, queued behind `T-d666a25860da` on same warm L4): Shared-weight batched concurrency `batch_size = 1, 2, 4, 8`, NVML SM compute/memory utilization, power/thermal, max concurrent real-time sessions <=80 ms p95.
-- [ ] **`T-49bd6c163aca` — Finalize GPU + CPU Load Report** (`Qualia`, blocked by `T-d666a25860da`, `T-fe1bd25b521a`): Merge L4 stress & 100% saturation metrics into `research/load-distribution-edge-cases-report.md` and `open-interview/docs/reports/`.
+*No active GPU jobs running (L4 verified 0 MiB / no processes and idling out).*
 
 ### Paused by User (Resume in UI tabs to continue)
 - [ ] `T-df1e84533189` — Async context delivery (`Context Delivery`)
