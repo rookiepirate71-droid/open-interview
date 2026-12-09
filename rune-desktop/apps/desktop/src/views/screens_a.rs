@@ -83,6 +83,22 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             .build(k),
     };
 
+    let (mind_state, orb_w) = s.session.mind_state_and_weights();
+    let mind_badge = Badge::new(format!(
+        "MODEL STATE · {} (M:{:.2} R:{:.2} D:{:.2})",
+        mind_state.title().to_uppercase(),
+        orb_w.moon,
+        orb_w.ripple,
+        orb_w.drape
+    ))
+    .variant(if s.session.session_active {
+        BadgeVariant::Success
+    } else {
+        BadgeVariant::Neutral
+    })
+    .standard()
+    .build(k);
+
     let controls = col()
         .gap(12.0)
         .child(
@@ -111,7 +127,7 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                 )
                 .child(start_btn),
         )
-        .child(scoring_status);
+        .child(row().gap(8.0).child(mind_badge).child(scoring_status));
 
     let telemetry_row = row()
         .key("studio-telemetry")

@@ -1,6 +1,6 @@
 import { DitherRenderer } from "./dither.js";
 import { DotScreenLoop, initClickDitherWaves } from "./dither-wave.js";
-import { AgentOrb, ORB_STATES, getOrbStateMeta } from "./orb.js";
+import { AgentOrb, AgentOrbController, ORB_STATES, getOrbStateMeta } from "./orb.js";
 
 const FEATURE_CARDS = [
   {
@@ -185,7 +185,8 @@ function init() {
     }
   });
 
-  // Single living 3D Halftone Agent Orb that continuously blends Moon + Ripple + Drape across model states
+  // Single morphing Agent Orb: driven by real session events (`oi:model-state` or authenticated
+  // loopback session) when connected, and clearly labeled `Static preview` on static GitHub Pages.
   const orbCanvas = document.getElementById("agent-orb");
   const orb = orbCanvas ? new AgentOrb(orbCanvas, { pointCount: 1500, interactive: true }) : null;
 
@@ -194,49 +195,56 @@ function init() {
   const orbBadge = document.getElementById("orb-live-badge");
   const pillContainer = document.getElementById("orb-state-pills");
   const orbStageBtn = document.getElementById("orb-stage-btn");
-  let activeOrbState = "listening";
   let lastManualPickAt = 0;
 
-  function applyOrbState(stateKey, isManual = false) {
-    activeOrbState = stateKey;
-    if (isManual) lastManualPickAt = performance.now();
-    const meta = getOrbStateMeta(stateKey);
-    if (orbTitle) orbTitle.textContent = meta.label;
-    if (orbDetail) orbDetail.textContent = meta.detail;
-    if (orbBadge) orbBadge.textContent = isManual ? "Pinned state" : "Live cycle";
-    if (orb) orb.setState(stateKey);
-    if (pillContainer) {
-      pillContainer.querySelectorAll(".state-pill").forEach((b) => {
-        const on = b.dataset.state === stateKey;
-        b.classList.toggle("active", on);
-        b.setAttribute("aria-pressed", String(on));
-      });
-    }
-  }
+  const orbController = new AgentOrbController(orb, {
+    onChange: ({ state, label, detail, badge }) => {
+      if (orbTitle) orbTitle.textContent = label;
+      if (orbDetail) orbDetail.textContent = detail;
+      if (orbBadge) orbBadge.textContent = badge;
+      if (pillContainer) {
+        pillContainer.querySelectorAll(".state-pill").forEach((b) => {
+          const on = b.dataset.state === state;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+      }
+    },
+  });
+
+  // Expose runtime hook for authenticated desktop/gateway embeds to push real model-state events
+  window.__openInterviewOrb = orbController;
+  window.addEventListener("oi:model-state", (e) => {
+    if (e && e.detail) orbController.applyRuntimeEvent({ ...e.detail, source: "session" });
+  });
 
   if (pillContainer) {
     ORB_STATES.forEach((key) => {
       const meta = getOrbStateMeta(key);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "state-pill" + (key === activeOrbState ? " active" : "");
+      btn.className = "state-pill" + (key === orbController.stateKey ? " active" : "");
       btn.dataset.state = key;
       btn.textContent = meta.label;
-      btn.setAttribute("aria-pressed", String(key === activeOrbState));
-      btn.addEventListener("click", () => applyOrbState(key, true));
+      btn.setAttribute("aria-pressed", String(key === orbController.stateKey));
+      btn.addEventListener("click", () => {
+        lastManualPickAt = performance.now();
+        orbController.selectPreviewState(key, { manual: true });
+      });
       pillContainer.appendChild(btn);
     });
   }
 
   if (orbStageBtn) {
     orbStageBtn.addEventListener("click", () => {
-      const nextIdx = (ORB_STATES.indexOf(activeOrbState) + 1) % ORB_STATES.length;
-      applyOrbState(ORB_STATES[nextIdx], true);
+      lastManualPickAt = performance.now();
+      const nextIdx = (ORB_STATES.indexOf(orbController.stateKey) + 1) % ORB_STATES.length;
+      orbController.selectPreviewState(ORB_STATES[nextIdx], { manual: true });
     });
   }
 
-  // Autonomous organic state cycle (every 4.5s, pausing 10s after a manual click)
-  const LIVE_SEQUENCE = ["listening", "thinking", "speaking", "barge_in", "citing", "idle"];
+  // Static preview sequence (runs ONLY while no live session is attached)
+  const PREVIEW_SEQUENCE = ["listening", "thinking", "speaking", "barge_in", "citing", "idle"];
   let seqIdx = 0;
   let lastAutoStepAt = performance.now();
 
@@ -383,10 +391,14 @@ function init() {
     prevTime = now;
     const t = now * 0.001;
 
-    if (now - lastManualPickAt > 10000 && now - lastAutoStepAt > 4500) {
+    if (
+      orbController.mode !== "live_session" &&
+      now - lastManualPickAt > 10000 &&
+      now - lastAutoStepAt > 4500
+    ) {
       lastAutoStepAt = now;
-      seqIdx = (seqIdx + 1) % LIVE_SEQUENCE.length;
-      applyOrbState(LIVE_SEQUENCE[seqIdx], false);
+      seqIdx = (seqIdx + 1) % PREVIEW_SEQUENCE.length;
+      orbController.selectPreviewState(PREVIEW_SEQUENCE[seqIdx], { manual: false });
     }
 
     if (orb) orb.draw(t, dt);

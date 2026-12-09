@@ -218,10 +218,91 @@ pub struct StudySourceDoc {
     pub excerpt: String,
 }
 
+/// Observable model state-of-mind derived strictly from real session lifecycle and
+/// runtime harness events (never driven by a cosmetic timer).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentMindState {
+    Idle,
+    Listening,
+    Thinking,
+    Speaking,
+    BargeIn,
+    Citing,
+}
+
+/// Normalized Moon / Ripple / Drape geometry blend weights driving the single living Agent Orb.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OrbBlendWeights {
+    pub moon: f32,
+    pub ripple: f32,
+    pub drape: f32,
+}
+
+impl AgentMindState {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Listening => "listening",
+            Self::Thinking => "thinking",
+            Self::Speaking => "speaking",
+            Self::BargeIn => "barge_in",
+            Self::Citing => "citing",
+        }
+    }
+
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Idle => "Idle",
+            Self::Listening => "Listening",
+            Self::Thinking => "Thinking",
+            Self::Speaking => "Speaking",
+            Self::BargeIn => "Barge-In",
+            Self::Citing => "Citing",
+        }
+    }
+
+    pub const fn orb_weights(self) -> OrbBlendWeights {
+        match self {
+            Self::Idle => OrbBlendWeights {
+                moon: 0.86,
+                ripple: 0.04,
+                drape: 0.10,
+            },
+            Self::Listening => OrbBlendWeights {
+                moon: 0.22,
+                ripple: 0.72,
+                drape: 0.06,
+            },
+            Self::Thinking => OrbBlendWeights {
+                moon: 0.18,
+                ripple: 0.22,
+                drape: 0.60,
+            },
+            Self::Speaking => OrbBlendWeights {
+                moon: 0.10,
+                ripple: 0.52,
+                drape: 0.38,
+            },
+            Self::BargeIn => OrbBlendWeights {
+                moon: 0.05,
+                ripple: 0.88,
+                drape: 0.07,
+            },
+            Self::Citing => OrbBlendWeights {
+                moon: 0.62,
+                ripple: 0.12,
+                drape: 0.26,
+            },
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionState {
     pub mode: VoiceMode,
     pub lifecycle: SessionLifecycle,
+    pub mind_state: AgentMindState,
     pub session_active: bool,
     pub mode_locked: bool,
     pub context_version: u64,
@@ -241,6 +322,7 @@ impl Default for SessionState {
         Self {
             mode: VoiceMode::Interview,
             lifecycle: SessionLifecycle::Idle,
+            mind_state: AgentMindState::Idle,
             session_active: false,
             mode_locked: true,
             context_version: 0,
@@ -276,6 +358,7 @@ impl SessionState {
         }
         self.mode = mode;
         self.lifecycle = SessionLifecycle::Active;
+        self.mind_state = AgentMindState::Listening;
         self.session_active = true;
         self.mode_locked = true;
         self.context_version = self.context_version.saturating_add(1);
@@ -295,6 +378,7 @@ impl SessionState {
             ));
         }
         self.lifecycle = SessionLifecycle::Draining;
+        self.mind_state = AgentMindState::Citing;
         self.session_active = false;
         self.prune_expired_spans();
         self.context_version = self.context_version.saturating_add(1);
@@ -311,6 +395,7 @@ impl SessionState {
             ));
         }
         self.lifecycle = SessionLifecycle::Closed;
+        self.mind_state = AgentMindState::Idle;
         self.session_active = false;
         let purged = self.active_context_spans.len();
         self.active_context_spans.clear();
@@ -329,12 +414,55 @@ impl SessionState {
             ));
         }
         self.lifecycle = SessionLifecycle::Idle;
+        self.mind_state = AgentMindState::Idle;
         self.session_active = false;
         self.active_context_spans.clear();
         self.verification = VerificationGuard::default();
         self.turn_index = self.turn_index.saturating_add(1);
         self.context_version = self.context_version.saturating_add(1);
         Ok(())
+    }
+
+    /// Records a real barge-in interruption while the session is `Active`.
+    pub fn record_barge_in(&mut self) -> Result<AgentMindState, String> {
+        if self.lifecycle != SessionLifecycle::Active {
+            return Err(format!(
+                "Barge-in ignored in {:?} lifecycle state (session must be Active).",
+                self.lifecycle
+            ));
+        }
+        self.mind_state = AgentMindState::BargeIn;
+        self.context_version = self.context_version.saturating_add(1);
+        Ok(self.mind_state)
+    }
+
+    /// Records active agent audio output generation while the session is `Active`.
+    pub fn record_agent_speaking(&mut self) -> Result<AgentMindState, String> {
+        if self.lifecycle != SessionLifecycle::Active {
+            return Err(format!(
+                "Speaking transition ignored in {:?} lifecycle state (session must be Active).",
+                self.lifecycle
+            ));
+        }
+        self.mind_state = AgentMindState::Speaking;
+        Ok(self.mind_state)
+    }
+
+    /// Records return to active user listening while the session is `Active`.
+    pub fn record_listening(&mut self) -> Result<AgentMindState, String> {
+        if self.lifecycle != SessionLifecycle::Active {
+            return Err(format!(
+                "Listening transition ignored in {:?} lifecycle state (session must be Active).",
+                self.lifecycle
+            ));
+        }
+        self.mind_state = AgentMindState::Listening;
+        Ok(self.mind_state)
+    }
+
+    /// Returns the current live `AgentMindState` and corresponding Moon/Ripple/Drape orb weights.
+    pub const fn mind_state_and_weights(&self) -> (AgentMindState, OrbBlendWeights) {
+        (self.mind_state, self.mind_state.orb_weights())
     }
 
     /// Convenience stop transition used by UI controls: closes an `Active` or `Draining` session
@@ -499,6 +627,11 @@ impl SessionState {
         self.active_context_spans.push(span.clone());
         self.frames_since_last_injection = 0;
         self.context_version = self.context_version.saturating_add(1);
+        self.mind_state = if self.mode == VoiceMode::Study {
+            AgentMindState::Citing
+        } else {
+            AgentMindState::Thinking
+        };
         Ok(span)
     }
 }
@@ -842,6 +975,63 @@ mod tests {
             )
             .is_err()
         );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn real_session_transitions_drive_agent_mind_state_without_timer() {
+        let path = std::env::temp_dir().join(format!("oi_mind_test_{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let vault = ByokVault::load_or_create(path.clone());
+        let limits = test_limits();
+
+        let mut sess = SessionState::default();
+        assert_eq!(sess.mind_state, AgentMindState::Idle);
+        assert!(sess.record_barge_in().is_err());
+
+        // Start session -> Listening (Ripple-dominant)
+        sess.start_session(VoiceMode::Interview).unwrap();
+        let (st, w) = sess.mind_state_and_weights();
+        assert_eq!(st, AgentMindState::Listening);
+        assert!((w.moon + w.ripple + w.drape - 1.0).abs() < 1e-5);
+        assert!(w.ripple > w.moon);
+
+        // Context injection -> Thinking (Drape-dominant)
+        sess.prepare_context_injection(
+            "Probe latency tail after NF4 swap.",
+            ProviderId::LocalOllama,
+            &vault,
+            &limits,
+        )
+        .unwrap();
+        let (st, w) = sess.mind_state_and_weights();
+        assert_eq!(st, AgentMindState::Thinking);
+        assert!(w.drape > w.moon);
+
+        // Agent audio output -> Speaking
+        assert_eq!(sess.record_agent_speaking().unwrap(), AgentMindState::Speaking);
+
+        // Interruption -> BargeIn
+        assert_eq!(sess.record_barge_in().unwrap(), AgentMindState::BargeIn);
+        assert!(sess.mind_state.orb_weights().ripple > 0.8);
+
+        // Drain -> Citing, Close -> Idle
+        sess.begin_drain().unwrap();
+        assert_eq!(sess.mind_state, AgentMindState::Citing);
+        sess.close_session().unwrap();
+        assert_eq!(sess.mind_state, AgentMindState::Idle);
+
+        // Study mode context injection maps directly to Citing
+        sess.reset_to_idle().unwrap();
+        sess.start_session(VoiceMode::Study).unwrap();
+        sess.prepare_context_injection(
+            "Cite Raft timeout notes.",
+            ProviderId::LocalOllama,
+            &vault,
+            &limits,
+        )
+        .unwrap();
+        assert_eq!(sess.mind_state, AgentMindState::Citing);
         let _ = std::fs::remove_file(&path);
     }
 }

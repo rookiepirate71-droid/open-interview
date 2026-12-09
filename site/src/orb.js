@@ -79,6 +79,142 @@ export function getOrbStateMeta(key) {
   return AGENT_STATES[key] || AGENT_STATES.listening;
 }
 
+/**
+ * Normalizes a runtime state event from oi-voice-core or authenticated voice_app/server.py
+ * (e.g., { state: "barge_in", reason: "explicit_interruption", source: "session" }).
+ * Returns null if the event does not specify a valid runtime state.
+ */
+export function normalizeRuntimeStateEvent(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const rawState = String(raw.state || raw.model_state || "").trim().toLowerCase();
+  const alias = rawState === "bargein" || rawState === "barge-in" ? "barge_in" : rawState;
+  if (!AGENT_STATES[alias]) return null;
+  return {
+    state: alias,
+    reason: typeof raw.reason === "string" && raw.reason.trim() ? raw.reason.trim() : null,
+    source: raw.source === "session" ? "session" : "preview",
+    frameIndex: typeof raw.frame_index === "number" ? raw.frame_index : null,
+    version: typeof raw.version === "number" ? raw.version : null,
+  };
+}
+
+/**
+ * Event-driven controller binding the single AgentOrb to real authenticated session transitions.
+ * - On static GitHub Pages, runs explicitly in `static_preview` mode (never claims live model activity).
+ * - As soon as any real session event (`source: "session"`) arrives via `applyRuntimeEvent()`
+ *   or an authenticated loopback poller (`connectAuthenticatedSession()`), preview cycling stops
+ *   permanently for that session and the orb responds exclusively to live model transitions.
+ */
+export class AgentOrbController {
+  constructor(orb, { onChange } = {}) {
+    this.orb = orb;
+    this.onChange = typeof onChange === "function" ? onChange : () => {};
+    this.mode = "static_preview"; // "static_preview" | "preview_manual" | "live_session"
+    this.stateKey = orb ? orb.stateKey : "listening";
+    this.lastEvent = null;
+    this._pollHandle = null;
+  }
+
+  getBadgeLabel() {
+    if (this.mode === "live_session") return "Live session";
+    if (this.mode === "preview_manual") return "Preview state";
+    return "Static preview";
+  }
+
+  selectPreviewState(stateKey, { manual = false } = {}) {
+    if (!AGENT_STATES[stateKey]) return false;
+    // Never let a static timer overwrite an active live session!
+    if (this.mode === "live_session" && !manual) return false;
+    if (this.mode !== "live_session") {
+      this.mode = manual ? "preview_manual" : "static_preview";
+    }
+    this.stateKey = stateKey;
+    if (this.orb) this.orb.setState(stateKey);
+    const meta = getOrbStateMeta(stateKey);
+    this.onChange({
+      state: stateKey,
+      label: meta.label,
+      detail: this.mode === "live_session" ? meta.detail : `Preview: ${meta.detail}`,
+      badge: this.getBadgeLabel(),
+      mode: this.mode,
+    });
+    return true;
+  }
+
+  /**
+   * Drives the orb directly from a real runtime model-state event (oi-voice-core / voice_app).
+   * Disables static timer cycling and switches the controller to `live_session` mode.
+   */
+  applyRuntimeEvent(rawEvent) {
+    const ev = normalizeRuntimeStateEvent(rawEvent);
+    if (!ev) return false;
+    this.mode = "live_session";
+    this.stateKey = ev.state;
+    this.lastEvent = ev;
+    if (this.orb) this.orb.setState(ev.state);
+    const meta = getOrbStateMeta(ev.state);
+    const detail = ev.reason ? `${meta.detail} (${ev.reason.replaceAll("_", " ")})` : meta.detail;
+    this.onChange({
+      state: ev.state,
+      label: meta.label,
+      detail,
+      badge: this.getBadgeLabel(),
+      mode: this.mode,
+      event: ev,
+    });
+    return true;
+  }
+
+  /**
+   * Connects to an authenticated local loopback voice_app session (`GET /api/sessions/<id>/state`)
+   * using caller-supplied credentials (sessionId, readToken, userId). Never calls unauthenticated endpoints.
+   */
+  connectAuthenticatedSession({ baseUrl, sessionId, readToken, userId, pollMs = 250, fetchImpl = globalThis.fetch }) {
+    this.disconnectSession();
+    if (!baseUrl || !sessionId || !readToken || !userId || typeof fetchImpl !== "function") {
+      return false;
+    }
+    const cleanBase = String(baseUrl).replace(/\/+$/, "");
+    const url = `${cleanBase}/api/sessions/${encodeURIComponent(sessionId)}/state`;
+    const poll = async () => {
+      try {
+        const resp = await fetchImpl(url, {
+          method: "GET",
+          headers: {
+            "X-Session-Read-Token": readToken,
+            "X-User-Id": userId,
+          },
+        });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data && data.latest_event) {
+          this.applyRuntimeEvent({ ...data.latest_event, source: "session" });
+        } else if (data && data.model_state) {
+          this.applyRuntimeEvent({
+            state: data.model_state,
+            reason: data.reason,
+            frame_index: data.frame_index,
+            version: data.version,
+            source: "session",
+          });
+        }
+      } catch {
+        // Keep last verified session state if loopback poll transiently drops.
+      }
+    };
+    void poll();
+    this._pollHandle = setInterval(poll, Math.max(100, pollMs));
+    return true;
+  }
+
+  disconnectSession() {
+    if (this._pollHandle) {
+      clearInterval(this._pollHandle);
+      this._pollHandle = null;
+    }
+  }
+}
+
 function buildFibonacciSphere(count) {
   const pts = [];
   const golden = Math.PI * (3 - Math.sqrt(5));
