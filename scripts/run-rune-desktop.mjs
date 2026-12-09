@@ -117,7 +117,7 @@ function resolvePlan(command, extraArgs, env) {
           args: [
             "-NoProfile",
             "-File",
-            path.join(runeDir, "scripts", "package-windows.ps1"),
+            path.join(runeDir, "apps", "desktop", "scripts", "package-windows.ps1"),
             ...extraArgs,
           ],
           cwd: runeDir,
@@ -128,7 +128,7 @@ function resolvePlan(command, extraArgs, env) {
         runtime: "rune-desktop",
         command,
         executable: "bash",
-        args: [path.join(runeDir, "scripts", scriptName), ...extraArgs],
+        args: [path.join(runeDir, "apps", "desktop", "scripts", scriptName), ...extraArgs],
         cwd: runeDir,
       };
     }
