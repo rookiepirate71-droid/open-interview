@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const siteRoot = path.resolve(import.meta.dirname, "..");
 
-describe("Open Interview website (Wrapped 3D show-cards, dither, and verified metrics)", () => {
+describe("Open Interview website (DR 09-A/B, Agent Orb, dither waves, Blender 3D, fofr posters)", () => {
   it("passes scripts/verify-seo.mjs and scripts/build-site.mjs cleanly", () => {
     const seoOut = execFileSync("node", [path.join(siteRoot, "scripts", "verify-seo.mjs")], {
       encoding: "utf8",
@@ -15,15 +15,15 @@ describe("Open Interview website (Wrapped 3D show-cards, dither, and verified me
     const buildOut = execFileSync("node", [path.join(siteRoot, "scripts", "build-site.mjs")], {
       encoding: "utf8",
     });
-    expect(buildOut).toContain("8 verified image assets");
+    expect(buildOut).toContain("11 verified image assets");
 
     const manifestPath = path.join(siteRoot, "dist", "build-manifest.json");
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    expect(Object.keys(manifest.assets)).toHaveLength(8);
+    expect(Object.keys(manifest.assets)).toHaveLength(11);
   });
 
-  it("ships all 6 headless Blender Cycles 3D PNG mockups and both compiled Rune UI themes", () => {
+  it("ships all 6 headless Blender 3D mockups, 2 Rune UI themes, and 3 pure-Python fofr archival posters", () => {
     const requiredImages = [
       "public/3d/card-01-rune-desktop.png",
       "public/3d/card-02-duplex-voice.png",
@@ -33,6 +33,9 @@ describe("Open Interview website (Wrapped 3D show-cards, dither, and verified me
       "public/3d/card-06-ivy-vision.png",
       "public/rune-ui-obsidian.png",
       "public/rune-ui-parchment.png",
+      "public/posters/poster-01-still-honest.png",
+      "public/posters/poster-02-duplex-orb.png",
+      "public/posters/poster-03-verbatim-cut.png",
     ];
     for (const rel of requiredImages) {
       const p = path.join(siteRoot, rel);
@@ -41,22 +44,27 @@ describe("Open Interview website (Wrapped 3D show-cards, dither, and verified me
     }
   });
 
-  it("includes exact oi-theme obsidian & parchment palettes, Bayer dither engine, and honest verified metrics", () => {
+  it("enforces DR 09-A/B palette, interactive Moon/Ripple/Drape orb, click dither waves, and verified metrics", () => {
     const css = readFileSync(path.join(siteRoot, "src", "styles.css"), "utf8");
-    expect(css).toContain("#131210");
-    expect(css).toContain("#f3eee4");
-    expect(css).toContain("#d9534f");
-    expect(css).toContain("#9e2a2b");
+    expect(css).toContain("#f3eee2");
+    expect(css).toContain("#121212");
+    expect(css).toContain("#ebe2d4");
+    expect(css).toContain("prefers-reduced-motion");
 
-    const dither = readFileSync(path.join(siteRoot, "src", "dither.js"), "utf8");
-    expect(dither).toContain("BAYER_4X4");
+    const orb = readFileSync(path.join(siteRoot, "src", "orb.js"), "utf8");
+    expect(orb).toContain("moon");
+    expect(orb).toContain("ripple");
+    expect(orb).toContain("drape");
+
+    const wave = readFileSync(path.join(siteRoot, "src", "dither-wave.js"), "utf8");
+    expect(wave).toContain("initClickDitherWaves");
+    expect(wave).toContain("DotScreenLoop");
 
     const html = readFileSync(path.join(siteRoot, "index.html"), "utf8");
     expect(html).toContain("9.84 GiB");
     expect(html).toContain("59.38 ms");
     expect(html).toContain("34 / 34");
     expect(html).toContain("$0.0025");
-    expect(html).toContain("ChaCha20-Poly1305");
-    expect(html).toContain("Disabled by default (fail-closed)");
+    expect(html).toContain("v0.2.0-rune");
   });
 });

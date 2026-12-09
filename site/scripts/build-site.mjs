@@ -27,10 +27,18 @@ const assets = [
   "public/3d/card-06-ivy-vision.png",
   "public/rune-ui-obsidian.png",
   "public/rune-ui-parchment.png",
+  "public/posters/poster-01-still-honest.png",
+  "public/posters/poster-02-duplex-orb.png",
+  "public/posters/poster-03-verbatim-cut.png",
 ];
 
 const manifest = {
   version: "0.2.0",
+  palette: {
+    "DR 09-A": "#F3EEE2",
+    "DR 09-B": "#121212",
+    dot_screen: ["#F3EFE8", "#EBE2D4", "#3A3A3A", "#252525", "#1A1A1A"],
+  },
   built_at: new Date().toISOString(),
   assets: {},
 };

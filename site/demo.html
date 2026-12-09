@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="obsidian">
+<html lang="en" data-theme="rice">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,63 +15,70 @@
       <div class="wrap nav-inner">
         <a class="brand" href="./index.html">
           <span class="brand-mark" aria-hidden="true"></span>
-          <span>OPEN INTERVIEW</span>
-          <span class="mono" style="font-size:11px;color:var(--ink-muted);">INTERACTIVE DEMO</span>
+          <span>Open Interview · Demo</span>
         </a>
         <div class="nav-controls">
-          <a class="btn btn-sm mono" href="./index.html">← Back to Overview</a>
-          <button id="demo-theme" class="btn btn-sm mono" type="button">Toggle Theme</button>
+          <a class="btn btn-sm" href="./index.html">Back to Overview</a>
+          <button id="demo-theme" class="btn btn-sm" type="button">DR 09-A · Rice Paper</button>
         </div>
       </div>
     </header>
 
     <main class="wrap" style="padding:56px 24px 80px;">
-      <div class="sec-kicker mono">SCRIPTED WALKTHROUGH · EVIDENCE-CITED RUBRIC</div>
-      <h1 style="font-size:clamp(30px,4vw,48px);margin-bottom:12px;">Inspect how every score binds to verbatim words.</h1>
-      <p class="hero-lead" style="margin-bottom:28px;">
-        Choose an answer variant below to see how Open Interview constructs a targeted follow-up and discards any evaluator claim that lacks an exact quote in the transcript.
+      <h1 style="font-size:clamp(32px,4vw,48px);margin-bottom:14px;">Inspect how every score binds to verbatim words.</h1>
+      <p class="hero-lead" style="margin-bottom:32px;max-width:620px;">
+        Choose an answer variant below to see how Open Interview constructs a targeted follow-up and discards any evaluator claim lacking an exact quote in the transcript.
       </p>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start;">
+      <div class="install-grid">
         <div class="install-box">
-          <div class="mono" style="font-size:11px;color:var(--ok);margin-bottom:10px;">SESSION · LOCAL LOOPBACK · NON-SCORING ACOUSTICS</div>
-          <h2 style="font-size:20px;margin-bottom:8px;">Interviewer Prompt</h2>
-          <p style="font-size:14px;color:var(--ink-muted);margin:0 0 18px;">
+          <h3>Interviewer Prompt</h3>
+          <p>
             "Walk me through a production latency bottleneck you diagnosed. What did you measure before and after your fix?"
           </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
-            <button id="ans-grounded" class="btn btn-sm btn-primary mono" type="button">Variant A: Concrete Metrics</button>
-            <button id="ans-vague" class="btn btn-sm mono" type="button">Variant B: Vague Summary</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+            <button id="ans-grounded" class="btn btn-sm btn-primary" type="button">Variant A: Concrete Metrics</button>
+            <button id="ans-vague" class="btn btn-sm" type="button">Variant B: Vague Summary</button>
           </div>
           <div class="spec-row">
-            <strong class="mono">Candidate Spoken Transcript</strong>
-            <span id="demo-transcript" style="color:var(--ink);font-size:13.5px;display:block;margin-top:6px;"></span>
+            <strong>Candidate Spoken Transcript</strong>
+            <span id="demo-transcript" style="color:var(--ink);display:block;margin-top:6px;"></span>
           </div>
           <div class="spec-row" style="margin-top:12px;">
-            <strong class="mono">Targeted Follow-Up Question</strong>
+            <strong>Targeted Follow-Up Question</strong>
             <span id="demo-followup" style="display:block;margin-top:6px;"></span>
           </div>
         </div>
 
         <div class="install-box">
-          <div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:10px;">EVIDENCE REPORT · ZERO EMOTION / ACCENT SCORING</div>
-          <h2 style="font-size:20px;margin-bottom:12px;">Competency Scorecard</h2>
+          <h3>Evidence-Cited Competency Scorecard</h3>
+          <p>Local loopback boundary · zero emotion, personality, or accent scoring.</p>
           <div id="demo-scores" class="rune-specs"></div>
-          <div class="spec-row" style="margin-top:12px;border-color:var(--accent);">
-            <strong class="mono" style="color:var(--accent);">Discarded Unsupported Evaluator Claim</strong>
-            <span id="demo-discarded" style="display:block;margin-top:4px;"></span>
+          <div class="spec-row" style="margin-top:12px;border-color:var(--rule-strong);background:var(--surface-alt);">
+            <strong>Discarded Unsupported Evaluator Claim</strong>
+            <span id="demo-discarded" style="display:block;margin-top:4px;color:var(--ink);"></span>
           </div>
         </div>
       </div>
     </main>
 
     <script type="module">
+      import { initClickDitherWaves } from "./src/dither-wave.js";
+      initClickDitherWaves();
+
       const root = document.documentElement;
-      root.setAttribute("data-theme", localStorage.getItem("oi-theme") || "obsidian");
-      document.getElementById("demo-theme").addEventListener("click", () => {
-        const next = root.getAttribute("data-theme") === "obsidian" ? "parchment" : "obsidian";
+      const btn = document.getElementById("demo-theme");
+      function sync() {
+        const t = root.getAttribute("data-theme") || "rice";
+        btn.textContent = t === "rice" ? "DR 09-A · Rice Paper" : "DR 09-B · Sumi Ink";
+      }
+      root.setAttribute("data-theme", localStorage.getItem("oi-dr09-theme") || "rice");
+      sync();
+      btn.addEventListener("click", () => {
+        const next = root.getAttribute("data-theme") === "rice" ? "sumi" : "rice";
         root.setAttribute("data-theme", next);
-        localStorage.setItem("oi-theme", next);
+        localStorage.setItem("oi-dr09-theme", next);
+        sync();
       });
 
       const VARIANTS = {
@@ -91,7 +98,7 @@
             },
           ],
           discarded:
-            "Dropped evaluator draft claim \"Candidate sounded confident and calm\" — rejected by non-scoring acoustic policy and absent from transcript evidence.",
+            "Dropped draft claim \"Candidate sounded confident and calm\" — rejected by non-scoring acoustic policy and absent from transcript evidence.",
         },
         vague: {
           transcript:
@@ -109,7 +116,7 @@
             },
           ],
           discarded:
-            "Dropped evaluator draft claim \"Candidate reduced p99 latency by 50%\" — zero matching verbatim substring in transcript.",
+            "Dropped draft claim \"Candidate reduced p99 latency by 50%\" — zero matching verbatim substring in transcript.",
         },
       };
 
@@ -119,10 +126,7 @@
         document.getElementById("demo-followup").textContent = v.followup;
         document.getElementById("demo-discarded").textContent = v.discarded;
         document.getElementById("demo-scores").innerHTML = v.scores
-          .map(
-            (s) =>
-              `<div class="spec-row"><strong class="mono">${s.comp}</strong><span>${s.quote}</span></div>`
-          )
+          .map((s) => `<div class="spec-row"><strong class="mono">${s.comp}</strong><span>${s.quote}</span></div>`)
           .join("");
         document.getElementById("ans-grounded").classList.toggle("btn-primary", key === "grounded");
         document.getElementById("ans-vague").classList.toggle("btn-primary", key === "vague");
