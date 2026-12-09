@@ -1,8 +1,16 @@
+#![forbid(unsafe_code)]
 //! BYOK encrypted-at-rest provider vault, explicit cloud consent gate, budget caps,
 //! circuit breaker, and cloud system-prompt PII redaction.
 //!
 //! Security & privacy invariants:
+//! - Secrets at rest are encrypted with ChaCha20-Poly1305 AEAD using a fresh random 96-bit
+//!   per-secret nonce (`getrandom`), HKDF-SHA256 domain-separated per-provider keys bound to
+//!   a per-vault random 256-bit salt, and authenticated associated data (AAD) binding the
+//!   vault version, provider identity, and vault salt.
+//! - Secret buffers (`SecretKey`, HKDF keys, machine key material, decrypted plaintext bytes)
+//!   are wiped with `zeroize` on drop or scope exit.
 //! - Secrets are never emitted by `Debug`, `Display`, or log messages.
+//! - Vault files are written atomically with `0600` permissions on Unix.
 //! - Cloud audio consent defaults to `false` (fail-closed): no cloud provider can be called
 //!   until the user explicitly grants session consent.
 //! - Local Ollama (`http://127.0.0.1:11434`) requires no key and works with 0 GiB VRAM.
@@ -11,12 +19,62 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
+use hkdf::Hkdf;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+
+pub const VAULT_SCHEMA_VERSION: u32 = 2;
+pub const VAULT_CIPHER_SUITE: &str = "chacha20poly1305-hkdf-sha256-v2";
+
+const NONCE_LEN: usize = 12;
+const SALT_LEN: usize = 32;
+const KEY_LEN: usize = 32;
+const MACHINE_IKM_DOMAIN: &[u8] = b"open-interview:oi-vault:v2:machine-ikm:";
+const HKDF_INFO_PREFIX: &[u8] = b"open-interview:oi-vault:v2:chacha20poly1305:provider:";
+const AAD_DOMAIN: &[u8] = b"open-interview:oi-vault:v2:aad";
+
+/// Zeroized-on-drop secret string whose `Debug` and `Display` implementations
+/// unconditionally redact the underlying value.
+#[derive(Clone, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
+pub struct SecretKey {
+    inner: String,
+}
+
+impl SecretKey {
+    pub fn new(secret: impl Into<String>) -> Self {
+        Self {
+            inner: secret.into(),
+        }
+    }
+
+    pub fn expose_secret(&self) -> &str {
+        &self.inner
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+}
+
+impl fmt::Debug for SecretKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SecretKey([REDACTED])")
+    }
+}
+
+impl fmt::Display for SecretKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[REDACTED]")
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ProviderId {
@@ -37,6 +95,18 @@ impl ProviderId {
         Self::SarvamAi,
         Self::CustomOpenAiCompat,
     ];
+
+    /// Stable canonical identifier used for HKDF domain separation and AEAD AAD binding.
+    pub fn canonical_id(self) -> &'static str {
+        match self {
+            Self::LocalOllama => "local_ollama",
+            Self::OpenAiRealtime => "openai_realtime",
+            Self::ElevenLabsRealtime => "elevenlabs_realtime",
+            Self::GeminiLive => "gemini_live",
+            Self::SarvamAi => "sarvam_ai",
+            Self::CustomOpenAiCompat => "custom_openai_compat",
+        }
+    }
 
     pub fn display_name(self) -> &'static str {
         match self {
@@ -132,11 +202,15 @@ pub struct ProviderConfig {
     pub base_url: String,
     pub model: String,
     pub enabled: bool,
-    /// Encrypted base64 payload (never raw key on disk).
+    /// Base64-encoded ChaCha20-Poly1305 ciphertext + 16-byte authentication tag (never raw key).
     #[serde(default)]
     encrypted_key: Option<String>,
+    /// Base64-encoded random 96-bit (12-byte) per-secret nonce.
     #[serde(default)]
-    key_tag_hex: Option<String>,
+    key_nonce_b64: Option<String>,
+    /// Authenticated cipher suite identifier (must match `VAULT_CIPHER_SUITE`).
+    #[serde(default)]
+    key_cipher: Option<String>,
     #[serde(default)]
     pub consecutive_failures: u32,
 }
@@ -149,8 +223,27 @@ impl fmt::Debug for ProviderConfig {
             .field("model", &self.model)
             .field("enabled", &self.enabled)
             .field("has_key", &self.encrypted_key.is_some())
+            .field("key_cipher", &self.key_cipher)
             .field("consecutive_failures", &self.consecutive_failures)
             .finish()
+    }
+}
+
+impl fmt::Display for ProviderConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let key_state = if self.encrypted_key.is_some() {
+            "[REDACTED]"
+        } else {
+            "unset"
+        };
+        write!(
+            f,
+            "{} (model={}, enabled={}, key={})",
+            self.provider.display_name(),
+            self.model,
+            self.enabled,
+            key_state
+        )
     }
 }
 
@@ -163,9 +256,12 @@ pub enum AuthorizationDecision {
     Denied(String),
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ByokVaultState {
     pub schema_version: u32,
+    /// Base64-encoded random 256-bit per-vault HKDF salt.
+    #[serde(default)]
+    vault_salt_b64: String,
     pub active_provider: ProviderId,
     /// Fail-closed by default: user must opt in per session/policy before sending cloud audio.
     pub cloud_audio_consent: bool,
@@ -174,6 +270,22 @@ pub struct ByokVaultState {
     pub spent_today_usd: f64,
     pub circuit_breaker_threshold: u32,
     pub providers: BTreeMap<ProviderId, ProviderConfig>,
+}
+
+impl fmt::Debug for ByokVaultState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ByokVaultState")
+            .field("schema_version", &self.schema_version)
+            .field("has_vault_salt", &!self.vault_salt_b64.is_empty())
+            .field("active_provider", &self.active_provider)
+            .field("cloud_audio_consent", &self.cloud_audio_consent)
+            .field("redact_cloud_prompts", &self.redact_cloud_prompts)
+            .field("daily_budget_usd", &self.daily_budget_usd)
+            .field("spent_today_usd", &self.spent_today_usd)
+            .field("circuit_breaker_threshold", &self.circuit_breaker_threshold)
+            .field("providers", &self.providers)
+            .finish()
+    }
 }
 
 impl Default for ByokVaultState {
@@ -196,13 +308,15 @@ impl Default for ByokVaultState {
                     model: model.to_string(),
                     enabled: matches!(p, ProviderId::LocalOllama),
                     encrypted_key: None,
-                    key_tag_hex: None,
+                    key_nonce_b64: None,
+                    key_cipher: None,
                     consecutive_failures: 0,
                 },
             );
         }
         Self {
-            schema_version: 1,
+            schema_version: VAULT_SCHEMA_VERSION,
+            vault_salt_b64: String::new(),
             active_provider: ProviderId::LocalOllama,
             cloud_audio_consent: false,
             redact_cloud_prompts: true,
@@ -216,7 +330,7 @@ impl Default for ByokVaultState {
 
 pub struct ByokVault {
     path: PathBuf,
-    machine_salt: [u8; 32],
+    machine_ikm: Zeroizing<[u8; KEY_LEN]>,
     state: ByokVaultState,
 }
 
@@ -224,9 +338,21 @@ impl fmt::Debug for ByokVault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ByokVault")
             .field("path", &self.path)
+            .field("schema_version", &self.state.schema_version)
             .field("active_provider", &self.state.active_provider)
             .field("cloud_audio_consent", &self.state.cloud_audio_consent)
             .finish()
+    }
+}
+
+impl fmt::Display for ByokVault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "ByokVault(active={}, cloud_consent={}, keys=[REDACTED])",
+            self.state.active_provider.display_name(),
+            self.state.cloud_audio_consent
+        )
     }
 }
 
@@ -240,14 +366,19 @@ impl ByokVault {
     }
 
     pub fn load_or_create(path: PathBuf) -> Self {
-        let salt = derive_machine_salt(&path);
-        let state = fs::read_to_string(&path)
+        let machine_ikm = derive_machine_ikm(&path);
+        let mut state = fs::read_to_string(&path)
             .ok()
             .and_then(|raw| serde_json::from_str::<ByokVaultState>(&raw).ok())
             .unwrap_or_default();
+        if state.vault_salt_b64.is_empty()
+            && let Ok(salt) = random_bytes::<SALT_LEN>()
+        {
+            state.vault_salt_b64 = B64.encode(salt);
+        }
         Self {
             path,
-            machine_salt: salt,
+            machine_ikm,
             state,
         }
     }
@@ -261,22 +392,31 @@ impl ByokVault {
     }
 
     pub fn set_api_key(&mut self, provider: ProviderId, plaintext_key: &str) -> Result<(), String> {
-        let trimmed = plaintext_key.trim();
-        let entry = self
-            .state
-            .providers
-            .get_mut(&provider)
-            .ok_or_else(|| format!("Unknown provider {:?}", provider))?;
-        if trimmed.is_empty() {
-            entry.encrypted_key = None;
-            entry.key_tag_hex = None;
+        let secret_buf = Zeroizing::new(plaintext_key.trim().as_bytes().to_vec());
+        if !self.state.providers.contains_key(&provider) {
+            return Err(format!("Unknown provider {:?}", provider));
+        }
+        if secret_buf.is_empty() {
+            if let Some(entry) = self.state.providers.get_mut(&provider) {
+                entry.encrypted_key = None;
+                entry.key_nonce_b64 = None;
+                entry.key_cipher = None;
+            }
             return self.save();
         }
-        let (cipher_b64, tag_hex) = seal_secret(&self.machine_salt, provider, trimmed.as_bytes());
-        entry.encrypted_key = Some(cipher_b64);
-        entry.key_tag_hex = Some(tag_hex);
-        entry.enabled = true;
-        entry.consecutive_failures = 0;
+
+        let vault_salt = self.ensure_vault_salt()?;
+        let (cipher_b64, nonce_b64) =
+            seal_secret_aead(&self.machine_ikm, &vault_salt, provider, &secret_buf)?;
+
+        if let Some(entry) = self.state.providers.get_mut(&provider) {
+            entry.encrypted_key = Some(cipher_b64);
+            entry.key_nonce_b64 = Some(nonce_b64);
+            entry.key_cipher = Some(VAULT_CIPHER_SUITE.to_string());
+            entry.enabled = true;
+            entry.consecutive_failures = 0;
+        }
+        self.state.schema_version = VAULT_SCHEMA_VERSION;
         self.save()
     }
 
@@ -284,20 +424,65 @@ impl ByokVault {
         self.set_api_key(provider, "")
     }
 
-    pub fn resolve_key_source(&self, provider: ProviderId) -> Option<(String, &'static str)> {
+    /// Decrypts a stored provider API key using ChaCha20-Poly1305 AEAD + HKDF-SHA256.
+    /// Fails closed on legacy unauthenticated formats, missing nonces, tampered ciphertext,
+    /// wrong nonce, tampered salt, or provider AAD mismatch.
+    pub fn decrypt_stored_key(&self, provider: ProviderId) -> Result<Option<SecretKey>, String> {
+        let Some(cfg) = self.state.providers.get(&provider) else {
+            return Ok(None);
+        };
+        let Some(cipher_b64) = cfg.encrypted_key.as_deref() else {
+            return Ok(None);
+        };
+        let cipher_suite = cfg.key_cipher.as_deref().ok_or_else(|| {
+            "Vault key missing AEAD cipher suite metadata (refusing legacy or malformed entry)"
+                .to_string()
+        })?;
+        if cipher_suite != VAULT_CIPHER_SUITE {
+            return Err(format!(
+                "Unsupported or legacy vault cipher suite '{cipher_suite}' (expected '{VAULT_CIPHER_SUITE}')"
+            ));
+        }
+        let nonce_b64 = cfg
+            .key_nonce_b64
+            .as_deref()
+            .ok_or_else(|| "Vault key missing 96-bit AEAD nonce".to_string())?;
+        let vault_salt = decode_vault_salt(&self.state.vault_salt_b64)?;
+
+        let plain_bytes = open_secret_aead(
+            &self.machine_ikm,
+            &vault_salt,
+            provider,
+            cipher_b64,
+            nonce_b64,
+        )?;
+        let plain_str = std::str::from_utf8(&plain_bytes)
+            .map_err(|_| "Decrypted vault secret is not valid UTF-8".to_string())?;
+        let trimmed = plain_str.trim();
+        if trimmed.is_empty() {
+            return Err("Decrypted vault secret is empty".to_string());
+        }
+        Ok(Some(SecretKey::new(trimmed.to_string())))
+    }
+
+    pub fn resolve_key_source(&self, provider: ProviderId) -> Option<(SecretKey, &'static str)> {
         if let Some(cfg) = self.state.providers.get(&provider)
-            && let (Some(c), Some(tag)) = (&cfg.encrypted_key, &cfg.key_tag_hex)
-            && let Ok(bytes) = open_secret(&self.machine_salt, provider, c, tag)
-            && let Ok(s) = String::from_utf8(bytes)
-            && !s.trim().is_empty()
+            && cfg.encrypted_key.is_some()
         {
-            return Some((s, "vault"));
+            // Fail closed if a persisted encrypted key fails AEAD verification rather than
+            // silently masking tampering.
+            return match self.decrypt_stored_key(provider) {
+                Ok(Some(secret)) => Some((secret, "vault")),
+                Ok(None) | Err(_) => None,
+            };
         }
         if let Some(env_name) = provider.env_var_name()
             && let Ok(val) = std::env::var(env_name)
-            && !val.trim().is_empty()
         {
-            return Some((val, "env"));
+            let wrapped = SecretKey::new(val);
+            if !wrapped.expose_secret().trim().is_empty() {
+                return Some((wrapped, "env"));
+            }
         }
         None
     }
@@ -313,7 +498,7 @@ impl ByokVault {
             return "No key needed (local loopback)".to_string();
         }
         match self.resolve_key_source(provider) {
-            Some((secret, src)) => format!("{} ({src})", mask_secret(&secret)),
+            Some((secret, src)) => format!("{} ({src})", mask_secret(secret.expose_secret())),
             None => "Not configured".to_string(),
         }
     }
@@ -386,15 +571,49 @@ impl ByokVault {
         let serialized = serde_json::to_string_pretty(&self.state)
             .map_err(|e| format!("serialize vault failed: {e}"))?;
         let tmp = self.path.with_extension("json.tmp");
-        fs::write(&tmp, serialized.as_bytes())
-            .map_err(|e| format!("write temp vault failed: {e}"))?;
+
+        let mut opts = OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut file = opts
+            .open(&tmp)
+            .map_err(|e| format!("create temp vault failed: {e}"))?;
+        if let Err(e) = file.write_all(serialized.as_bytes()) {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("write temp vault failed: {e}"));
+        }
+        if let Err(e) = file.sync_all() {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("sync temp vault failed: {e}"));
+        }
+        drop(file);
+
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+            if let Err(e) = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600)) {
+                let _ = fs::remove_file(&tmp);
+                return Err(format!("set 0600 permissions on temp vault failed: {e}"));
+            }
         }
-        fs::rename(&tmp, &self.path).map_err(|e| format!("atomic vault swap failed: {e}"))?;
+        fs::rename(&tmp, &self.path).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            format!("atomic vault swap failed: {e}")
+        })?;
         Ok(())
+    }
+
+    fn ensure_vault_salt(&mut self) -> Result<[u8; SALT_LEN], String> {
+        if self.state.vault_salt_b64.is_empty() {
+            let salt = random_bytes::<SALT_LEN>()?;
+            self.state.vault_salt_b64 = B64.encode(salt);
+            return Ok(salt);
+        }
+        decode_vault_salt(&self.state.vault_salt_b64)
     }
 }
 
@@ -438,92 +657,131 @@ fn looks_like_phone_or_id(token: &str) -> bool {
         && (token.contains('-') || token.starts_with('+') || digits >= 10)
 }
 
-fn derive_machine_salt(path: &Path) -> [u8; 32] {
+fn random_bytes<const N: usize>() -> Result<[u8; N], String> {
+    let mut buf = [0u8; N];
+    getrandom::getrandom(&mut buf).map_err(|e| format!("CSPRNG entropy generation failed: {e}"))?;
+    Ok(buf)
+}
+
+fn decode_vault_salt(salt_b64: &str) -> Result<[u8; SALT_LEN], String> {
+    let bytes = B64
+        .decode(salt_b64.trim())
+        .map_err(|e| format!("vault salt base64 decode failed: {e}"))?;
+    bytes.try_into().map_err(|v: Vec<u8>| {
+        format!(
+            "vault salt must be exactly {SALT_LEN} bytes, got {}",
+            v.len()
+        )
+    })
+}
+
+fn derive_machine_ikm(path: &Path) -> Zeroizing<[u8; KEY_LEN]> {
     let mut h = Sha256::new();
-    h.update(b"open-interview-rune-vault-v1:");
+    h.update(MACHINE_IKM_DOMAIN);
     h.update(std::env::consts::OS.as_bytes());
-    h.update(b":");
+    h.update(b"\0");
     h.update(
         std::env::var("USER")
             .or_else(|_| std::env::var("USERNAME"))
             .unwrap_or_default()
             .as_bytes(),
     );
-    h.update(b":");
+    h.update(b"\0");
     h.update(path.to_string_lossy().as_bytes());
-    h.finalize().into()
+    let digest: [u8; KEY_LEN] = h.finalize().into();
+    Zeroizing::new(digest)
 }
 
-fn keystream_block(salt: &[u8; 32], provider: ProviderId, counter: u32) -> [u8; 32] {
-    let mut h = Sha256::new();
-    h.update(salt);
-    h.update(provider.display_name().as_bytes());
-    h.update(counter.to_le_bytes());
-    h.finalize().into()
+fn derive_provider_key(
+    machine_ikm: &[u8; KEY_LEN],
+    vault_salt: &[u8; SALT_LEN],
+    provider: ProviderId,
+) -> Result<Zeroizing<[u8; KEY_LEN]>, String> {
+    let hk = Hkdf::<Sha256>::new(Some(vault_salt), machine_ikm);
+    let mut info = Vec::with_capacity(HKDF_INFO_PREFIX.len() + provider.canonical_id().len());
+    info.extend_from_slice(HKDF_INFO_PREFIX);
+    info.extend_from_slice(provider.canonical_id().as_bytes());
+
+    let mut okm = Zeroizing::new([0u8; KEY_LEN]);
+    hk.expand(&info, &mut *okm)
+        .map_err(|e| format!("HKDF-SHA256 key derivation failed: {e}"))?;
+    Ok(okm)
 }
 
-fn compute_tag(salt: &[u8; 32], provider: ProviderId, ciphertext: &[u8]) -> String {
-    let mut h = Sha256::new();
-    h.update(b"tag:");
-    h.update(salt);
-    h.update(provider.display_name().as_bytes());
-    h.update(ciphertext);
-    hex_encode(&h.finalize())
+fn build_aad(provider: ProviderId, vault_salt: &[u8; SALT_LEN]) -> Vec<u8> {
+    let prov = provider.canonical_id().as_bytes();
+    let mut aad = Vec::with_capacity(AAD_DOMAIN.len() + 2 + prov.len() + vault_salt.len());
+    aad.extend_from_slice(AAD_DOMAIN);
+    aad.push(0);
+    aad.extend_from_slice(prov);
+    aad.push(0);
+    aad.extend_from_slice(vault_salt);
+    aad
 }
 
-fn seal_secret(salt: &[u8; 32], provider: ProviderId, plaintext: &[u8]) -> (String, String) {
-    let mut cipher = Vec::with_capacity(plaintext.len());
-    for (idx, chunk) in plaintext.chunks(32).enumerate() {
-        let block = keystream_block(salt, provider, idx as u32);
-        for (b, k) in chunk.iter().zip(block.iter()) {
-            cipher.push(b ^ k);
-        }
-    }
-    let tag = compute_tag(salt, provider, &cipher);
-    (B64.encode(cipher), tag)
+fn seal_secret_aead(
+    machine_ikm: &[u8; KEY_LEN],
+    vault_salt: &[u8; SALT_LEN],
+    provider: ProviderId,
+    plaintext: &[u8],
+) -> Result<(String, String), String> {
+    let key_bytes = derive_provider_key(machine_ikm, vault_salt, provider)?;
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(&*key_bytes));
+    let nonce_bytes = random_bytes::<NONCE_LEN>()?;
+    let aad = build_aad(provider, vault_salt);
+    let ciphertext = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce_bytes),
+            Payload {
+                msg: plaintext,
+                aad: &aad,
+            },
+        )
+        .map_err(|_| "AEAD encryption failed".to_string())?;
+    Ok((B64.encode(ciphertext), B64.encode(nonce_bytes)))
 }
 
-fn open_secret(
-    salt: &[u8; 32],
+fn open_secret_aead(
+    machine_ikm: &[u8; KEY_LEN],
+    vault_salt: &[u8; SALT_LEN],
     provider: ProviderId,
     cipher_b64: &str,
-    expected_tag: &str,
-) -> Result<Vec<u8>, String> {
-    let cipher = B64
-        .decode(cipher_b64)
-        .map_err(|e| format!("base64 decode failed: {e}"))?;
-    let actual_tag = compute_tag(salt, provider, &cipher);
-    if !constant_time_eq(actual_tag.as_bytes(), expected_tag.as_bytes()) {
-        return Err("Vault integrity tag mismatch".to_string());
-    }
-    let mut plain = Vec::with_capacity(cipher.len());
-    for (idx, chunk) in cipher.chunks(32).enumerate() {
-        let block = keystream_block(salt, provider, idx as u32);
-        for (b, k) in chunk.iter().zip(block.iter()) {
-            plain.push(b ^ k);
-        }
-    }
-    Ok(plain)
+    nonce_b64: &str,
+) -> Result<Zeroizing<Vec<u8>>, String> {
+    let key_bytes = derive_provider_key(machine_ikm, vault_salt, provider)?;
+    let aad = build_aad(provider, vault_salt);
+    open_with_key_and_aad(&key_bytes, &aad, cipher_b64, nonce_b64)
 }
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
-}
+fn open_with_key_and_aad(
+    key_bytes: &[u8; KEY_LEN],
+    aad: &[u8],
+    cipher_b64: &str,
+    nonce_b64: &str,
+) -> Result<Zeroizing<Vec<u8>>, String> {
+    let ciphertext = B64
+        .decode(cipher_b64.trim())
+        .map_err(|e| format!("ciphertext base64 decode failed: {e}"))?;
+    let nonce_vec = B64
+        .decode(nonce_b64.trim())
+        .map_err(|e| format!("nonce base64 decode failed: {e}"))?;
+    let nonce_arr: [u8; NONCE_LEN] = nonce_vec
+        .try_into()
+        .map_err(|v: Vec<u8>| format!("AEAD nonce must be {NONCE_LEN} bytes, got {}", v.len()))?;
 
-fn hex_encode(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut s, "{b:02x}");
-    }
-    s
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key_bytes));
+    let plaintext = cipher
+        .decrypt(
+            Nonce::from_slice(&nonce_arr),
+            Payload {
+                msg: &ciphertext,
+                aad,
+            },
+        )
+        .map_err(|_| {
+            "AEAD authentication failed (tampered ciphertext, nonce, or AAD)".to_string()
+        })?;
+    Ok(Zeroizing::new(plaintext))
 }
 
 #[cfg(test)]
@@ -584,19 +842,36 @@ mod tests {
                 !raw_file.contains(secret),
                 "plaintext secret must never appear on disk"
             );
-            let dbg = format!("{:?}", vault.state().providers[&ProviderId::OpenAiRealtime]);
-            assert!(
-                !dbg.contains(secret),
-                "plaintext secret must never appear in Debug"
-            );
+            assert!(raw_file.contains(VAULT_CIPHER_SUITE));
+
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+                assert_eq!(mode, 0o600, "vault file permissions must remain 0600");
+            }
+
+            let cfg = &vault.state().providers[&ProviderId::OpenAiRealtime];
+            let dbg = format!("{cfg:?}");
+            let disp = format!("{cfg}");
+            let v_dbg = format!("{vault:?}");
+            let v_disp = format!("{vault}");
+            for rendered in [&dbg, &disp, &v_dbg, &v_disp] {
+                assert!(
+                    !rendered.contains(secret),
+                    "plaintext secret must never appear in Debug or Display"
+                );
+            }
         }
         let mut reloaded = ByokVault::load_or_create(path.clone());
         reloaded.state_mut().cloud_audio_consent = true;
         let (recovered, src) = reloaded
             .resolve_key_source(ProviderId::OpenAiRealtime)
             .unwrap();
-        assert_eq!(recovered, secret);
+        assert_eq!(recovered.expose_secret(), secret);
         assert_eq!(src, "vault");
+        assert_eq!(format!("{recovered:?}"), "SecretKey([REDACTED])");
+        assert_eq!(format!("{recovered}"), "[REDACTED]");
 
         // Budget cap check.
         reloaded.state_mut().daily_budget_usd = 1.00;
@@ -616,6 +891,265 @@ mod tests {
             AuthorizationDecision::Denied(_)
         ));
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn random_per_secret_nonce_produces_distinct_ciphertexts() {
+        let path = temp_vault_path("nonce_unique");
+        let _ = fs::remove_file(&path);
+        let mut vault = ByokVault::load_or_create(path.clone());
+        let secret = "sk-identical-secret-twice-123456";
+
+        vault
+            .set_api_key(ProviderId::OpenAiRealtime, secret)
+            .unwrap();
+        let first_ct = vault.state().providers[&ProviderId::OpenAiRealtime]
+            .encrypted_key
+            .clone()
+            .unwrap();
+        let first_nonce = vault.state().providers[&ProviderId::OpenAiRealtime]
+            .key_nonce_b64
+            .clone()
+            .unwrap();
+
+        vault
+            .set_api_key(ProviderId::OpenAiRealtime, secret)
+            .unwrap();
+        let second_ct = vault.state().providers[&ProviderId::OpenAiRealtime]
+            .encrypted_key
+            .clone()
+            .unwrap();
+        let second_nonce = vault.state().providers[&ProviderId::OpenAiRealtime]
+            .key_nonce_b64
+            .clone()
+            .unwrap();
+
+        assert_ne!(
+            first_nonce, second_nonce,
+            "re-encrypting must use a fresh random 96-bit nonce"
+        );
+        assert_ne!(
+            first_ct, second_ct,
+            "fresh random nonce must produce distinct ciphertext"
+        );
+        assert_eq!(B64.decode(&second_nonce).unwrap().len(), NONCE_LEN);
+        assert_eq!(
+            vault
+                .decrypt_stored_key(ProviderId::OpenAiRealtime)
+                .unwrap()
+                .unwrap()
+                .expose_secret(),
+            secret
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn adversarial_wrong_nonce_fails_closed() {
+        let path = temp_vault_path("wrong_nonce");
+        let _ = fs::remove_file(&path);
+        let mut vault = ByokVault::load_or_create(path.clone());
+        vault
+            .set_api_key(ProviderId::OpenAiRealtime, "sk-nonce-tamper-test-key")
+            .unwrap();
+
+        let mut json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let orig_nonce_b64 = json["providers"]["OpenAiRealtime"]["key_nonce_b64"]
+            .as_str()
+            .unwrap();
+        let mut nonce_bytes = B64.decode(orig_nonce_b64).unwrap();
+        nonce_bytes[0] ^= 0x01;
+        json["providers"]["OpenAiRealtime"]["key_nonce_b64"] =
+            serde_json::Value::String(B64.encode(&nonce_bytes));
+        fs::write(&path, serde_json::to_string_pretty(&json).unwrap()).unwrap();
+
+        let tampered = ByokVault::load_or_create(path.clone());
+        let err = tampered
+            .decrypt_stored_key(ProviderId::OpenAiRealtime)
+            .unwrap_err();
+        assert!(err.contains("AEAD authentication failed"));
+        assert!(
+            tampered
+                .resolve_key_source(ProviderId::OpenAiRealtime)
+                .is_none()
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn adversarial_flipped_ciphertext_bit_fails_closed() {
+        let path = temp_vault_path("flipped_bit");
+        let _ = fs::remove_file(&path);
+        let mut vault = ByokVault::load_or_create(path.clone());
+        vault
+            .set_api_key(ProviderId::OpenAiRealtime, "sk-ciphertext-bitflip-key")
+            .unwrap();
+
+        let mut json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let orig_ct_b64 = json["providers"]["OpenAiRealtime"]["encrypted_key"]
+            .as_str()
+            .unwrap();
+        let mut ct_bytes = B64.decode(orig_ct_b64).unwrap();
+        let mid = ct_bytes.len() / 2;
+        ct_bytes[mid] ^= 0x80;
+        json["providers"]["OpenAiRealtime"]["encrypted_key"] =
+            serde_json::Value::String(B64.encode(&ct_bytes));
+        fs::write(&path, serde_json::to_string_pretty(&json).unwrap()).unwrap();
+
+        let tampered = ByokVault::load_or_create(path.clone());
+        let err = tampered
+            .decrypt_stored_key(ProviderId::OpenAiRealtime)
+            .unwrap_err();
+        assert!(err.contains("AEAD authentication failed"));
+        assert!(
+            tampered
+                .resolve_key_source(ProviderId::OpenAiRealtime)
+                .is_none()
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn adversarial_wrong_provider_aad_swap_attack_fails_closed() {
+        let path = temp_vault_path("aad_swap");
+        let _ = fs::remove_file(&path);
+        let mut vault = ByokVault::load_or_create(path.clone());
+        let secret = "sk-provider-bound-secret-42";
+        vault
+            .set_api_key(ProviderId::OpenAiRealtime, secret)
+            .unwrap();
+
+        // Layer 1: direct AEAD AAD check holding the SAME derived key constant,
+        // proving AAD itself rejects cross-provider substitution.
+        let salt = decode_vault_salt(&vault.state().vault_salt_b64).unwrap();
+        let same_key =
+            derive_provider_key(&vault.machine_ikm, &salt, ProviderId::OpenAiRealtime).unwrap();
+        let entry = &vault.state().providers[&ProviderId::OpenAiRealtime];
+        let ct = entry.encrypted_key.as_deref().unwrap();
+        let nonce = entry.key_nonce_b64.as_deref().unwrap();
+        let wrong_aad = build_aad(ProviderId::ElevenLabsRealtime, &salt);
+        let aad_err = open_with_key_and_aad(&same_key, &wrong_aad, ct, nonce).unwrap_err();
+        assert!(aad_err.contains("AEAD authentication failed"));
+
+        // Layer 2: full disk swap of ciphertext + nonce + cipher suite into another provider slot.
+        let mut json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let src_entry = json["providers"]["OpenAiRealtime"].clone();
+        json["providers"]["ElevenLabsRealtime"]["encrypted_key"] =
+            src_entry["encrypted_key"].clone();
+        json["providers"]["ElevenLabsRealtime"]["key_nonce_b64"] =
+            src_entry["key_nonce_b64"].clone();
+        json["providers"]["ElevenLabsRealtime"]["key_cipher"] = src_entry["key_cipher"].clone();
+        fs::write(&path, serde_json::to_string_pretty(&json).unwrap()).unwrap();
+
+        let reloaded = ByokVault::load_or_create(path.clone());
+        let swap_err = reloaded
+            .decrypt_stored_key(ProviderId::ElevenLabsRealtime)
+            .unwrap_err();
+        assert!(swap_err.contains("AEAD authentication failed"));
+        assert!(
+            reloaded
+                .resolve_key_source(ProviderId::ElevenLabsRealtime)
+                .is_none()
+        );
+        // Original provider slot remains intact.
+        assert_eq!(
+            reloaded
+                .decrypt_stored_key(ProviderId::OpenAiRealtime)
+                .unwrap()
+                .unwrap()
+                .expose_secret(),
+            secret
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn adversarial_tampered_salt_and_truncated_nonce_fail_closed() {
+        let path = temp_vault_path("salt_and_nonce_len");
+        let _ = fs::remove_file(&path);
+        let mut vault = ByokVault::load_or_create(path.clone());
+        vault
+            .set_api_key(ProviderId::OpenAiRealtime, "sk-salt-tamper-key-777")
+            .unwrap();
+
+        let original_raw = fs::read_to_string(&path).unwrap();
+
+        // Tamper vault_salt_b64 (HKDF salt + AAD binding).
+        let mut json: serde_json::Value = serde_json::from_str(&original_raw).unwrap();
+        let mut salt_bytes = B64
+            .decode(json["vault_salt_b64"].as_str().unwrap())
+            .unwrap();
+        salt_bytes[0] ^= 0xFF;
+        json["vault_salt_b64"] = serde_json::Value::String(B64.encode(&salt_bytes));
+        fs::write(&path, serde_json::to_string_pretty(&json).unwrap()).unwrap();
+        let salt_tampered = ByokVault::load_or_create(path.clone());
+        assert!(
+            salt_tampered
+                .decrypt_stored_key(ProviderId::OpenAiRealtime)
+                .is_err()
+        );
+        assert!(
+            salt_tampered
+                .resolve_key_source(ProviderId::OpenAiRealtime)
+                .is_none()
+        );
+
+        // Truncate nonce to 8 bytes instead of 12 bytes.
+        let mut json2: serde_json::Value = serde_json::from_str(&original_raw).unwrap();
+        json2["providers"]["OpenAiRealtime"]["key_nonce_b64"] =
+            serde_json::Value::String(B64.encode([0u8; 8]));
+        fs::write(&path, serde_json::to_string_pretty(&json2).unwrap()).unwrap();
+        let bad_nonce = ByokVault::load_or_create(path.clone());
+        let err = bad_nonce
+            .decrypt_stored_key(ProviderId::OpenAiRealtime)
+            .unwrap_err();
+        assert!(err.contains("must be 12 bytes"));
+
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn legacy_unauthenticated_xor_entry_fails_closed() {
+        let path = temp_vault_path("legacy_v1");
+        let _ = fs::remove_file(&path);
+        let vault = ByokVault::load_or_create(path.clone());
+        vault.save().unwrap();
+
+        let mut json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        json["providers"]["OpenAiRealtime"]["encrypted_key"] =
+            serde_json::Value::String(B64.encode(b"legacy-xor-bytes"));
+        json["providers"]["OpenAiRealtime"]["key_nonce_b64"] = serde_json::Value::Null;
+        json["providers"]["OpenAiRealtime"]["key_cipher"] = serde_json::Value::Null;
+        fs::write(&path, serde_json::to_string_pretty(&json).unwrap()).unwrap();
+
+        let reloaded = ByokVault::load_or_create(path.clone());
+        let err = reloaded
+            .decrypt_stored_key(ProviderId::OpenAiRealtime)
+            .unwrap_err();
+        assert!(err.contains("missing AEAD cipher suite"));
+        assert!(
+            reloaded
+                .resolve_key_source(ProviderId::OpenAiRealtime)
+                .is_none()
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn zeroize_wipes_secret_key_and_key_buffers() {
+        let mut key_buf = [0xA5u8; KEY_LEN];
+        key_buf.zeroize();
+        assert!(key_buf.iter().all(|&b| b == 0));
+
+        let mut secret = SecretKey::new("sk-wipe-me-immediately-123456");
+        assert_eq!(secret.expose_secret(), "sk-wipe-me-immediately-123456");
+        secret.zeroize();
+        assert!(secret.is_empty());
+        assert_eq!(secret.expose_secret(), "");
     }
 
     #[test]

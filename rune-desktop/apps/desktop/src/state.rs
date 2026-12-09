@@ -11,7 +11,7 @@ use oi_updater::{
 };
 use oi_vault::{AuthorizationDecision, ByokVault, ProviderId, redact_for_cloud_prompt};
 use oi_voice_core::{
-    DeliveryTelemetry, GatewayStatus, SessionState, VoiceMode, poll_local_gateway,
+    DeliveryTelemetry, GatewayStatus, SessionLifecycle, SessionState, VoiceMode, poll_local_gateway,
 };
 use rune::AppHandle;
 use std::path::PathBuf;
@@ -410,6 +410,9 @@ impl AppState {
                     self.status_toast = reason;
                 }
                 AuthorizationDecision::Allowed { .. } => {
+                    if self.session.lifecycle == SessionLifecycle::Closed {
+                        let _ = self.session.reset_to_idle();
+                    }
                     match self.session.start_session(self.session.mode) {
                         Ok(()) => {
                             self.status_toast = format!(

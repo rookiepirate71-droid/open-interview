@@ -30,3 +30,8 @@ site-next/.next/
 # Rust/Rune desktop build output and local staging caches.
 rune-desktop/target/
 rune-desktop/.staging/
+
+# Python bytecode caches from helper scripts.
+__pycache__/
+*.pyc
+
