@@ -1,32 +1,57 @@
 # Open Interview
 
-Voice-first placement interview practice for students. Hear a question, answer aloud, get a targeted follow-up, and read feedback tied to your exact words.
+Voice-first interview practice that builds a structured rubric from your own job posting, streams continuous or local sequential voice locally by default, and cites exact candidate transcript lines for every competency score.
 
-Built for the Inclusive Education track of Scaler × Wispr Flow, Round 2.
+- **Default Desktop App:** Native Rust **Rune Desktop** (`rune-desktop/`, zero Electron, Vulkan/wgpu UI, `#![forbid(unsafe_code)]`)
+- **Interactive Preview & Website:** `site/` (Studio Obsidian & Editorial Parchment archival themes, Blender 3D feature mockups, ordered-dither previews)
+- **YouTube Demo:** [youtu.be/aJ4vMHBx7dk](https://youtu.be/aJ4vMHBx7dk)
+- **Pitch Deck:** [`submission/open-interview-scaler-round-2-pitch.pdf`](submission/open-interview-scaler-round-2-pitch.pdf)
 
-- [YouTube demo](https://youtu.be/aJ4vMHBx7dk)
-- [Pitch deck](submission/open-interview-scaler-round-2-pitch.pdf)
-- [Interactive preview](https://open-interview-websi-hsdtagrs.onslate.in/demo.html)
+## Run the default desktop app (Native Rust Rune)
 
-The walkthrough shows the Electron desktop using synthesized voices and scripted local provider responses.
+Open Interview ships **Rune Desktop** (`rune-desktop/`, pinned to `anomalyco/rune` rev `cd14bcba`) as its default desktop application, replacing the legacy Electron shell.
 
-## Run the Electron app with Docker
+Requirements: Rust toolchain (`rustup` / `cargo`) and Node.js 24+ (for monorepo scripts).
 
-With Docker Desktop running in Linux container mode (or Docker Engine with Compose), run:
+```bash
+pnpm dev             # Build and launch native Open Interview Rune desktop
+pnpm build           # Compile release binary (open-interview-rune)
+pnpm start           # Launch compiled native desktop binary
+pnpm test:rune       # Run all 34 Rust workspace unit, security, and headless UI tests
+pnpm clippy:rune     # Strict zero-warning clippy lints under forbid(unsafe_code)
+pnpm package         # Package platform release tarball + SHA-256 + latest.json manifest
+pnpm verify:rune-update  # Run E2E local HTTP self-update + tamper rejection + .bak rollback
+```
 
-    docker compose up --build
+### Native Rune Desktop Highlights
 
-The first boot downloads the images and models, including the roughly 2 GB Ollama model. No provider API keys are required. Once the desktop service starts, open an RDP client and connect to **127.0.0.1:3390**.
+- **Zero-Electron Memory Safety:** Six decoupled Rust crates (`oi-theme`, `oi-hardware`, `oi-vault`, `oi-installer`, `oi-updater`, `oi-voice-core`) plus `open-interview-rune` UI shell under workspace-wide `unsafe_code = "forbid"`.
+- **Phase 1 Security Hardening:** `oi-vault` uses audited **ChaCha20-Poly1305 AEAD** with **HKDF-SHA256**, random 96-bit OS CSPRNG nonces, provider AAD binding, `0600` atomic persistence, and `zeroize` wiping; `oi-installer` enforces fail-closed 64-hex SHA-256 checksums and HTTPS-only downloads; `oi-voice-core` enforces explicit `Idle / Active / Draining / Closed` session lifecycles with monotonic frame-TTL context-span pruning.
+- **Archival Dual Themes:** Built-in **Editorial Parchment** (light) and **Studio Obsidian** (dark) high-contrast palettes rendered natively via Vulkan/wgpu.
+- **Verified Self-Updater:** Downloads versioned `.tar.gz` archives + `latest.json`, rejects tampered hashes before swap, and preserves `.bak` rollback on launch failure.
+- **Local-First & Privacy-Preserving:** Loopback execution by default; optional cloud providers require explicit per-session consent and pattern redaction; zero emotion, personality, or accent scoring.
 
-- Session: **Xorg**
-- Username: **interview**
-- Password: **openinterview**
-- Windows shortcut: `mstsc /v:127.0.0.1:3390`
+## Legacy Electron Desktop (Deprecated Fallback)
 
-Enable microphone redirection and play remote sound on the local device in your RDP client. The Electron app opens inside the remote desktop. For practice, choose the installed Ollama model, add a short role description, approve the draft rubric, and start a voice interview.
+The original Electron desktop application (`apps/desktop/`, sequential `Ollama + whisper.cpp + Piper` pipeline) is preserved for backwards compatibility and regression testing, but is no longer the default launcher:
 
-Stop the stack with `docker compose down`. Named volumes keep the models and interview data between runs.
+```bash
+pnpm dev:electron-legacy
+pnpm build:electron-legacy
+pnpm start:electron-legacy
+pnpm package:electron-legacy
+```
 
-## Run from source
+To run the legacy Electron stack inside Docker + RDP (`127.0.0.1:3390`, session `Xorg`, user `interview`, password `openinterview`):
 
-Install Node.js 24 and pnpm, then run `pnpm install --frozen-lockfile` and `pnpm dev`. The local voice path uses Ollama, whisper.cpp and Piper. Docker supplies these services for the Compose path.
+```bash
+docker compose up --build
+```
+
+## Verification & Monorepo Suites
+
+```bash
+pnpm test            # Vitest suites across packages/, apps/, and site/
+pnpm test:rune       # Rust workspace security, updater, and headless Rune UI tests
+pnpm verify:seo      # Verify Open Interview website metadata and structure
+```
