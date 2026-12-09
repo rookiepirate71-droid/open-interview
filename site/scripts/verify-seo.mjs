@@ -65,16 +65,16 @@ function checkHtml(fileName, { requireJsonLd = false } = {}) {
 checkHtml("index.html", { requireJsonLd: true });
 checkHtml("demo.html");
 
-// Also validate all 6 Blender 3D card renders referenced in src/main.js
-const mainJs = readFileSync(path.join(siteRoot, "src", "main.js"), "utf8");
-const modelMatches = [...mainJs.matchAll(/modelSrc:\s*"(\.\/public\/3d\/[^"]+)"/g)];
-if (modelMatches.length !== 6) {
-  errors.push(`Expected 6 Blender 3D feature models in src/main.js, found ${modelMatches.length}`);
+// Validate all 6 headless Blender 3D stills + 6 360-degree turntables referenced in src/fluid-cards.js
+const fluidJs = readFileSync(path.join(siteRoot, "src", "fluid-cards.js"), "utf8");
+const modelMatches = [...fluidJs.matchAll(/(?:stillSrc|turntableSrc):\s*"(\.\/public\/3d\/[^"]+)"/g)];
+if (modelMatches.length !== 12) {
+  errors.push(`Expected 12 Blender 3D assets (6 stills + 6 turntables) in src/fluid-cards.js, found ${modelMatches.length}`);
 }
 for (const m of modelMatches) {
   const target = path.resolve(siteRoot, m[1]);
   if (!existsSync(target)) {
-    errors.push(`src/main.js: missing Blender 3D asset ${m[1]}`);
+    errors.push(`src/fluid-cards.js: missing Blender 3D asset ${m[1]}`);
   }
 }
 
@@ -84,5 +84,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `SEO & asset verification PASSED (index.html + demo.html + JSON-LD + ${modelMatches.length} Blender 3D renders).`
+  `SEO & asset verification PASSED (index.html + demo.html + JSON-LD + ${modelMatches.length} Blender 3D assets).`
 );

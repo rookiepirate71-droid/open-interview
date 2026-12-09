@@ -114,7 +114,7 @@ export function initClickDitherWaves() {
   }
 
   document.addEventListener("pointerdown", (e) => {
-    const target = e.target.closest("button, a.btn, .story-bar, .orb-single-stage, .poster-card");
+    const target = e.target.closest("button, a.btn, .story-bar, .orb-single-stage, .fluid-card, .poster-card");
     if (!target) return;
     trigger(e.clientX, e.clientY, target.classList.contains("btn-primary") ? 260 : 190);
   });

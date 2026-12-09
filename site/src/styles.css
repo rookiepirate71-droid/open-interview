@@ -35,6 +35,10 @@
   --tone-cotton-bg: #ebe2d4;
   --tone-cotton-ink: #121212;
 
+  --fluid-stage: #e9e0cd;
+  --fluid-border-soft: color-mix(in srgb, #121212 20%, transparent);
+  --fluid-drop-shadow: rgba(18, 18, 18, 0.35);
+
   --dot-screen-ink: #252525;
   --dither-0: #121212;
   --dither-1: #252525;
@@ -63,6 +67,9 @@
   --orb-core: #141414;
   --orb-dot: #f3eee2;
   --orb-dim: #3a3a3a;
+  --fluid-stage: #0d0b09;
+  --fluid-border-soft: color-mix(in srgb, #f3eee2 22%, transparent);
+  --fluid-drop-shadow: rgba(0, 0, 0, 0.6);
   --dot-screen-ink: #ebe2d4;
   --dither-0: #121212;
   --dither-1: #252525;
@@ -416,7 +423,7 @@ h2 {
   max-width: 560px;
 }
 
-/* Section 2: Wrapped-Style 6-Card Feature Deck */
+/* Section 2: Rune Dither Fluid Cards + Real Headless Blender 3D Turntable Models */
 .wrapped-toolbar {
   display: flex;
   align-items: center;
@@ -458,159 +465,199 @@ h2 {
   justify-content: center;
 }
 
-.wrapped-card {
+.fluid-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--rule-strong);
   background: var(--card);
   color: var(--ink);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid var(--ink);
+  outline: none;
+  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.wrapped-card:hover {
-  transform: translateY(-4px);
+.fluid-card:hover,
+.fluid-card.on {
+  transform: translate(-4px, -8px);
+  box-shadow: 8px 12px 0 var(--ink), 0 28px 36px -20px var(--fluid-drop-shadow);
 }
 
-.wrapped-grid.story-mode .wrapped-card {
+.fluid-card:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 4px;
+  transform: translate(-4px, -8px);
+}
+
+.wrapped-grid.story-mode .fluid-card {
   display: none;
 }
 
-.wrapped-grid.story-mode .wrapped-card.is-current {
+.wrapped-grid.story-mode .fluid-card.is-current {
   display: flex;
 }
 
-.card-ribbon {
+.fluid-card-head,
+.fluid-card-foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 12px 16px;
-  font-size: 12.5px;
-  font-weight: 600;
-  border-bottom: 1px solid var(--rule-strong);
+  font-size: 12px;
+  line-height: 1.2;
 }
 
-.wrapped-card[data-tone="sumi"] .card-ribbon {
-  background: var(--tone-sumi-bg);
-  color: var(--tone-sumi-ink);
+.fluid-card-head {
+  font-weight: 700;
+  border-bottom: 1px solid var(--ink);
+  transition: background-color 280ms ease, color 280ms ease;
 }
 
-.wrapped-card[data-tone="graphite"] .card-ribbon {
-  background: var(--tone-graphite-bg);
-  color: var(--tone-graphite-ink);
+.fluid-card:hover .fluid-card-head,
+.fluid-card:focus-visible .fluid-card-head,
+.fluid-card.on .fluid-card-head,
+.fluid-card.m .fluid-card-head {
+  background: var(--ink);
+  color: var(--card);
 }
 
-.wrapped-card[data-tone="cotton"] .card-ribbon {
-  background: var(--tone-cotton-bg);
-  color: var(--tone-cotton-ink);
-}
-
-.card-poster-head {
-  padding: 20px 16px 8px;
-}
-
-.card-big-stat {
-  font-family: var(--font-display);
-  font-size: clamp(32px, 3vw, 42px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-  margin: 0 0 8px;
-}
-
-.card-stat-sub {
-  font-size: 13px;
+.fluid-card-foot {
+  border-top: 1px solid var(--ink);
   color: var(--ink-muted);
-  margin-bottom: 12px;
+  margin-top: auto;
 }
 
-.card-title {
+.fluid-card-body {
+  padding: 20px 16px 16px;
+}
+
+.fluid-stat {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 3vw, 44px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.fluid-sub {
+  margin: 8px 0 16px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.fluid-title {
+  margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 0 0 8px;
+  letter-spacing: -0.015em;
 }
 
-.card-desc {
-  font-size: 14.5px;
+.fluid-desc {
+  margin: 0 0 16px;
   color: var(--ink-muted);
-  margin: 0;
+  font-size: 14px;
 }
 
-.card-3d-frame {
-  margin: 16px;
-  border: 1px solid var(--rule);
+.fluid-stage {
   position: relative;
-}
-
-.dither-stage {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--fluid-stage);
+  border: 1px solid var(--fluid-border-soft);
   overflow: hidden;
-  background: var(--surface-alt);
+  margin-bottom: 16px;
 }
 
-.dither-stage canvas,
-.dither-stage img {
+.fluid-dither-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  image-rendering: pixelated;
   display: block;
-  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.dither-stage img.studio-layer {
+.fluid-slot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  perspective: 640px;
+  transition: opacity 420ms ease, transform 560ms cubic-bezier(0.2, 1.28, 0.3, 1);
+}
+
+.js .fluid-slot {
   opacity: 0;
+  transform: scale(0.84) translateY(12px);
+  pointer-events: none;
 }
 
-.dither-stage.reveal-studio img.studio-layer,
-.dither-stage:hover img.studio-layer {
+.js .fluid-card.m .fluid-slot {
   opacity: 1;
+  transform: none;
+  pointer-events: auto;
 }
 
-.dither-stage.reveal-studio canvas.dither-layer,
-.dither-stage:hover canvas.dither-layer {
-  opacity: 0.06;
+.fluid-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 120px;
+  height: 16px;
+  margin-left: -60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ink), transparent);
+  opacity: 0.36;
+  animation: fluidShadowPulse 4.5s ease-in-out infinite;
 }
 
-.how-steps {
-  padding: 0 16px 16px;
-  margin: 0;
+@keyframes fluidShadowPulse {
+  50% {
+    transform: scaleX(0.72);
+    opacity: 0.2;
+  }
+}
+
+.fluid-model-wrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 140ms ease-out;
+}
+
+.fluid-model-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fluid-steps {
   list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   gap: 8px;
+  font-size: 13.5px;
 }
 
-.how-steps li {
+.fluid-steps li {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 8px;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink);
+  border-top: 1px solid var(--fluid-border-soft);
+  padding-top: 8px;
 }
 
-.step-idx {
-  font-size: 12px;
-  font-weight: 700;
+.fluid-steps b {
+  font-size: 11px;
+  line-height: 1.8;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.card-proof {
-  margin-top: auto;
-  padding: 12px 16px;
-  border-top: 1px solid var(--rule);
-  background: var(--surface);
-  color: var(--ink-muted);
-  font-size: 12.5px;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .story-nav {
