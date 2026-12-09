@@ -1,0 +1,85 @@
+{
+  "version": "0.2.0",
+  "palette": {
+    "DR 09-A": "#F3EEE2",
+    "DR 09-B": "#121212",
+    "dot_screen": [
+      "#F3EFE8",
+      "#EBE2D4",
+      "#3A3A3A",
+      "#252525",
+      "#1A1A1A"
+    ]
+  },
+  "built_at": "2026-12-09T18:43:12.463Z",
+  "assets": {
+    "public/3d/card-01-rune-desktop.png": {
+      "bytes": 591627,
+      "sha256": "d949e560af0abcad1d2a7de39e0da3a77b6a15bc1358ef96cf40fd9820e385e5"
+    },
+    "public/3d/card-02-duplex-voice.png": {
+      "bytes": 619133,
+      "sha256": "f12ba1c06935a63657626a313ebdeee65f32878dbc28fd17537093b56f971818"
+    },
+    "public/3d/card-03-evidence-rubric.png": {
+      "bytes": 553753,
+      "sha256": "a003327275516f0d7e7831f397d2288cff99d9ec83bfe3f47614dbbd74d12015"
+    },
+    "public/3d/card-04-vault-privacy.png": {
+      "bytes": 705882,
+      "sha256": "a52db68ff6cf9e42f932b8abd94c88d7b8dd9d941b9d5bfef5c069af009dd489"
+    },
+    "public/3d/card-05-six-modes.png": {
+      "bytes": 461228,
+      "sha256": "7471a73d8ec8e51af128758452139908f393a6ab3961c5e1dfce44f17e343260"
+    },
+    "public/3d/card-06-ivy-vision.png": {
+      "bytes": 578609,
+      "sha256": "3adba9d6d671f0ee563d9b66edf5e219dffa7ba480c33acee3f7c74b6cf1ad2d"
+    },
+    "public/3d/turntable-01-rune-desktop.webp": {
+      "bytes": 145618,
+      "sha256": "3329b5ab0a997de813620db3af231740382077a2bf9186d3e51dfe6c70d98804"
+    },
+    "public/3d/turntable-02-duplex-voice.webp": {
+      "bytes": 232154,
+      "sha256": "9d3dae8a36e3d5c07e7827780b800b419e4463acb82bbda77b76ea88c8432e27"
+    },
+    "public/3d/turntable-03-evidence-rubric.webp": {
+      "bytes": 123168,
+      "sha256": "59dad822cbed4ad2bed34df8a87f519f71cf0da4eaa9469dade782348b4bf0bd"
+    },
+    "public/3d/turntable-04-vault-privacy.webp": {
+      "bytes": 244636,
+      "sha256": "f2f880125e8a81ddf7ce99752dbbee640da025401cf05596c2d1488072c65129"
+    },
+    "public/3d/turntable-05-six-modes.webp": {
+      "bytes": 131356,
+      "sha256": "1ac33eb22e58a1418893c85b53bfe55dc6764f00c211a1dd546f3962cb5829f7"
+    },
+    "public/3d/turntable-06-ivy-vision.webp": {
+      "bytes": 161658,
+      "sha256": "5d473bd80dbbe3020b41e572ef3879b8a0457e21f182b08ee7499d3747cd286e"
+    },
+    "public/rune-ui-obsidian.png": {
+      "bytes": 340430,
+      "sha256": "51f29ed642b83b67d94e495f4b10f645621116f7a95dc6d84356edc08e206c71"
+    },
+    "public/rune-ui-parchment.png": {
+      "bytes": 341149,
+      "sha256": "878982f4929cdf6d516b5b8ee3e39b6968a90fc4349cc736ffac1d6896adb14b"
+    },
+    "public/posters/poster-01-still-honest.png": {
+      "bytes": 3276025,
+      "sha256": "bc9cc46738daac71c1d23addf266cff670c2c2160d8220b259460680a428395e"
+    },
+    "public/posters/poster-02-duplex-orb.png": {
+      "bytes": 1856033,
+      "sha256": "d512a9348f400c3131234b7f626f4f39a41377c4737171758ed16a2dc4c9a048"
+    },
+    "public/posters/poster-03-verbatim-cut.png": {
+      "bytes": 2519074,
+      "sha256": "56fddf1c8999a7432c38b8ecf96a0a8e502d090fad63722dda29b3551c96d18e"
+    }
+  }
+}

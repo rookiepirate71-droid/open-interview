@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en" data-theme="rice">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open Interview: Native Rust Rune Voice Interviewer</title>
+    <meta
+      name="description"
+      content="Local-first native Rust (Rune) voice interviewer that builds a rubric from your job posting, runs continuous NF4 full-duplex speech, and cites exact candidate wording for every score."
+    />
+    <meta property="og:title" content="Open Interview: Native Rust Rune Voice Interviewer" />
+    <meta
+      property="og:description"
+      content="Native Rust Rune desktop app replacing Electron (34/34 tests, ChaCha20-Poly1305 AEAD vault), DuetaSpan-7B NF4 L4 benchmarks (9.84 GiB, 59.38 ms p95), and Interlatent Ivy visual context spans."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#f3eee2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://db.onlinewebfonts.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,75..125,200..900;1,75..125,200..900&display=swap"
+    />
+    <link rel="stylesheet" href="./src/fonts.css" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Open Interview",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Linux, macOS, Windows",
+            "softwareVersion": "0.2.0",
+            "description": "Local-first native Rust (Rune) voice interviewer that generates rubrics from job descriptions, runs local or continuous NF4 full-duplex speech, and cites exact transcript evidence for every score.",
+            "featureList": [
+              "Native Rust Rune desktop replacing Electron under forbid(unsafe_code)",
+              "Audited ChaCha20-Poly1305 AEAD + HKDF-SHA256 + zeroize credential vault",
+              "Continuous DuetaSpan-7B NF4 speech core (9.84 GiB VRAM, 59.38 ms p95 on L4)",
+              "Verbatim transcript evidence citations for every competency score",
+              "Interactive Moon, Ripple, and Drape halftone Agent State-of-Mind orb",
+              "Interlatent Ivy v1.30.0 multimodal visual-context span extraction"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does Open Interview upload interviews by default?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Local inference runs on loopback by default. External cloud providers require explicit per-session consent and apply prompt redaction."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Open Interview score emotion, personality, or accent?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Never. Scores cite exact candidate transcript wording only; acoustic and visual cues are strictly non-scoring technical signals."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Open Interview</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#desktop">Rune App</a>
+          <a href="#metrics">Benchmarks</a>
+          <a href="#posters">Prints</a>
+          <a href="./demo.html">Demo</a>
+        </nav>
+        <div class="nav-controls">
+          <button id="dither-toggle" class="btn btn-sm" type="button">Fluid Dither</button>
+          <button id="theme-toggle" class="btn btn-sm" type="button">Rice Paper</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <h1>Every score cites your exact words.</h1>
+            <p class="hero-lead">
+              Local-first native Rust voice interviewer on Rune, NF4 speech, and AEAD cryptography.
+            </p>
+            <div class="hero-cta">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.0-rune"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download Rune v0.2.0
+              </a>
+              <a class="btn" href="./demo.html">Try Interactive Demo</a>
+            </div>
+            <div class="hero-metrics" aria-label="Verified measurements">
+              <div class="metric-item">
+                <strong class="mono">34 / 34</strong>
+                <span>Rust tests, 0 unsafe</span>
+              </div>
+              <div class="metric-item">
+                <strong class="mono">9.84 GiB</strong>
+                <span>NF4 peak on L4</span>
+              </div>
+              <div class="metric-item">
+                <strong class="mono">59.38 ms</strong>
+                <span>p95 frame latency</span>
+              </div>
+              <div class="metric-item">
+                <strong class="mono">$0.0025</strong>
+                <span>Live Ivy 6-clip QA</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="orb-panel" aria-label="Agent State of Mind Orb Preview">
+            <div class="orb-head">
+              <span>Model state orb</span>
+              <span id="orb-live-badge" class="mono orb-sublabel">Static preview</span>
+            </div>
+            <button id="orb-stage-btn" class="orb-single-stage" type="button" aria-label="Preview next model state">
+              <canvas id="agent-orb" aria-label="Single halftone point-cloud orb blending Moon, Ripple, and Drape across Open Interview model states"></canvas>
+            </button>
+            <div class="orb-state-bar">
+              <p id="orb-state-title" class="orb-state-title">Listening</p>
+              <p id="orb-state-detail" class="orb-state-detail">
+                Preview: Capturing 24 kHz PCM frames, AEC gate verified, 80 ms cadence
+              </p>
+              <div id="orb-state-pills" class="orb-state-pills" role="group" aria-label="Preview model runtime state"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2>How each layer works in 3D.</h2>
+              <p class="sec-sub">
+                Six fluid Bayer-dithered cards mounting our headless Blender Cycles 360-degree 3D models. Hover or focus any card to send a liquid wave and spin its model.
+              </p>
+            </div>
+            <div class="wrapped-toolbar">
+              <button id="mode-grid" class="btn btn-sm btn-active" type="button">6-Card Grid</button>
+              <button id="mode-story" class="btn btn-sm" type="button">Story Deck</button>
+            </div>
+          </div>
+
+          <div id="story-progress" class="story-progress" aria-label="Feature card progress"></div>
+          <div id="wrapped-cards" class="wrapped-grid"></div>
+          <div id="story-nav" class="story-nav">
+            <button id="story-prev" class="btn btn-sm" type="button">Previous</button>
+            <button id="story-next" class="btn btn-sm btn-primary" type="button">Next Card</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="desktop">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2>Native Rust Rune desktop.</h2>
+              <p class="sec-sub">
+                Captured straight from the compiled <code>open-interview-rune</code> Vulkan binary. Switch themes in the header to compare both palettes.
+              </p>
+            </div>
+          </div>
+
+          <div class="rune-showcase">
+            <div class="rune-screen-box">
+              <div class="rune-screen-bar mono">
+                <span id="rune-theme-label">Rice Paper, Vulkan Lavapipe</span>
+                <span>1280 x 800, 6 screens</span>
+              </div>
+              <img
+                id="rune-preview-img"
+                src="./public/rune-ui-parchment.png"
+                alt="Compiled native Rust Rune Open Interview desktop application rendered via Vulkan Lavapipe"
+              />
+            </div>
+
+            <div class="rune-specs">
+              <div class="spec-row">
+                <strong>Zero-Electron Rust Workspace</strong>
+                <span>Six crates compiled with <code>unsafe_code = "forbid"</code>.</span>
+              </div>
+              <div class="spec-row">
+                <strong>ChaCha20-Poly1305 AEAD Vault</strong>
+                <span>HKDF-SHA256 per-provider keys, OS random nonces, AAD binding, and zeroize wiping.</span>
+              </div>
+              <div class="spec-row">
+                <strong>Fail-Closed Self-Updater</strong>
+                <span>Mandatory 64-hex SHA-256 and HTTPS checks with verified HTTP tamper rollback.</span>
+              </div>
+              <div class="spec-row">
+                <strong>Legacy Electron Preserved</strong>
+                <span>Default scripts run Rune; legacy Electron stays under <code>*:electron-legacy</code>.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="metrics">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2>Verified measurements and open gates.</h2>
+              <p class="sec-sub">
+                Each figure lists its test scope beside the hardware checks still open for Phase 2.
+              </p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Subsystem</th>
+                  <th>Measured Result</th>
+                  <th>Test Scope</th>
+                  <th>Status</th>
+                  <th>Open Phase 2 Gate</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Rune Desktop</strong></td>
+                  <td class="mono">34/34 Cargo, 0 clippy, 7/7 Vulkan, 59/59 Vitest</td>
+                  <td>CPU, Lavapipe, E2E HTTP updater</td>
+                  <td><span class="status-pill status-verified">Verified</span></td>
+                  <td>Native OS GPU and OS keychain root</td>
+                </tr>
+                <tr>
+                  <td><strong>Phase 1 Security</strong></td>
+                  <td class="mono">10/10 AEAD, 7/7 installer, 0 leaks in 429 files</td>
+                  <td>Tamper/AAD tests and Wave 1 audit</td>
+                  <td><span class="status-pill status-verified">Verified</span></td>
+                  <td>Code signing and notarization</td>
+                </tr>
+                <tr>
+                  <td><strong>DuetaSpan-7B NF4</strong></td>
+                  <td class="mono">9.84 GiB peak, 59.38 ms p95, -30.47 dBFS</td>
+                  <td>1x NVIDIA L4 24 GB, offline Whisper</td>
+                  <td><span class="status-pill status-verified">Verified</span></td>
+                  <td>Human listening on live speech</td>
+                </tr>
+                <tr>
+                  <td><strong>Batched Streams</strong></td>
+                  <td class="mono">B=2 streams: 66.49 ms p95, 11.37 GiB</td>
+                  <td>1x NVIDIA L4 24 GB (B=4/8 backlogged)</td>
+                  <td><span class="status-pill status-verified">Verified</span></td>
+                  <td>B=3 to 4 pacing and 90-minute soak</td>
+                </tr>
+                <tr>
+                  <td><strong>Python &amp; CPU</strong></td>
+                  <td class="mono">124/124 pytest, 9/9 CPU runner, 18/18 echo</td>
+                  <td>Core tests, voice SDK, Ivy agent</td>
+                  <td><span class="status-pill status-verified">Verified</span></td>
+                  <td>Physical mic and speaker AEC</td>
+                </tr>
+                <tr>
+                  <td><strong>Live Ivy Vision</strong></td>
+                  <td class="mono">6/6 clips, 79.7 s, $0.002527, 0 fails</td>
+                  <td>Ivy v1.30.0 MCP job 867c03f48de1</td>
+                  <td><span class="status-pill status-verified">Verified</span></td>
+                  <td>Custom model training on licensed clips</td>
+                </tr>
+                <tr>
+                  <td><strong>Duplex Scoring</strong></td>
+                  <td class="mono">Disabled by default (fail-closed)</td>
+                  <td>Detached controller (10/10 tests)</td>
+                  <td><span class="status-pill status-gated">Gated</span></td>
+                  <td>Verified heard-question ASR gate</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="install">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <h2>Download v0.2.0-rune or build locally.</h2>
+              <p class="sec-sub">
+                SHA-256 verified Linux x64 packages and the <code>latest.json</code> updater manifest are published on GitHub Releases.
+              </p>
+            </div>
+          </div>
+
+          <div class="install-grid">
+            <div class="install-box">
+              <h3>Run Native Rune Desktop</h3>
+              <p>Requires Rust and Node 24. Replaces Electron across default commands.</p>
+              <pre class="mono"><code>pnpm dev          # Launch Open Interview Rune desktop
+pnpm test:rune    # Run all 34 Rust security and UI tests
+pnpm package      # Build .tar.gz, .deb, and SHA256SUMS</code></pre>
+            </div>
+            <div class="install-box">
+              <h3>Verify Release Checksums</h3>
+              <p>Download <code>open-interview-rune-0.2.0-linux-x64.tar.gz</code> and <code>SHA256SUMS</code>.</p>
+              <pre class="mono"><code>sha256sum -c SHA256SUMS
+tar -xzf open-interview-rune-0.2.0-linux-x64.tar.gz
+./open-interview-rune-0.2.0-linux-x64/bin/open-interview-rune --version</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer id="posters" class="poster-footer">
+      <canvas id="footer-dot-screen" class="dot-screen-bg" aria-hidden="true"></canvas>
+      <div class="wrap poster-footer-content">
+        <div class="sec-head">
+          <div>
+            <h2>Archival print editions.</h2>
+            <p class="sec-sub">
+              Three posters synthesized in Python with Beer-Lambert ink absorption, cotton-fiber lighting, and C2 halftones. Click any print to inspect full scale.
+            </p>
+          </div>
+          <div class="swatch-bar mono">
+            <span class="swatch-chip swatch-rice" title="Rice Paper #F3EEE2"></span>
+            <span>Rice Paper #f3eee2</span>
+            <span class="swatch-chip swatch-sumi" title="Sumi Ink #121212"></span>
+            <span>Sumi Ink #121212</span>
+          </div>
+        </div>
+
+        <div class="poster-triptych">
+          <button
+            class="poster-card"
+            type="button"
+            data-poster-src="./public/posters/poster-01-still-honest.png"
+            data-poster-title="01 Rice Paper Specimen"
+          >
+            <div class="poster-frame">
+              <img
+                src="./public/posters/poster-01-still-honest.png"
+                alt="Archival Python print poster 01 showing Rice Paper and Sumi Ink swatches over a C2 halftone wave"
+              />
+            </div>
+            <div class="poster-meta mono">
+              <span>01 Rice Paper</span>
+              <span>Risograph</span>
+            </div>
+          </button>
+
+          <button
+            class="poster-card"
+            type="button"
+            data-poster-src="./public/posters/poster-02-duplex-orb.png"
+            data-poster-title="02 80 ms Lunar Orb"
+          >
+            <div class="poster-frame">
+              <img
+                src="./public/posters/poster-02-duplex-orb.png"
+                alt="Archival dark-stock Python silkscreen poster 02 showing a lunar halftone voice orb and L4 NF4 metrics"
+              />
+            </div>
+            <div class="poster-meta mono">
+              <span>02 Lunar Orb</span>
+              <span>Halftone</span>
+            </div>
+          </button>
+
+          <button
+            class="poster-card"
+            type="button"
+            data-poster-src="./public/posters/poster-03-verbatim-cut.png"
+            data-poster-title="03 Verbatim Polarity Cut"
+          >
+            <div class="poster-frame">
+              <img
+                src="./public/posters/poster-03-verbatim-cut.png"
+                alt="Archival cotton rag Python print poster 03 with diagonal searchlight ink polarity cut"
+              />
+            </div>
+            <div class="poster-meta mono">
+              <span>03 Polarity Cut</span>
+              <span>Overprint</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="colophon">
+          <div>
+            <strong>Open Interview v0.2.0-rune</strong>, local-first native Rust voice interviewer with zero emotion or accent scoring.
+          </div>
+          <div class="mono">
+            Headless Blender 3.4.1 Cycles, Python print physics, 10s looping Dot Screen
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <div id="poster-lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Archival poster full preview">
+      <div class="lightbox-inner">
+        <div class="lightbox-bar">
+          <strong id="lightbox-title" class="mono lightbox-title"></strong>
+          <button id="lightbox-close" class="btn btn-sm" type="button">Close</button>
+        </div>
+        <img id="lightbox-img" src="./public/posters/poster-01-still-honest.png" alt="Full archival poster view" />
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
