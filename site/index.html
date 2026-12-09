@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open Interview — Native Rust Rune Voice Interviewer &amp; Continuous Duplex Runtime</title>
+    <meta
+      name="description"
+      content="Local-first native Rust (Rune) voice interviewer that builds a structured rubric from your job description, streams continuous NF4 full-duplex speech, and cites exact candidate wording for every score."
+    />
+    <meta property="og:title" content="Open Interview — Native Rust Rune Desktop &amp; Evidence-Cited Voice Interviews" />
+    <meta
+      property="og:description"
+      content="Replaces Electron with a zero-unsafe native Rust Rune desktop app (34/34 tests, ChaCha20-Poly1305 AEAD vault), DuetaSpan-7B NF4 L4 benchmarks (9.84 GiB, 59.38 ms p95), and live Interlatent Ivy visual context spans."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#131210" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Open Interview",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Linux, macOS, Windows",
+            "softwareVersion": "0.2.0",
+            "description": "Local-first native Rust (Rune) voice interviewer that generates rubrics from job descriptions, runs local or continuous NF4 full-duplex speech, and cites exact transcript evidence for every score.",
+            "featureList": [
+              "Native Rust Rune desktop app replacing Electron (forbid(unsafe_code), Vulkan/wgpu UI)",
+              "Audited ChaCha20-Poly1305 AEAD + HKDF-SHA256 + zeroize credential vault",
+              "Continuous DuetaSpan-7B NF4 full-duplex speech core (9.84 GiB VRAM, 59.38 ms p95 on L4)",
+              "Every competency score cites exact candidate transcript lines; unsupported claims discarded",
+              "6-mode local-first and explicit opt-in cloud routing with prompt redaction",
+              "Interlatent Ivy multimodal visual-context span extraction without emotion or trait scoring"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does Open Interview upload my interview by default?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Local inference runs on loopback by default. External cloud providers (OpenAI Realtime, OpenRouter, OpenCode, Sarvam, Gnani) require explicit per-session opt-in consent and apply pattern redaction before external prompts."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Open Interview score emotion, personality, or accent?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Never. Competency ratings cite exact candidate transcript wording only, and acoustic or visual telemetry is strictly restricted to observable non-scoring technical cues."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>OPEN INTERVIEW</span>
+          <span class="mono" style="font-size:11px;color:var(--ink-muted);font-weight:500;">v0.2.0 · RUNE</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#features">Feature Cards</a>
+          <a href="#desktop">Rune Desktop</a>
+          <a href="#metrics">Verified Metrics</a>
+          <a href="#install">Get Started</a>
+          <a href="./demo.html">Interactive Demo</a>
+        </nav>
+        <div class="nav-controls">
+          <button id="dither-toggle" class="btn btn-sm mono" type="button">View: Bayer Dither</button>
+          <button id="theme-toggle" class="btn btn-sm mono" type="button">Theme: Studio Obsidian</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- HERO -->
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <div class="eyebrow mono">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>RUNE NATIVE RUST REPLACES ELECTRON · DEFAULT v0.2.0</span>
+            </div>
+            <h1>Every score cites the candidate's own words.</h1>
+            <p class="hero-lead">
+              A local-first native Rust voice interviewer built on Rune and Vulkan. Paste a job description, approve the structured rubric, practice aloud over sequential or continuous NF4 full-duplex speech, and inspect feedback anchored strictly to verbatim quotes.
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="#install">Download Rune v0.2.0</a>
+              <a class="btn" href="./demo.html">Try Interactive Demo</a>
+              <a class="btn" href="#features">Explore 6 Feature Cards</a>
+            </div>
+            <div class="hero-kpi-strip" aria-label="Verified headline metrics">
+              <div class="kpi-cell">
+                <span class="kpi-num mono">34 / 34</span>
+                <span class="kpi-lbl">Rust tests · 0 unsafe</span>
+              </div>
+              <div class="kpi-cell">
+                <span class="kpi-num mono">9.84 GiB</span>
+                <span class="kpi-lbl">DuetaSpan NF4 L4 peak</span>
+              </div>
+              <div class="kpi-cell">
+                <span class="kpi-num mono">59.38 ms</span>
+                <span class="kpi-lbl">p95 frame latency (80 ms cap)</span>
+              </div>
+              <div class="kpi-cell">
+                <span class="kpi-num mono">$0.0025</span>
+                <span class="kpi-lbl">Live Ivy 6-clip visual QA</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-stage">
+            <div class="stage-top mono">
+              <span>HEADLESS BLENDER 3D · COMPILED RUNE UI</span>
+              <span>HOVER TO REVEAL CYCLES 3D</span>
+            </div>
+            <div class="dither-stage" data-dither-card>
+              <canvas class="dither-layer" aria-hidden="true"></canvas>
+              <img
+                class="studio-layer"
+                src="./public/3d/card-01-rune-desktop.png"
+                alt="Headless Blender Cycles 3D hardware render displaying the compiled native Rust Open Interview Rune desktop interface"
+              />
+            </div>
+            <canvas
+              id="duplex-wave-canvas"
+              class="wave-strip-canvas"
+              aria-label="Animated Bayer-stepped full-duplex acoustic stream visualization"
+            ></canvas>
+            <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-muted);margin-top:6px;">
+              <span>FULL-DUPLEX 80MS FRAME STREAM · LOOPBACK DEFAULT</span>
+              <span>CHACHA20-POLY1305 AEAD</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SPOTIFY WRAPPED 2026 SHOW-CARD FEATURE DECK -->
+      <section id="features">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <div class="sec-kicker mono">FEATURE SHOW-CARDS · 01 THROUGH 06</div>
+              <h2>How every layer works—modeled in 3D.</h2>
+              <p class="sec-sub">
+                Six tactile editorial show-cards pairing headless Blender Cycles 3D mechanism mockups with real-time Bayer 4×4 ordered-dither halftoning and verified proofs. Hover any card to cross-fade from risograph dither into full studio 3D.
+              </p>
+            </div>
+            <div class="wrapped-toolbar">
+              <button id="mode-grid" class="btn btn-sm btn-active mono" type="button">6-Card Grid</button>
+              <button id="mode-story" class="btn btn-sm mono" type="button">Wrapped Story Deck</button>
+            </div>
+          </div>
+
+          <div id="story-progress" class="story-progress" aria-label="Feature card progress"></div>
+          <div id="wrapped-cards" class="wrapped-grid"></div>
+          <div id="story-nav" class="story-nav">
+            <button id="story-prev" class="btn btn-sm mono" type="button">← Previous Card</button>
+            <button id="story-next" class="btn btn-sm btn-primary mono" type="button">Next Card →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- NATIVE RUNE DESKTOP LIVE UI PREVIEW -->
+      <section id="desktop">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <div class="sec-kicker mono">DEFAULT APPLICATION · ZERO ELECTRON</div>
+              <h2>Native Rust Rune UI, pixel-matched to the web.</h2>
+              <p class="sec-sub">
+                Actual headless Vulkan Lavapipe render captured directly from the compiled <code>open-interview-rune</code> binary. Toggle the site theme in the header to switch between <strong>Studio Obsidian</strong> and <strong>Editorial Parchment</strong>—the exact palettes defined in <code>oi-theme</code>.
+              </p>
+            </div>
+          </div>
+
+          <div class="rune-showcase">
+            <div class="rune-screen-box">
+              <div class="stage-top mono">
+                <span id="rune-theme-label">STUDIO OBSIDIAN · VULKAN LAVAPIPE</span>
+                <span>1280 × 800 · 6 NATIVE SCREENS</span>
+              </div>
+              <img
+                id="rune-preview-img"
+                src="./public/rune-ui-obsidian.png"
+                alt="Compiled native Rust Rune Open Interview desktop application interface rendered via Vulkan Lavapipe"
+              />
+            </div>
+
+            <div class="rune-specs">
+              <div class="spec-row">
+                <strong class="mono">6 Decoupled Rust Crates</strong>
+                <span><code>oi-theme</code>, <code>oi-hardware</code>, <code>oi-vault</code>, <code>oi-installer</code>, <code>oi-updater</code>, <code>oi-voice-core</code> plus <code>open-interview-rune</code> under workspace-wide <code>unsafe_code = "forbid"</code>.</span>
+              </div>
+              <div class="spec-row">
+                <strong class="mono">Audited AEAD Credential Vault</strong>
+                <span><code>ChaCha20-Poly1305</code> + <code>HKDF-SHA256</code> per-provider keys, OS CSPRNG 96-bit nonces, AAD provider binding, <code>0600</code> atomic write, and <code>zeroize</code> buffer wiping.</span>
+              </div>
+              <div class="spec-row">
+                <strong class="mono">Fail-Closed Self-Updater &amp; Installer</strong>
+                <span>Mandatory 64-hex SHA-256 verification and HTTPS-only downloads by default; E2E local HTTP updater verified tamper rejection, atomic swap, and <code>.bak</code> rollback.</span>
+              </div>
+              <div class="spec-row">
+                <strong class="mono">Legacy Electron Preserved Explicitly</strong>
+                <span><code>pnpm dev</code>, <code>build</code>, <code>start</code>, and <code>package</code> now run Rune; legacy sequential Electron remains reachable via <code>*:electron-legacy</code> with 59/59 Vitest tests green.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VERIFIED METRICS & HONEST ENGINEERING LEDGER -->
+      <section id="metrics">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <div class="sec-kicker mono">MEASURED EVIDENCE · ZERO FABRICATED CLAIMS</div>
+              <h2>Verified benchmarks &amp; open production gates.</h2>
+              <p class="sec-sub">
+                Every number below states its exact measured hardware, test suite, or run population—alongside what still requires real-device or soak validation before general release.
+              </p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Subsystem</th>
+                  <th>Measured Result</th>
+                  <th>Population / Test Scope</th>
+                  <th>Status</th>
+                  <th>Remaining Production Gate</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Native Rust Rune Desktop (Default)</strong></td>
+                  <td class="mono">34/34 Cargo tests · 0 clippy · 7/7 Vulkan screens · 59/59 Vitest</td>
+                  <td>Workspace CPU + Lavapipe + E2E HTTP self-update (tamper reject + <code>.bak</code> rollback)</td>
+                  <td><span class="badge badge-ok">Verified</span></td>
+                  <td>Live macOS/Windows native GPU &amp; OS keychain master-key storage (Phase 2)</td>
+                </tr>
+                <tr>
+                  <td><strong>Phase 1 Security Hardening</strong></td>
+                  <td class="mono">10/10 oi-vault AEAD · 7/7 oi-installer · 5/5 oi-voice-core · 0 leaks / 429 files</td>
+                  <td>Adversarial tamper/AAD-swap tests + independent Wave 1 secret-leak audit</td>
+                  <td><span class="badge badge-ok">Verified</span></td>
+                  <td>Native OS keychain/TPM root key &amp; cross-platform code signing</td>
+                </tr>
+                <tr>
+                  <td><strong>DuetaSpan-7B NF4 Single Stream</strong></td>
+                  <td class="mono">9.84 GiB NVML peak · 59.38 ms p95 · -30.47 dBFS post-injection speech</td>
+                  <td>1× NVIDIA L4 24 GB GPU · offline <code>faster-whisper-tiny.en</code> keyword check</td>
+                  <td><span class="badge badge-ok">Verified</span></td>
+                  <td>Multi-trial human listening + real candidate audio validation</td>
+                </tr>
+                <tr>
+                  <td><strong>DuetaSpan-7B NF4 Concurrency</strong></td>
+                  <td class="mono">B=2 streams: 66.49 ms p95 · 11.37 GiB (within 80 ms / 15 GiB)</td>
+                  <td>1× NVIDIA L4 24 GB · shared-weight batched streams; B=4/8 accumulated backlog</td>
+                  <td><span class="badge badge-ok">Verified</span></td>
+                  <td>B=3–4 concurrency optimization &amp; 90-minute stability soak</td>
+                </tr>
+                <tr>
+                  <td><strong>Unified Python &amp; CPU Verification</strong></td>
+                  <td class="mono">124/124 pytest · 9/9 CPU master runner · 18/18 echo · 4/4 public data</td>
+                  <td>Workspace CPU (`tests/`, `live_context_runtime/`, `voice_sdk/`, `ivy_agent/`)</td>
+                  <td><span class="badge badge-ok">Verified</span></td>
+                  <td>Physical microphone/speaker real-device acoustic echo cancellation (AEC)</td>
+                </tr>
+                <tr>
+                  <td><strong>Live Interlatent Ivy v1.30.0 MCP</strong></td>
+                  <td class="mono">6/6 clips · 79.7 s wall · $0.002527 · 0 fails · 21/21 ivy_agent tests</td>
+                  <td>Project <code>34101c0d66a5</code> (job <code>867c03f48de1</code>); Jev <code>product_visible</code> 0.88–0.93 vs 0.05</td>
+                  <td><span class="badge badge-ok">Verified</span></td>
+                  <td>Custom specialized vision model training on licensed speaking clips</td>
+                </tr>
+                <tr>
+                  <td><strong>Duplex Final-Answer Scoring Gate</strong></td>
+                  <td class="mono">Disabled by default (fail-closed)</td>
+                  <td>Detached <code>liveFeedback</code> controller (10/10 unit tests)</td>
+                  <td><span class="badge badge-warn">Gated</span></td>
+                  <td>Verified heard-question ASR verifier proving exact spoken question</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- INSTALL & TECH STACK -->
+      <section id="install">
+        <div class="wrap">
+          <div class="sec-head">
+            <div>
+              <div class="sec-kicker mono">RUN LOCALLY · VERIFY EVERY HASH</div>
+              <h2>Run Open Interview Rune v0.2.0 in seconds.</h2>
+              <p class="sec-sub">
+                Built from Rust, Vulkan/wgpu, PyTorch NF4, and Interlatent Ivy. Zero telemetry by default, SHA-256 verified release artifacts, and full source reproducibility.
+              </p>
+            </div>
+          </div>
+
+          <div class="install-grid">
+            <div class="install-box">
+              <h3>Build &amp; Run Native Rune Desktop (Default)</h3>
+              <p style="font-size:13.5px;color:var(--ink-muted);margin:0;">
+                Requires Rust (<code>cargo</code>) and Node.js 24+ for monorepo scripts.
+              </p>
+              <pre class="mono"><code># Launch native Rust Rune desktop (default)
+pnpm dev
+
+# Run all 34 Rust security, vault &amp; UI tests
+pnpm test:rune
+
+# Build release binary + SHA-256 tarball + latest.json
+pnpm package</code></pre>
+            </div>
+            <div class="install-box">
+              <h3>GitHub Release &amp; Legacy Fallback</h3>
+              <p style="font-size:13.5px;color:var(--ink-muted);margin:0;">
+                Download the latest packaged Rune v0.2.0 archive from GitHub Releases or run the preserved legacy Electron sequential path.
+              </p>
+              <pre class="mono"><code># Verify downloaded release archive integrity
+sha256sum -c open-interview-rune-0.2.0-linux-x86_64.tar.gz.sha256
+
+# Legacy Electron sequential fallback (Ollama + whisper.cpp + Piper)
+pnpm dev:electron-legacy</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap footer-inner">
+        <div class="mono">
+          <strong>OPEN INTERVIEW</strong> · v0.2.0 Native Rust Rune Desktop · Local-first · Non-scoring privacy boundary
+        </div>
+        <div class="mono">
+          3D feature previews rendered headless with Blender 3.4.1 Cycles · Real-time Bayer 4×4 dither
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interactive Demo — Open Interview</title>
+    <meta
+      name="description"
+      content="Step through an Open Interview scripted voice turn: job posting rubric, spoken candidate transcript, verbatim evidence citations, and discarded unsupported claims."
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./index.html">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>OPEN INTERVIEW</span>
+          <span class="mono" style="font-size:11px;color:var(--ink-muted);">INTERACTIVE DEMO</span>
+        </a>
+        <div class="nav-controls">
+          <a class="btn btn-sm mono" href="./index.html">← Back to Overview</a>
+          <button id="demo-theme" class="btn btn-sm mono" type="button">Toggle Theme</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap" style="padding:56px 24px 80px;">
+      <div class="sec-kicker mono">SCRIPTED WALKTHROUGH · EVIDENCE-CITED RUBRIC</div>
+      <h1 style="font-size:clamp(30px,4vw,48px);margin-bottom:12px;">Inspect how every score binds to verbatim words.</h1>
+      <p class="hero-lead" style="margin-bottom:28px;">
+        Choose an answer variant below to see how Open Interview constructs a targeted follow-up and discards any evaluator claim that lacks an exact quote in the transcript.
+      </p>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start;">
+        <div class="install-box">
+          <div class="mono" style="font-size:11px;color:var(--ok);margin-bottom:10px;">SESSION · LOCAL LOOPBACK · NON-SCORING ACOUSTICS</div>
+          <h2 style="font-size:20px;margin-bottom:8px;">Interviewer Prompt</h2>
+          <p style="font-size:14px;color:var(--ink-muted);margin:0 0 18px;">
+            "Walk me through a production latency bottleneck you diagnosed. What did you measure before and after your fix?"
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button id="ans-grounded" class="btn btn-sm btn-primary mono" type="button">Variant A: Concrete Metrics</button>
+            <button id="ans-vague" class="btn btn-sm mono" type="button">Variant B: Vague Summary</button>
+          </div>
+          <div class="spec-row">
+            <strong class="mono">Candidate Spoken Transcript</strong>
+            <span id="demo-transcript" style="color:var(--ink);font-size:13.5px;display:block;margin-top:6px;"></span>
+          </div>
+          <div class="spec-row" style="margin-top:12px;">
+            <strong class="mono">Targeted Follow-Up Question</strong>
+            <span id="demo-followup" style="display:block;margin-top:6px;"></span>
+          </div>
+        </div>
+
+        <div class="install-box">
+          <div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:10px;">EVIDENCE REPORT · ZERO EMOTION / ACCENT SCORING</div>
+          <h2 style="font-size:20px;margin-bottom:12px;">Competency Scorecard</h2>
+          <div id="demo-scores" class="rune-specs"></div>
+          <div class="spec-row" style="margin-top:12px;border-color:var(--accent);">
+            <strong class="mono" style="color:var(--accent);">Discarded Unsupported Evaluator Claim</strong>
+            <span id="demo-discarded" style="display:block;margin-top:4px;"></span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script type="module">
+      const root = document.documentElement;
+      root.setAttribute("data-theme", localStorage.getItem("oi-theme") || "obsidian");
+      document.getElementById("demo-theme").addEventListener("click", () => {
+        const next = root.getAttribute("data-theme") === "obsidian" ? "parchment" : "obsidian";
+        root.setAttribute("data-theme", next);
+        localStorage.setItem("oi-theme", next);
+      });
+
+      const VARIANTS = {
+        grounded: {
+          transcript:
+            "\"Our single-stream audio step was hitting 112 ms p95 in BF16 and breaching the 15 GiB cap. We moved main transformer weights to CPU-first NF4 quantization while leaving output heads full precision, bringing NVML peak down to 9.84 GiB and p95 latency to 59.38 ms on one L4 GPU.\"",
+          followup:
+            "\"How did you verify that quantizing the main transformer preserved audible post-injection speech and didn't degrade multi-stream pacing?\"",
+          scores: [
+            {
+              comp: "Root-Cause Measurement (4 / 4)",
+              quote: "Cited quote: \"hitting 112 ms p95 in BF16 and breaching the 15 GiB cap\"",
+            },
+            {
+              comp: "Trade-off & Verification (4 / 4)",
+              quote: "Cited quote: \"leaving output heads full precision, bringing NVML peak down to 9.84 GiB and p95 latency to 59.38 ms\"",
+            },
+          ],
+          discarded:
+            "Dropped evaluator draft claim \"Candidate sounded confident and calm\" — rejected by non-scoring acoustic policy and absent from transcript evidence.",
+        },
+        vague: {
+          transcript:
+            "\"We had a slow backend service so I optimized the code and used caching and quantization, and after deploying it felt much faster for users.\"",
+          followup:
+            "\"Which specific metric or percentile changed, and how did you isolate caching from quantization?\"",
+          scores: [
+            {
+              comp: "Root-Cause Measurement (1 / 4)",
+              quote: "Cited quote: \"had a slow backend service\" (no baseline metric or profiler evidence cited)",
+            },
+            {
+              comp: "Trade-off & Verification (1 / 4)",
+              quote: "Cited quote: \"felt much faster for users\" (no post-change quantitative check)",
+            },
+          ],
+          discarded:
+            "Dropped evaluator draft claim \"Candidate reduced p99 latency by 50%\" — zero matching verbatim substring in transcript.",
+        },
+      };
+
+      function show(key) {
+        const v = VARIANTS[key];
+        document.getElementById("demo-transcript").textContent = v.transcript;
+        document.getElementById("demo-followup").textContent = v.followup;
+        document.getElementById("demo-discarded").textContent = v.discarded;
+        document.getElementById("demo-scores").innerHTML = v.scores
+          .map(
+            (s) =>
+              `<div class="spec-row"><strong class="mono">${s.comp}</strong><span>${s.quote}</span></div>`
+          )
+          .join("");
+        document.getElementById("ans-grounded").classList.toggle("btn-primary", key === "grounded");
+        document.getElementById("ans-vague").classList.toggle("btn-primary", key === "vague");
+      }
+
+      document.getElementById("ans-grounded").addEventListener("click", () => show("grounded"));
+      document.getElementById("ans-vague").addEventListener("click", () => show("vague"));
+      show("grounded");
+    </script>
+  </body>
+</html>
