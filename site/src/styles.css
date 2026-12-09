@@ -2,7 +2,8 @@
 
 :root,
 [data-theme="rice"] {
-  --font-sans: "Inter", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Serotiva", "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Mona Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
 
   --bg: #f3eee2;
@@ -143,8 +144,9 @@ button:disabled,
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
   font-size: 16px;
   white-space: nowrap;
 }
@@ -243,9 +245,10 @@ button:disabled,
 
 h1 {
   margin: 0 0 16px;
+  font-family: var(--font-display);
   font-size: clamp(40px, 5vw, 60px);
   line-height: 1.04;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   font-weight: 800;
   color: var(--ink);
   text-wrap: balance;
@@ -335,6 +338,7 @@ h1 {
 }
 
 .orb-state-title {
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
   color: var(--orb-ink);
@@ -396,9 +400,10 @@ section {
 
 h2 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: clamp(28px, 3.4vw, 40px);
   line-height: 1.08;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   font-weight: 800;
   color: var(--ink);
   text-wrap: balance;
@@ -504,10 +509,11 @@ h2 {
 }
 
 .card-big-stat {
+  font-family: var(--font-display);
   font-size: clamp(32px, 3vw, 42px);
   font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
   margin: 0 0 8px;
 }
@@ -519,6 +525,7 @@ h2 {
 }
 
 .card-title {
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -740,6 +747,7 @@ tr:last-child td {
 
 .install-box h3 {
   margin: 0 0 8px;
+  font-family: var(--font-display);
   font-size: 19px;
   letter-spacing: -0.02em;
 }
