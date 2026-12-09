@@ -310,48 +310,22 @@ h1 {
   color: var(--orb-muted);
 }
 
-.orb-trio {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 16px 0 12px;
-}
-
-.orb-card {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--orb-ink);
-  padding: 8px 4px 12px;
-  cursor: pointer;
+.orb-single-stage {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.orb-card:hover,
-.orb-card.is-selected {
-  border-color: var(--orb-dim);
-  background: var(--orb-hover-bg);
-}
-
-.orb-card canvas {
+  justify-content: center;
   width: 100%;
-  max-width: 152px;
+  border: 0;
+  background: transparent;
+  padding: 16px 0 8px;
+  cursor: pointer;
+}
+
+.orb-single-stage canvas {
+  width: 100%;
+  max-width: 300px;
   aspect-ratio: 1 / 1;
   display: block;
-}
-
-.orb-card-name {
-  font-size: 13px;
-  color: var(--orb-muted);
-  white-space: nowrap;
-}
-
-.orb-card.is-selected .orb-card-name {
-  color: var(--orb-ink);
-  font-weight: 600;
 }
 
 .orb-state-bar {
@@ -985,8 +959,5 @@ tr:last-child td {
   }
   .nav-links {
     display: none;
-  }
-  .orb-trio {
-    gap: 4px;
   }
 }

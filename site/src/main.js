@@ -185,26 +185,26 @@ function init() {
     }
   });
 
-  // Interactive 3D Halftone Point-Cloud Orbs (Moon / Ripple / Drape)
-  const orbs = [];
-  document.querySelectorAll("canvas[data-orb]").forEach((c) => {
-    const morph = c.dataset.orb || "moon";
-    const orb = new AgentOrb(c, { morphology: morph, pointCount: 1050, interactive: true });
-    orb.setState("listening");
-    orbs.push(orb);
-  });
+  // Single living 3D Halftone Agent Orb that continuously blends Moon + Ripple + Drape across model states
+  const orbCanvas = document.getElementById("agent-orb");
+  const orb = orbCanvas ? new AgentOrb(orbCanvas, { pointCount: 1500, interactive: true }) : null;
 
   const orbTitle = document.getElementById("orb-state-title");
   const orbDetail = document.getElementById("orb-state-detail");
+  const orbBadge = document.getElementById("orb-live-badge");
   const pillContainer = document.getElementById("orb-state-pills");
+  const orbStageBtn = document.getElementById("orb-stage-btn");
   let activeOrbState = "listening";
+  let lastManualPickAt = 0;
 
-  function applyOrbState(stateKey) {
+  function applyOrbState(stateKey, isManual = false) {
     activeOrbState = stateKey;
+    if (isManual) lastManualPickAt = performance.now();
     const meta = getOrbStateMeta(stateKey);
     if (orbTitle) orbTitle.textContent = meta.label;
     if (orbDetail) orbDetail.textContent = meta.detail;
-    orbs.forEach((o) => o.setState(stateKey));
+    if (orbBadge) orbBadge.textContent = isManual ? "Pinned state" : "Live cycle";
+    if (orb) orb.setState(stateKey);
     if (pillContainer) {
       pillContainer.querySelectorAll(".state-pill").forEach((b) => {
         const on = b.dataset.state === stateKey;
@@ -223,23 +223,22 @@ function init() {
       btn.dataset.state = key;
       btn.textContent = meta.label;
       btn.setAttribute("aria-pressed", String(key === activeOrbState));
-      btn.addEventListener("click", () => applyOrbState(key));
+      btn.addEventListener("click", () => applyOrbState(key, true));
       pillContainer.appendChild(btn);
     });
   }
 
-  document.querySelectorAll(".orb-card").forEach((cardBtn) => {
-    cardBtn.addEventListener("click", () => {
-      document.querySelectorAll(".orb-card").forEach((b) => {
-        const selected = b === cardBtn;
-        b.classList.toggle("is-selected", selected);
-        b.setAttribute("aria-pressed", String(selected));
-      });
-      // Advance to next agent state when clicking an orb card so interaction feels alive
+  if (orbStageBtn) {
+    orbStageBtn.addEventListener("click", () => {
       const nextIdx = (ORB_STATES.indexOf(activeOrbState) + 1) % ORB_STATES.length;
-      applyOrbState(ORB_STATES[nextIdx]);
+      applyOrbState(ORB_STATES[nextIdx], true);
     });
-  });
+  }
+
+  // Autonomous organic state cycle (every 4.5s, pausing 10s after a manual click)
+  const LIVE_SEQUENCE = ["listening", "thinking", "speaking", "barge_in", "citing", "idle"];
+  let seqIdx = 0;
+  let lastAutoStepAt = performance.now();
 
   // Seamless 10s dreamy Dot Screen canvas behind the fofr archival poster footer
   const footerDotCanvas = document.getElementById("footer-dot-screen");
@@ -376,7 +375,7 @@ function init() {
   let lastSlowTick = 0;
 
   // Initial static paint so screenshots & reduced-motion users see crisp graphics immediately
-  orbs.forEach((o) => o.draw(1.2, 0.016));
+  if (orb) orb.draw(1.2, 0.016);
   if (dotScreen) dotScreen.draw(1.2);
 
   function frame(now) {
@@ -384,7 +383,13 @@ function init() {
     prevTime = now;
     const t = now * 0.001;
 
-    orbs.forEach((o) => o.draw(t, dt));
+    if (now - lastManualPickAt > 10000 && now - lastAutoStepAt > 4500) {
+      lastAutoStepAt = now;
+      seqIdx = (seqIdx + 1) % LIVE_SEQUENCE.length;
+      applyOrbState(LIVE_SEQUENCE[seqIdx], false);
+    }
+
+    if (orb) orb.draw(t, dt);
 
     if (now - lastSlowTick >= 48) {
       lastSlowTick = now;

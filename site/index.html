@@ -121,31 +121,20 @@
             </div>
           </div>
 
-          <div class="orb-panel" aria-label="Interactive Agent State of Mind Orb">
+          <div class="orb-panel" aria-label="Live Agent State of Mind Orb">
             <div class="orb-head">
-              <span>Agent state of mind</span>
-              <span class="mono orb-sublabel">Moon, Ripple, Drape</span>
+              <span>Model state of mind</span>
+              <span id="orb-live-badge" class="mono orb-sublabel">Live cycle</span>
             </div>
-            <div class="orb-trio">
-              <button class="orb-card is-selected" type="button" data-morph="moon" aria-pressed="true">
-                <canvas data-orb="moon" aria-label="Moon halftone dot orb"></canvas>
-                <span class="orb-card-name">Moon</span>
-              </button>
-              <button class="orb-card" type="button" data-morph="ripple" aria-pressed="false">
-                <canvas data-orb="ripple" aria-label="Ripple acoustic wave orb"></canvas>
-                <span class="orb-card-name">Ripple</span>
-              </button>
-              <button class="orb-card" type="button" data-morph="drape" aria-pressed="false">
-                <canvas data-orb="drape" aria-label="Drape fluid silk orb"></canvas>
-                <span class="orb-card-name">Drape</span>
-              </button>
-            </div>
+            <button id="orb-stage-btn" class="orb-single-stage" type="button" aria-label="Advance model state of mind">
+              <canvas id="agent-orb" aria-label="Living halftone point-cloud orb reflecting Open Interview model state"></canvas>
+            </button>
             <div class="orb-state-bar">
               <p id="orb-state-title" class="orb-state-title">Listening</p>
               <p id="orb-state-detail" class="orb-state-detail">
-                24 kHz PCM capture, AEC gate verified, 80 ms cadence
+                Capturing 24 kHz PCM frames, AEC gate verified, 80 ms cadence
               </p>
-              <div id="orb-state-pills" class="orb-state-pills" role="group" aria-label="Select agent runtime state"></div>
+              <div id="orb-state-pills" class="orb-state-pills" role="group" aria-label="Inspect model runtime state"></div>
             </div>
           </div>
         </div>
