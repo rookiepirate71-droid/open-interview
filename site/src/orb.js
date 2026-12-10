@@ -291,9 +291,10 @@ export class AgentOrb {
     }
 
     ctx.lineCap = "round";
+    // Shade with stroke weight and spacing, keeping the hero's ink colour uniform.
+    ctx.globalAlpha = 1;
     for (let i = 0; i < bands.length; i++) {
       ctx.lineWidth = radius * (.0032 + i * .0014);
-      ctx.globalAlpha = .18 + i * .155;
       ctx.stroke(bands[i]);
     }
     ctx.globalAlpha = 1;

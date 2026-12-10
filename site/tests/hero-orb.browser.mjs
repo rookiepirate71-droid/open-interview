@@ -13,6 +13,17 @@ test("hero renders on paper, cycles independently and respects reduced motion", 
   const browser = await chromium.launch({ channel: "chrome", args: ["--disable-webgl"] });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+    await page.addInitScript(() => {
+      window.orbInk = { alphas: [], colors: [] };
+      const stroke = CanvasRenderingContext2D.prototype.stroke;
+      CanvasRenderingContext2D.prototype.stroke = function (...args) {
+        if (this.canvas.id === "agent-orb") {
+          if (!window.orbInk.alphas.includes(this.globalAlpha)) window.orbInk.alphas.push(this.globalAlpha);
+          if (!window.orbInk.colors.includes(this.strokeStyle)) window.orbInk.colors.push(this.strokeStyle);
+        }
+        return stroke.apply(this, args);
+      };
+    });
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.hostname !== "hero.test") return route.abort();
@@ -44,6 +55,7 @@ test("hero renders on paper, cycles independently and respects reduced motion", 
       await page.clock.fastForward(4600);
       assert.equal(await label.textContent(), expected);
     }
+    assert.deepEqual(await page.evaluate(() => window.orbInk), { alphas: [1], colors: ["#121212"] });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
@@ -56,6 +68,7 @@ test("hero renders on paper, cycles independently and respects reduced motion", 
     await figure.screenshot({ path: path.join(evidence, "mobile.png") });
     await page.locator("#theme-toggle").click();
     assert.notEqual(await image(), before);
+    assert.deepEqual(await page.evaluate(() => window.orbInk), { alphas: [1], colors: ["#121212", "#f3eee2"] });
   } finally {
     await browser.close();
   }
