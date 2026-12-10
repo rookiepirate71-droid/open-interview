@@ -6,9 +6,10 @@ import { AgentOrbController, normalizeRuntimeStateEvent } from "../src/orb.js";
 const siteRoot = path.resolve(import.meta.dirname, "..");
 
 describe("AgentOrbController runtime event binding vs honest static preview", () => {
-  it("labels the static GitHub Pages HTML honestly as Static preview and never Live cycle", () => {
+  it("identifies the illustration as a preview and has no manual state controls", () => {
     const html = readFileSync(path.join(siteRoot, "index.html"), "utf8");
-    expect(html).toContain("Static preview");
+    expect(html).toContain("Illustrated preview of interview states");
+    expect(html).not.toContain("orb-state-pills");
     expect(html).not.toContain("Live cycle");
     expect(html).toContain('id="agent-orb"');
     expect(html).not.toContain("orb-trio");

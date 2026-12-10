@@ -1,10 +1,3 @@
-/**
- * Single living 3D Fibonacci geodesic halftone point-cloud Agent Orb.
- * Smoothly blends Moon (directional lunar crescent), Ripple (acoustic wave bands),
- * and Drape (fluid hanging silk cloth) physics in real time as Open Interview
- * cycles through its live model states of mind and action.
- */
-
 const AGENT_STATES = {
   idle: {
     label: "Idle",
@@ -215,231 +208,93 @@ export class AgentOrbController {
   }
 }
 
-function buildFibonacciSphere(count) {
-  const pts = [];
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < count; i++) {
-    const y = 1 - (i / (count - 1)) * 2;
-    const radius = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = golden * i;
-    pts.push({
-      x: Math.cos(theta) * radius,
-      y,
-      z: Math.sin(theta) * radius,
-      phi: Math.acos(Math.max(-1, Math.min(1, y))),
-      theta: theta % (Math.PI * 2),
-    });
-  }
-  return pts;
-}
-
-function lerp(a, b, k) {
-  return a + (b - a) * k;
-}
-
+// Directional stroke glyphs follow the local flow, inspired by yusen-dev/living-ascii.
 export class AgentOrb {
-  constructor(canvas, { pointCount = 1500, interactive = true } = {}) {
+  constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.stateKey = "listening";
-    this.pts = buildFibonacciSphere(pointCount);
-
-    const init = AGENT_STATES.listening;
-    // Live smoothly blended physics parameters
-    this.wMoon = init.weights.moon;
-    this.wRipple = init.weights.ripple;
-    this.wDrape = init.weights.drape;
-    this.rotSpeed = init.rotSpeed;
-    this.pulseAmp = init.pulseAmp;
-    this.waveFreq = init.waveFreq;
-    this.waveSpeed = init.waveSpeed;
-    this.dotScale = init.dotScale;
-    this.lightAngle = init.lightAngle;
-
-    this.rotY = 0;
-    this.wavePhase = 0;
-    this.tiltX = 0.20;
-    this.targetTiltX = 0.20;
-    this.burst = 0;
-
-    if (interactive) {
-      canvas.addEventListener("pointermove", (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 0.85;
-        this.targetTiltX = 0.20 + ny;
-      });
-      canvas.addEventListener("pointerleave", () => {
-        this.targetTiltX = 0.20;
-      });
+    this.phase = 0;
+    this.turn = 0;
+    this.motion = { ...AGENT_STATES.listening.weights };
+    this.speed = AGENT_STATES.listening.waveSpeed;
+    this.rotation = AGENT_STATES.listening.rotSpeed;
+    this.points = [];
+    // Stagger each latitude by half a cell so the poles stay as light as the equator.
+    for (let row = 0; row < 72; row++) {
+      const latitude = Math.PI * ((row + 0.5) / 72 - 0.5);
+      const radius = Math.cos(latitude);
+      const count = Math.round(184 * radius);
+      for (let i = 0; i < count; i++) {
+        this.points.push([latitude, radius, Math.sin(latitude), (i + (row % 2) / 2) * Math.PI * 2 / count]);
+      }
     }
   }
 
-  setState(stateKey) {
-    if (AGENT_STATES[stateKey]) {
-      this.stateKey = stateKey;
-      this.burst = 1.0;
-    }
+  setState(state) {
+    if (AGENT_STATES[state]) this.stateKey = state;
   }
 
-  draw(tSec, dtSec) {
+  draw(time, dt) {
     const ctx = this.ctx;
     if (!ctx) return;
-    const target = AGENT_STATES[this.stateKey] || AGENT_STATES.listening;
-
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!width || !height) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssW = this.canvas.clientWidth || 320;
-    const cssH = this.canvas.clientHeight || 320;
-    const bw = Math.round(cssW * dpr);
-    const bh = Math.round(cssH * dpr);
+    const bw = Math.round(width * dpr), bh = Math.round(height * dpr);
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
       this.canvas.width = bw;
       this.canvas.height = bh;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = getComputedStyle(this.canvas).color;
 
-    // Smooth exponential blending across Moon / Ripple / Drape weights + motion params
-    const blend = 1 - Math.exp(-dtSec * 2.6);
-    // Gentle autonomous organic micro-drift across morphologies even inside a steady state
-    const driftMoon = 0.08 * Math.sin(tSec * 0.37);
-    const driftRipple = 0.08 * Math.sin(tSec * 0.43 + 2.1);
-    const driftDrape = 0.08 * Math.sin(tSec * 0.31 + 4.2);
+    const target = AGENT_STATES[this.stateKey];
+    const blend = 1 - Math.exp(-dt * 2);
+    for (const key of Object.keys(this.motion)) {
+      this.motion[key] += (target.weights[key] - this.motion[key]) * blend;
+    }
+    this.speed += (target.waveSpeed - this.speed) * blend;
+    this.rotation += (target.rotSpeed - this.rotation) * blend;
+    this.phase += dt * this.speed * 0.55;
+    this.turn += dt * this.rotation * 0.35;
+    const { ripple, drape, moon } = this.motion;
+    const radius = Math.min(width, height) * 0.416;
+    const bands = Array.from({ length: 6 }, () => new Path2D());
 
-    const tm = Math.max(0, target.weights.moon + driftMoon);
-    const tr = Math.max(0, target.weights.ripple + driftRipple);
-    const td = Math.max(0, target.weights.drape + driftDrape);
-    const tSum = Math.max(0.001, tm + tr + td);
-
-    this.wMoon = lerp(this.wMoon, tm / tSum, blend);
-    this.wRipple = lerp(this.wRipple, tr / tSum, blend);
-    this.wDrape = lerp(this.wDrape, td / tSum, blend);
-
-    this.rotSpeed = lerp(this.rotSpeed, target.rotSpeed, blend);
-    this.pulseAmp = lerp(this.pulseAmp, target.pulseAmp, blend);
-    this.waveFreq = lerp(this.waveFreq, target.waveFreq, blend);
-    this.waveSpeed = lerp(this.waveSpeed, target.waveSpeed, blend);
-    this.dotScale = lerp(this.dotScale, target.dotScale, blend);
-    this.lightAngle = lerp(this.lightAngle, target.lightAngle, blend);
-
-    this.rotY += dtSec * this.rotSpeed;
-    this.wavePhase += dtSec * this.waveSpeed;
-    this.tiltX += (this.targetTiltX - this.tiltX) * Math.min(1, dtSec * 5);
-    this.burst = Math.max(0, this.burst - dtSec * 1.9);
-
-    const cs = getComputedStyle(document.documentElement);
-    const dotColor = (cs.getPropertyValue("--orb-dot") || "#f3eee2").trim();
-    const dimColor = (cs.getPropertyValue("--orb-dim") || "#3a3a3a").trim();
-    const coreBg = (cs.getPropertyValue("--orb-core") || "#181818").trim();
-
-    const cx = cssW * 0.5;
-    const cy = cssH * 0.5;
-    const R = Math.min(cssW, cssH) * 0.39;
-
-    // Subtle matte sphere silhouette (fades out gently as drape increases)
-    const coreAlpha = Math.max(0, 1 - this.wDrape * 0.85);
-    if (coreAlpha > 0.05) {
-      ctx.save();
-      ctx.globalAlpha = coreAlpha;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
-      ctx.fillStyle = coreBg;
-      ctx.fill();
-      ctx.restore();
+    for (const [lat, ring, y, lon] of this.points) {
+      const angle = lon + this.turn;
+      const z = ring * Math.cos(angle);
+      if (z < 0) continue;
+      const x = ring * Math.sin(angle);
+      const curl = lon * 2 + lat * 2.1 - this.phase * 0.45;
+      const wave = lat * (8 + 5 * ripple) + 1.8 * Math.sin(curl) + this.phase;
+      const crest = Math.cos(wave);
+      const swell = 1 + ripple * .085 * crest + drape * .15 * Math.sin(curl + lat);
+      const foldedY = y + ring * (.13 + drape * .21) * Math.sin(curl);
+      const lean = -.26;
+      const sx = width / 2 + radius * swell * (x - lean * foldedY);
+      const sy = height / 2 - radius * swell * (foldedY + lean * x);
+      // Break the surface into bright crests and quiet troughs, with raking side light.
+      const light = .40 + .26 * x + .17 * y + .17 * z;
+      const tone = Math.max(0, Math.min(.999, .10 + light * (.42 + moon * .35) + crest * (.32 + ripple * .12)));
+      if (tone < .09) continue;
+      const band = Math.floor(tone * bands.length);
+      const slope = (.38 + drape * .38) * Math.cos(curl) + .48 * Math.sin(wave) - .19;
+      const span = radius * (.003 + tone * .009);
+      const dx = span * (.25 + .75 * z);
+      const dy = span * (slope - x * y * .9);
+      bands[band].moveTo(sx - dx, sy - dy);
+      bands[band].lineTo(sx + dx, sy + dy);
     }
 
-    const cyR = Math.cos(this.rotY);
-    const syR = Math.sin(this.rotY);
-    const cxT = Math.cos(this.tiltX);
-    const sxT = Math.sin(this.tiltX);
-
-    const la = this.lightAngle + Math.sin(tSec * 0.32) * 0.28;
-    const lx = Math.cos(la);
-    const ly = -0.22;
-    const lz = Math.sin(la) + 0.55;
-    const lLen = Math.hypot(lx, ly, lz);
-    const nlx = lx / lLen;
-    const nly = ly / lLen;
-    const nlz = lz / lLen;
-
-    const projected = [];
-    for (let i = 0; i < this.pts.length; i++) {
-      const p = this.pts[i];
-
-      // 1. Moon geometry (subtle radial breathing)
-      const moonRadial = 1 + this.pulseAmp * 0.35 * Math.sin(p.phi * 3.0 - this.wavePhase * 0.45);
-      const mx = p.x * moonRadial;
-      const my = p.y * moonRadial;
-      const mz = p.z * moonRadial;
-
-      // 2. Ripple geometry (travelling acoustic spherical rings)
-      const wave = Math.sin(p.phi * (this.waveFreq + 1.8) - this.wavePhase + Math.cos(p.theta * 3) * 0.55);
-      const rippleRadial = 1 + (this.pulseAmp + 0.055) * wave;
-      const rpx = p.x * rippleRadial;
-      const rpy = p.y * rippleRadial;
-      const rpz = p.z * rippleRadial;
-      const rippleInt = 0.14 + 0.86 * Math.pow(Math.max(0, 0.5 + 0.5 * wave), 1.35);
-
-      // 3. Drape geometry (hanging undulating cloth skirt)
-      const lower = Math.max(0, -p.y);
-      const skirt = Math.pow(lower, 1.42);
-      const fold =
-        Math.sin(p.theta * 5.0 + this.wavePhase * 0.65) * 0.18 +
-        Math.cos(p.theta * 3.0 - this.wavePhase * 0.42) * 0.12;
-      const flare = 1.0 + skirt * (0.20 + fold);
-      const dx = p.x * flare;
-      const dy = p.y * (1.0 - skirt * 0.25) + skirt * fold * 0.44;
-      const dz = p.z * flare;
-      const drapeInt = 0.22 + 0.78 * Math.max(0, 0.54 - dy * 0.45 + fold * 1.45);
-
-      // Continuous 3-way blended coordinates + state-change burst ripple
-      const burstScale = 1 + this.burst * 0.055 * Math.sin(p.phi * 8 - this.burst * 6);
-      const px = (mx * this.wMoon + rpx * this.wRipple + dx * this.wDrape) * burstScale;
-      const py = (my * this.wMoon + rpy * this.wRipple + dy * this.wDrape) * burstScale;
-      const pz = (mz * this.wMoon + rpz * this.wRipple + dz * this.wDrape) * burstScale;
-
-      // Rotate Y then tilt X
-      const rx = px * cyR + pz * syR;
-      const rz0 = -px * syR + pz * cyR;
-      const ry = py * cxT - rz0 * sxT;
-      const rz = py * sxT + rz0 * cxT;
-
-      if (rz < -0.22 && this.wDrape < 0.35) continue;
-
-      const ndotl = rx * nlx + ry * nly + rz * nlz;
-      const moonInt = Math.max(0.05, Math.min(1, ndotl * 1.15 + 0.07 * wave));
-      const frontBoost = 0.44 + 0.56 * Math.max(0, rz);
-
-      const intensity = Math.max(
-        0.05,
-        Math.min(
-          1,
-          moonInt * this.wMoon +
-            rippleInt * frontBoost * this.wRipple +
-            drapeInt * frontBoost * this.wDrape
-        )
-      );
-
-      const persp = 2.85 / (2.85 - rz * 0.75);
-      const sx = cx + rx * R * persp;
-      const sy = cy - ry * R * persp;
-      const dotR = Math.max(0.55, (0.62 + intensity * 1.75) * this.dotScale * (R / 118));
-      projected.push({ sx, sy, rz, dotR, intensity });
-    }
-
-    projected.sort((a, b) => a.rz - b.rz);
-
-    for (let i = 0; i < projected.length; i++) {
-      const d = projected[i];
-      ctx.beginPath();
-      ctx.arc(d.sx, d.sy, d.dotR, 0, Math.PI * 2);
-      if (d.intensity > 0.20) {
-        ctx.fillStyle = dotColor;
-        ctx.globalAlpha = Math.min(1, 0.26 + d.intensity * 0.80);
-      } else {
-        ctx.fillStyle = dimColor;
-        ctx.globalAlpha = 0.38;
-      }
-      ctx.fill();
+    ctx.lineCap = "round";
+    for (let i = 0; i < bands.length; i++) {
+      ctx.lineWidth = radius * (.0032 + i * .0014);
+      ctx.globalAlpha = .18 + i * .155;
+      ctx.stroke(bands[i]);
     }
     ctx.globalAlpha = 1;
   }

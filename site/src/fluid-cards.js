@@ -1,4 +1,4 @@
-/** Full-card liquid WebGL renderer adapted from rune-dither-cards-liquid.html. */
+/** Full-card liquid halftone renderer adapted from Rune · Living ASCII Cards.html. */
 export const FLUID_CARD_DATA = [
   {
     slug: "rune-desktop",
@@ -202,61 +202,62 @@ export function initFluidCards(container, progressEl) {
         progressEl.innerHTML = DATA.map((d, i) => `<button type="button" class="story-bar${i === 0 ? ' active' : ''}" data-index="${i}" aria-label="Show card 0${i + 1}: ${d[4]}"></button>`).join('');
     grid.innerHTML = DATA.map((d, i) => `<article class="fluid-card${i === 0 ? ' is-current' : ''}" tabindex="0" role="group" aria-label="${d[1]}"><div class="fluid-sr"><h2>${d[2]} · ${d[4]}</h2><p>${d[3]}. ${d[5]}</p><ul>${d[6].map(b => `<li>${b}</li>`).join('')}</ul><p>${d[7]} · ${d[8]}</p></div><div class="fluid-slot" data-slot="${d[0]}"><div class="fluid-shadow" aria-hidden="true"></div></div></article>`).join('');
     // Keep the site's real Blender models in the reference design's image slots.
-    window.RuneCards = { mount(id, el) { const s = grid.querySelector(`.fluid-slot[data-slot="${id}"]`); if (!s)
-            return; s.querySelector('.fluid-model-wrap')?.remove(); el.style.cssText += ';position:absolute;inset:0;width:100%;height:100%'; s.appendChild(el); } };
+    window.RuneCards = { mount(id, el) {
+            const s = grid.querySelector(`.fluid-slot[data-slot="${id}"]`);
+            if (!s)
+                return;
+            s.querySelector('.fluid-model-wrap')?.remove();
+            el.style.cssText += ';position:absolute;inset:0;width:100%;height:100%';
+            s.appendChild(el);
+        } };
     const VS = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
     const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes,uO,uM;uniform float uT,uP,uMA,uD,uC;uniform vec3 uA,uB;uniform vec4 uSt;uniform sampler2D uTB,uTT;out vec4 oc;
+uniform vec2 uRes,uO,uM,uC;uniform float uT,uP,uMA,uD;uniform vec3 uA,uB;uniform vec4 uSt;uniform sampler2D uTB,uTT;out vec4 oc;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),u.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),u.x),u.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.02+vec2(1.7,9.2);a*=.5;}return v;}
-float bay(vec2 c){int x=int(mod(c.x,8.)),y=int(mod(c.y,8.));float v=0.,w=1.;int k=4;for(int i=0;i<3;i++){int qx=(x/k)%2,qy=(y/k)%2;int b=qy==0?(qx==0?0:2):(qx==0?3:1);v+=float(b)*w;w*=4.;k/=2;}return(v+.5)/64.;}
+float gly(vec2 lp,float lv){
+if(lv<.5)return 0.;
+float r=(.3+.5*lv)*uC.x/6.;
+return 1.-smoothstep(r-.4,r+.6,length(lp));}
 void main(){
 vec2 f=gl_FragCoord.xy,uv=f/uRes;float as=uRes.x/uRes.y;
 vec2 p=vec2(uv.x*as,uv.y),o=vec2(uO.x/uRes.x*as,uO.y/uRes.y);
 float R=uP*length(vec2(as,1.))*1.12,wob=sin(3.14159*clamp(uP,0.,1.));
 vec2 w=vec2(fbm(p*2.2+uT*.25),fbm(p*2.2+5.2-uT*.2));
-float d=length(p-o)+((fbm(p*3.+w*2.+uT*.18)-.5)*.55+(w.x-.5)*.1)*wob;
+float d=length(p-o)+((fbm(p*3.+w*2.+uT*.18)-.5)*.4+(w.x-.5)*.08)*wob;
 float s=R-d,m=smoothstep(0.,.012,s);
 float pres=smoothstep(0.,.04,uP)*(1.-smoothstep(.9,1.,uP));
 vec2 dir=normalize(p-o+1e-4);
 float rip=sin(s*70.-uT*2.)*exp(-abs(s)*10.)*wob;
 float disp=rip*.012+exp(-s*s/.002)*.012*wob;
-vec2 q=p+dir*disp,uv2=uv+dir*disp*vec2(1./as,1.);
-vec2 fl=vec2(fbm(q*1.6+uT*.1),fbm(q*1.6+3.1-uT*.08));
-float f1=fbm(q*2.+fl*2.4+uT*.07);
-float ridge=1.-abs(2.*f1-1.);
-float vein=pow(ridge,9.)+.35*pow(1.-abs(2.*fbm(q*5.+fl*3.)-1.),14.);
-bool inSt=uv2.x>uSt.x&&uv2.x<uSt.z&&uv2.y>uSt.y&&uv2.y<uSt.w;
-float ms=exp(-pow(length(p-vec2(uM.x/uRes.x*as,uM.y/uRes.y)),2.)*9.)*uMA;
-float dens=(inSt?1.:.38)*(.05+.5*smoothstep(.35,.85,f1)+.55*clamp(vein,0.,1.)+ms*.4);
-vec2 cell=floor(f/uC);
-vec3 art=bay(cell)<dens?uA:uB;
+vec2 uv2=uv+dir*disp*vec2(1./as,1.);
+float off=.5*uC.x*mod(floor(f.y/uC.y),2.);vec2 f2=vec2(f.x-off,f.y);
+vec2 cell=floor(f2/uC),lp=f2-(cell+.5)*uC;
+vec2 cuv=((cell+.5)*uC+vec2(off,0.))/uRes,pc=vec2(cuv.x*as,cuv.y);
+vec2 fl=vec2(fbm(pc*1.6+uT*.1),fbm(pc*1.6+3.1-uT*.08));
+vec2 b0=pc*2.+fl*2.4+uT*.07;
+float f1=fbm(b0);
+float vein=pow(1.-abs(2.*f1-1.),9.)+.35*pow(1.-abs(2.*fbm(pc*5.+fl*3.)-1.),14.);
+bool inSt=cuv.x>uSt.x&&cuv.x<uSt.z&&cuv.y>uSt.y&&cuv.y<uSt.w;
+float ms=exp(-pow(length(pc-vec2(uM.x/uRes.x*as,uM.y/uRes.y)),2.)*9.)*uMA;
+float dens=clamp(.1+.55*smoothstep(.35,.85,f1)+.6*clamp(vein,0.,1.)+ms*.35,0.,1.);
+float lv=inSt?floor(dens*4.6):floor(dens*2.4);
+vec3 art=mix(uB,uA,gly(lp,lv)*(inSt?.95:.4));
 vec4 tt=texture(uTT,uv2);art=mix(art,tt.rgb,tt.a);
 vec3 base=texture(uTB,uv).rgb;
-float ah=max(-s,0.),out_=step(s,0.)*pres;
-float mist=(1.-smoothstep(0.,.11,ah))*out_;
-base=mix(base,uB,step(bay(cell),mist*mist));
+float ah=max(-s,0.),mist=(1.-smoothstep(0.,.07,ah))*step(s,0.)*pres;
+base=mix(base,uB,gly(lp,floor(mist*2.6))*.8);
 vec3 col=mix(base,art,m);
-float band=step(abs(s),uD/uRes.y*1.2)*pres;
-col=mix(col,s>0.?uA:uB,band);
+col=mix(col,s>0.?uA:uB,step(abs(s),uD/uRes.y*1.2)*pres);
 oc=vec4(col,1.);}`;
     const S = '"Space Grotesk",system-ui,sans-serif', M = '"Space Mono",ui-monospace,monospace';
-    const RM = matchMedia('(prefers-reduced-motion:reduce)').matches, DPR = Math.min(devicePixelRatio || 1, 1.5), CELL = 1.5, CS = Math.round(CELL * DPR) / DPR;
+    const RM = matchMedia('(prefers-reduced-motion:reduce)').matches, DPR = Math.min(devicePixelRatio || 1, 1.5), DOT_SPACING = 3;
     const mq = matchMedia('(prefers-color-scheme:dark)'), root = document.documentElement;
     const isDark = () => root.dataset.theme === 'sumi' || root.dataset.theme === 'dark';
     const PAL = () => isDark() ? { A: '#17140f', B: '#ece4d2', S: '#0d0b09', dark: 1 } : { A: '#f7f2e7', B: '#17140f', S: '#e9e0cd', dark: 0 };
     const V3 = x => { const n = parseInt(x.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
-    const BAY = (() => { let m = [[0, 2], [3, 1]]; for (let k = 0; k < 2; k++) {
-        const n = m.length, o = [];
-        for (let y = 0; y < 2 * n; y++) {
-            o.push([]);
-            for (let x = 0; x < 2 * n; x++)
-                o[y].push(4 * m[y % n][x % n] + [[0, 2], [3, 1]][(y / n) | 0][(x / n) | 0]);
-        }
-        m = o;
-    } return m.flat().map(v => (v + .5) / 64); })();
     const sat = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
     function sdf(k, x, y) {
         switch (k) {
@@ -296,35 +297,58 @@ oc=vec4(col,1.);}`;
         return v - .1 * sat(py, -.2, 1);
     }
     function art(x, k, X, Y, W, H, dark) {
-        const nx = Math.floor(W / CS), ny = Math.floor(H / CS), asp = nx / ny;
+        const cw = DOT_SPACING, nx = Math.floor(W / cw), ny = Math.floor(H / cw), asp = W / H, R = [0, .8, 1.3, 1.8, 2.3];
+        x.beginPath();
         for (let j = 0; j < ny; j++)
-            for (let i = 0; i < nx; i++) {
-                let v = Math.min(1, Math.max(0, shade(k, (i / nx - .5) * 2 * asp, (j / ny - .5) * 2)));
-                if (dark)
-                    v = 1 - v;
-                if (v < BAY[(j & 7) * 8 + (i & 7)])
-                    x.fillRect(X + i * CS, Y + j * CS, CS, CS);
+            for (let i = 0; i < nx - (j & 1); i++) {
+                const o = (j & 1) * .5, px = ((i + .5 + o) / nx - .5) * 2 * asp, py = ((j + .5) / ny - .5) * 2, v = Math.min(1, Math.max(0, shade(k, px, py))), lv = Math.min(4, Math.floor((dark ? v : 1 - v) * 4.6));
+                if (lv < 1)
+                    continue;
+                const radius = R[lv] * cw / 6, cx = X + (i + .5 + o) * cw, cy = Y + (j + .5) * cw;
+                x.moveTo(cx + radius, cy);
+                x.arc(cx, cy, radius, 0, 6.2832);
             }
+        x.fill();
     }
-    function wrap(x, t, mw, f) { x.font = f; const L = []; let c = ''; t.split(' ').forEach(w => { const nx = c ? c + ' ' + w : w; if (x.measureText(nx).width > mw && c) {
+    function wrap(x, t, mw, f) {
+        x.font = f;
+        const L = [];
+        let c = '';
+        t.split(' ').forEach(w => {
+            const nx = c ? c + ' ' + w : w;
+            if (x.measureText(nx).width > mw && c) {
+                L.push(c);
+                c = w;
+            }
+            else
+                c = nx;
+        });
         L.push(c);
-        c = w;
+        return L;
     }
-    else
-        c = nx; }); L.push(c); return L; }
-    const ls = (x, v) => { if ('letterSpacing' in x)
-        x.letterSpacing = v; };
-    function layout(x, d, w, i, pal, mode) {
+    const ls = (x, v) => {
+        if ('letterSpacing' in x)
+            x.letterSpacing = v;
+    };
+    function layout(x, d, w, i, pal, mode, fx) {
         const P = 18, iw = w - P * 2, b = mode === 'b', fg = b ? pal.B : pal.A;
         let y;
         ls(x, '0px');
         x.lineJoin = 'round';
-        const T = (s, px, py, f, a, al) => { x.font = f; x.textAlign = al || 'left'; if (!b) {
+        const T = (s, px, py, f, a, al) => {
+            x.font = f;
+            x.textAlign = al || 'left';
+            if (!b) {
+                x.globalAlpha = 1;
+                x.strokeStyle = pal.B;
+                x.lineWidth = 5;
+                x.strokeText(s, px, py);
+            }
+            x.globalAlpha = a || 1;
+            x.fillStyle = fg;
+            x.fillText(s, px, py);
             x.globalAlpha = 1;
-            x.strokeStyle = pal.B;
-            x.lineWidth = 5;
-            x.strokeText(s, px, py);
-        } x.globalAlpha = a || 1; x.fillStyle = fg; x.fillText(s, px, py); x.globalAlpha = 1; };
+        };
         const R = (py, a, x0, x1) => { x.globalAlpha = a; x.fillStyle = fg; x.fillRect(x0, py, x1 - x0, 1); x.globalAlpha = 1; };
         T('0' + (i + 1) + ' · ' + d[1], P, 23, '700 11px ' + M);
         T('Hover for 3D', w - P, 23, '700 11px ' + M, 1, 'right');
@@ -338,7 +362,7 @@ oc=vec4(col,1.);}`;
         T(d[4], P, y, '700 16px ' + S);
         y += 22;
         wrap(x, d[5], iw, '400 13px ' + S).forEach(l => { T(l, P, y, '400 13px ' + S, .72); y += 18; });
-        const sy = y - 4, sh = Math.round(iw * .56);
+        const sy = Math.max(y - 4, fx?.sy || 0), sh = Math.round(iw * .56);
         if (b) {
             x.fillStyle = pal.S;
             x.fillRect(P, sy, iw, sh);
@@ -358,16 +382,23 @@ oc=vec4(col,1.);}`;
             wrap(x, t, iw - 28, '400 12px ' + S).forEach((l, k) => { T(l, P + 28, by, '400 12px ' + S, .92); by += 17; });
             y = by - 6;
         });
-        const fy = y + 8, hw = (iw - 12) / 2, a = wrap(x, d[7], hw, '400 11px ' + M), c = wrap(x, d[8], hw, '400 11px ' + M);
+        const fy = Math.max(y + 8, fx?.fy || 0), hw = (iw - 12) / 2, a = wrap(x, d[7], hw, '400 11px ' + M), c = wrap(x, d[8], hw, '400 11px ' + M);
         R(fy, .9, 0, w);
         a.forEach((l, k) => T(l, P, fy + 20 + k * 14, '400 11px ' + M, .7));
         c.forEach((l, k) => T(l, P + hw + 12, fy + 20 + k * 14, '400 11px ' + M, .7));
-        return { h: Math.ceil(fy + 20 + Math.max(a.length, c.length) * 14 + 6), st: [P, sy, iw, sh] };
+        const fl = Math.max(a.length, c.length);
+        return { h: Math.ceil(fy + 20 + Math.max(fl, fx?.fl || 0) * 14 + 6), st: [P, sy, iw, sh], sy, fy: y + 8, fl };
     }
     const cards = [];
     let raf = 0, last = 0, tt = 0;
-    function sh(g, ty, src) { const o = g.createShader(ty); g.shaderSource(o, src); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS))
-        throw new Error(g.getShaderInfoLog(o)); return o; }
+    function sh(g, ty, src) {
+        const o = g.createShader(ty);
+        g.shaderSource(o, src);
+        g.compileShader(o);
+        if (!g.getShaderParameter(o, g.COMPILE_STATUS))
+            throw new Error(g.getShaderInfoLog(o));
+        return o;
+    }
     function setup(el, i) {
         const cv = document.createElement('canvas'), g = cv.getContext('webgl2', { antialias: false });
         if (!g)
@@ -386,17 +417,17 @@ oc=vec4(col,1.);}`;
         g.uniform1i(u.uTB, 0);
         g.uniform1i(u.uTT, 1);
         g.uniform1f(u.uD, DPR);
-        g.uniform1f(u.uC, Math.round(CELL * DPR));
+        g.uniform2f(u.uC, DOT_SPACING * DPR, DOT_SPACING * DPR);
         cv.setAttribute('aria-hidden', 'true');
         el.insertBefore(cv, el.firstChild);
         window.RuneCards.mount(DATA[i][0], c.model.el);
         return c;
     }
-    function paint(c) {
+    function paint(c, fx) {
         const w = c.el.clientWidth, pal = PAL(), g = c.g, d = DATA[c.i], sc = document.createElement('canvas');
         sc.width = w;
         sc.height = 1600;
-        const info = layout(sc.getContext('2d'), d, w, c.i, pal, 't');
+        const info = layout(sc.getContext('2d'), d, w, c.i, pal, 't', fx);
         c.w = w;
         c.h = info.h;
         c.el.style.height = (info.h + 2) + 'px';
@@ -415,7 +446,7 @@ oc=vec4(col,1.);}`;
                 x.fillStyle = pal.A;
                 x.fillRect(0, 0, w, info.h);
             }
-            layout(x, d, w, c.i, pal, a[0]);
+            layout(x, d, w, c.i, pal, a[0], fx);
             g.activeTexture(g.TEXTURE0 + a[1]);
             g.bindTexture(g.TEXTURE_2D, a[2]);
             g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
@@ -427,6 +458,19 @@ oc=vec4(col,1.);}`;
         g.uniform3fv(c.u.uB, V3(pal.B));
         Object.assign(c.slot.style, { left: s[0] + 'px', top: s[1] + 'px', width: s[2] + 'px', height: s[3] + 'px' });
         c.dirty = true;
+    }
+    function paintAll() {
+        const visible = cards.filter(c => c.el.clientWidth > 0);
+        if (!visible.length)
+            return;
+        const w = visible[0].el.clientWidth, pal = PAL(), sc = document.createElement('canvas');
+        sc.width = w;
+        sc.height = 1600;
+        const x = sc.getContext('2d'), fx = { sy: 0, fy: 0, fl: 0 };
+        const measure = () => visible.map(c => layout(x, DATA[c.i], w, c.i, pal, 'm', fx));
+        measure().forEach(r => fx.sy = Math.max(fx.sy, r.sy));
+        measure().forEach(r => { fx.fy = Math.max(fx.fy, r.fy); fx.fl = Math.max(fx.fl, r.fl); });
+        visible.forEach(c => paint(c, fx));
     }
     function draw(c) { const g = c.g, u = c.u; g.uniform2f(u.uRes, c.W, c.H); g.uniform2f(u.uO, c.ox, c.oy); g.uniform2f(u.uM, c.mx, c.my); g.uniform1f(u.uT, tt); g.uniform1f(u.uP, c.P); g.uniform1f(u.uMA, c.ma); g.drawArrays(g.TRIANGLES, 0, 3); }
     function tick(now) {
@@ -473,54 +517,79 @@ oc=vec4(col,1.);}`;
         });
         raf = live ? requestAnimationFrame(tick) : 0;
     }
-    const kick = () => { if (!raf) {
-        last = performance.now();
-        raf = requestAnimationFrame(tick);
-    } };
+    const kick = () => {
+        if (!raf) {
+            last = performance.now();
+            raf = requestAnimationFrame(tick);
+        }
+    };
     const pt = (c, e) => { const r = c.el.getBoundingClientRect(); return [(e.clientX - r.left) * DPR, (r.height - (e.clientY - r.top)) * DPR]; };
     function wire(c) {
         const el = c.el;
-        const go = (v, p) => { if (p) {
-            c.tox = p[0];
-            c.toy = p[1];
-            if (v && c.P < .01) {
-                c.ox = p[0];
-                c.oy = p[1];
-                c.mx = p[0];
-                c.my = p[1];
+        const go = (v, p) => {
+            if (p) {
+                c.tox = p[0];
+                c.toy = p[1];
+                if (v && c.P < .01) {
+                    c.ox = p[0];
+                    c.oy = p[1];
+                    c.mx = p[0];
+                    c.my = p[1];
+                }
             }
-        } c.tgt = v; c.tma = v; kick(); };
+            c.tgt = v;
+            c.tma = v;
+            kick();
+        };
         el.addEventListener('pointerdown', e => { c.touch = e.pointerType === 'touch'; });
-        el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch')
-            go(1, pt(c, e)); });
-        el.addEventListener('pointermove', e => { if (e.pointerType === 'touch')
-            return; const p = pt(c, e); c.mx = p[0]; c.my = p[1]; if (c.tgt === 1 && c.P < .01) {
-            c.ox = c.tox = p[0];
-            c.oy = c.toy = p[1];
-        } if (c.tgt)
-            kick(); });
-        el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch')
-            go(0, pt(c, e)); });
-        el.addEventListener('click', e => { if (c.touch) {
-            el.classList.toggle('on');
-            go(el.classList.contains('on') ? 1 : 0, pt(c, e));
-        } });
+        el.addEventListener('pointerenter', e => {
+            if (e.pointerType !== 'touch')
+                go(1, pt(c, e));
+        });
+        el.addEventListener('pointermove', e => {
+            if (e.pointerType === 'touch')
+                return;
+            const p = pt(c, e);
+            c.mx = p[0];
+            c.my = p[1];
+            if (c.tgt === 1 && c.P < .01) {
+                c.ox = c.tox = p[0];
+                c.oy = c.toy = p[1];
+            }
+            if (c.tgt)
+                kick();
+        });
+        el.addEventListener('pointerleave', e => {
+            if (e.pointerType !== 'touch')
+                go(0, pt(c, e));
+        });
+        el.addEventListener('click', e => {
+            if (c.touch) {
+                el.classList.toggle('on');
+                go(el.classList.contains('on') ? 1 : 0, pt(c, e));
+            }
+        });
         el.addEventListener('focus', () => go(1, [c.W * .5, c.H * .62]));
         el.addEventListener('blur', () => { el.classList.remove('on'); go(0); });
-        new ResizeObserver(() => { if (!el.classList.contains('fluid-fallback') && el.clientWidth && el.clientWidth !== c.w) {
-            paint(c);
-            kick();
-        } }).observe(el);
+        new ResizeObserver(() => {
+            if (!el.classList.contains('fluid-fallback') && el.clientWidth && el.clientWidth !== c.w) {
+                paintAll();
+                kick();
+            }
+        }).observe(el);
     }
     function fallback() { cards.length = 0; grid.querySelectorAll('.fluid-card').forEach(e => { e.classList.add('fluid-fallback'); e.querySelector('canvas')?.remove(); e.querySelector('.fluid-slot')?.remove(); e.style.height = ''; }); }
-    function init() { try {
-        grid.querySelectorAll('.fluid-card').forEach((el, i) => { const c = setup(el, i); cards.push(c); wire(c); paint(c); c.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); }); });
-        kick();
+    function init() {
+        try {
+            grid.querySelectorAll('.fluid-card').forEach((el, i) => { const c = setup(el, i); cards.push(c); wire(c); c.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); }); });
+            paintAll();
+            kick();
+        }
+        catch (err) {
+            fallback();
+        }
     }
-    catch (err) {
-        fallback();
-    } }
-    const repaint = () => { cards.forEach(paint); kick(); };
+    const repaint = () => { paintAll(); kick(); };
     mq.addEventListener('change', repaint);
     const fonts = ['700 44px "Space Grotesk"', '400 13px "Space Grotesk"', '700 11px "Space Mono"', '400 11px "Space Mono"'].map(f => document.fonts.load(f));
     Promise.race([Promise.all(fonts), new Promise(r => setTimeout(r, 2500))]).catch(() => { }).then(init);

@@ -18,15 +18,6 @@
   --btn-bg: #121212;
   --btn-ink: #f3eee2;
 
-  --orb-stage-bg: #121212;
-  --orb-core: #181818;
-  --orb-dot: #f3eee2;
-  --orb-dim: #3a3a3a;
-  --orb-ink: #f3eee2;
-  --orb-muted: #a9a398;
-  --orb-rule: #2b2b2b;
-  --orb-hover-bg: #1a1a1a;
-  --orb-hover-border: #777269;
 
   --tone-sumi-bg: #121212;
   --tone-sumi-ink: #f3eee2;
@@ -63,10 +54,6 @@
   --rule-strong: #55524c;
   --btn-bg: #f3eee2;
   --btn-ink: #121212;
-  --orb-stage-bg: #181818;
-  --orb-core: #141414;
-  --orb-dot: #f3eee2;
-  --orb-dim: #3a3a3a;
   --fluid-stage: #0d0b09;
   --fluid-border-soft: color-mix(in srgb, #f3eee2 22%, transparent);
   --fluid-drop-shadow: rgba(0, 0, 0, 0.6);
@@ -298,96 +285,35 @@ h1 {
   margin-top: 4px;
 }
 
-/* Interactive Agent Orb Panel (Moon, Ripple, Drape) */
-.orb-panel {
-  background: var(--orb-stage-bg);
-  color: var(--orb-ink);
-  border: 1px solid var(--rule-strong);
-  padding: 20px;
-}
-
-.orb-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--orb-rule);
-  font-size: 13px;
-}
-
-.orb-sublabel {
-  color: var(--orb-muted);
-}
-
-.orb-single-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 16px 0 8px;
-  cursor: pointer;
-}
-
-.orb-single-stage canvas {
-  width: 100%;
-  max-width: 300px;
-  aspect-ratio: 1 / 1;
-  display: block;
-}
-
-.orb-state-bar {
-  border-top: 1px solid var(--orb-rule);
-  padding-top: 16px;
+/* The paper between the ink strokes is the hero background. */
+.orb-figure {
+  position: relative;
+  width: min(100%, 440px);
+  margin: 0;
+  justify-self: center;
   text-align: center;
+  color: var(--ink);
 }
 
-.orb-state-title {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--orb-ink);
-  margin: 0 0 4px;
+#agent-orb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 11 / 10;
 }
 
-.orb-state-detail {
-  font-size: 13px;
-  color: var(--orb-muted);
-  margin: 0 0 16px;
-  min-height: 20px;
+.orb-figure:not(.has-ink)::before {
+  content: "";
+  position: absolute;
+  inset: 10% 14% 18%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(ellipse at 30% 35%, transparent 0 4px, currentColor 5px, transparent 6px);
 }
 
-.orb-state-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.state-pill {
-  padding: 8px 12px;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  background: transparent;
-  color: var(--orb-muted);
-  border: 1px solid var(--orb-rule);
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-}
-
-.state-pill:hover {
-  border-color: var(--orb-hover-border);
-  color: var(--orb-ink);
-}
-
-.state-pill.active {
-  background: var(--orb-ink);
-  color: var(--orb-stage-bg);
-  border-color: var(--orb-ink);
-  font-weight: 700;
+#orb-state-title {
+  font: 500 13px/1.4 var(--font-mono);
+  letter-spacing: .05em;
+  color: var(--ink-soft);
 }
 
 /* Sections */

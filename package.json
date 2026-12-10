@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:tear": "tear test apps/desktop/renderer/duplexPreview.tear.ts --runs 200 --seed 11",
     "test:cards": "playwright test -c site/playwright.liquid.config.mjs",
+    "test:orb": "node --test site/tests/hero-orb.browser.mjs",
     "test:rune": "node scripts/run-rune-desktop.mjs test",
     "clippy:rune": "node scripts/run-rune-desktop.mjs clippy",
     "verify:rune-update": "python3 rune-desktop/scripts/verify-e2e-self-update.py",
