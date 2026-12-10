@@ -1,6 +1,6 @@
 import { DotScreenLoop, initClickDitherWaves } from "./dither-wave.js";
 import { FLUID_CARD_DATA, initFluidCards } from "./fluid-cards.js";
-import { AgentOrb, AgentOrbController, ORB_STATES, getOrbStateMeta } from "./orb.js";
+import { AgentOrb, AgentOrbController } from "./orb.js";
 
 function init() {
   const root = document.documentElement;
@@ -14,68 +14,18 @@ function init() {
   // Global click-triggered Bayer dither waves on buttons, cards, and state pills
   initClickDitherWaves();
 
-  // Build Rune Dither Fluid Cards with real headless Blender Cycles 360-degree 3D turntable models
+  // Build liquid cards with the existing Blender model slots
   const cardsContainer = document.getElementById("wrapped-cards");
   const progressContainer = document.getElementById("story-progress");
   const fluidCards =
     cardsContainer && progressContainer ? initFluidCards(cardsContainer, progressContainer) : null;
 
-  // Single morphing Agent Orb: driven by real session events (`oi:model-state` or authenticated
-  // loopback session) when connected, and clearly labeled `Static preview` on static GitHub Pages.
   const orbCanvas = document.getElementById("agent-orb");
-  const orb = orbCanvas ? new AgentOrb(orbCanvas, { pointCount: 1500, interactive: true }) : null;
-
+  const orb = orbCanvas ? new AgentOrb(orbCanvas) : null;
   const orbTitle = document.getElementById("orb-state-title");
-  const orbDetail = document.getElementById("orb-state-detail");
-  const orbBadge = document.getElementById("orb-live-badge");
-  const pillContainer = document.getElementById("orb-state-pills");
-  const orbStageBtn = document.getElementById("orb-stage-btn");
-  let lastManualPickAt = 0;
-
   const orbController = new AgentOrbController(orb, {
-    onChange: ({ state, label, detail, badge }) => {
-      if (orbTitle) orbTitle.textContent = label;
-      if (orbDetail) orbDetail.textContent = detail;
-      if (orbBadge) orbBadge.textContent = badge;
-      if (pillContainer) {
-        pillContainer.querySelectorAll(".state-pill").forEach((b) => {
-          const on = b.dataset.state === state;
-          b.classList.toggle("active", on);
-          b.setAttribute("aria-pressed", String(on));
-        });
-      }
-    },
+    onChange: ({ label }) => { if (orbTitle) orbTitle.textContent = label; },
   });
-
-  window.__openInterviewOrb = orbController;
-  window.addEventListener("oi:model-state", (e) => {
-    if (e && e.detail) orbController.applyRuntimeEvent({ ...e.detail, source: "session" });
-  });
-
-  if (pillContainer) {
-    ORB_STATES.forEach((key) => {
-      const meta = getOrbStateMeta(key);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "state-pill" + (key === orbController.stateKey ? " active" : "");
-      btn.dataset.state = key;
-      btn.textContent = meta.label;
-      btn.setAttribute("aria-pressed", String(key === orbController.stateKey));
-      btn.addEventListener("click", () => {
-        lastManualPickAt = performance.now();
-        orbController.selectPreviewState(key, { manual: true });
-      });
-      pillContainer.appendChild(btn);
-    });
-  }
-
-  if (orbStageBtn) {
-    orbStageBtn.addEventListener("click", () => {
-      lastManualPickAt = performance.now();
-      const nextIdx = (ORB_STATES.indexOf(orbController.stateKey) + 1) % ORB_STATES.length;
-      orbController.selectPreviewState(ORB_STATES[nextIdx], { manual: true });
-    });
-  }
 
   const PREVIEW_SEQUENCE = ["listening", "thinking", "speaking", "barge_in", "citing", "idle"];
   let seqIdx = 0;
@@ -103,6 +53,7 @@ function init() {
       runeThemeLabel.textContent =
         theme === "rice" ? "Rice Paper, Vulkan Lavapipe" : "Sumi Ink, Vulkan Lavapipe";
     }
+    if (orb) orb.draw(0, 0);
     if (fluidCards) fluidCards.refreshTheme();
   }
   syncThemeUI();
@@ -116,13 +67,13 @@ function init() {
     });
   }
 
-  // Bayer Dither vs Reveal All 3D Models toggle
+  // Living halftone vs Reveal All 3D Models toggle
   let forceStudio = params.get("view") === "studio";
   const ditherBtn = document.getElementById("dither-toggle");
   function syncStudioView() {
     if (fluidCards) fluidCards.setForceStudio(forceStudio);
     if (ditherBtn) {
-      ditherBtn.textContent = forceStudio ? "3D Models" : "Fluid Dither";
+      ditherBtn.textContent = forceStudio ? "3D Models" : "Living ASCII";
     }
   }
   syncStudioView();
@@ -213,7 +164,7 @@ function init() {
   let prevTime = performance.now();
   let lastSlowTick = 0;
 
-  if (orb) orb.draw(1.2, 0.016);
+  if (orb?.ctx) orbCanvas.parentElement.classList.add("has-ink");
   if (dotScreen) dotScreen.draw(1.2);
 
   function frame(now) {
@@ -221,18 +172,13 @@ function init() {
     prevTime = now;
     const t = now * 0.001;
 
-    if (
-      orbController.mode !== "live_session" &&
-      now - lastManualPickAt > 10000 &&
-      now - lastAutoStepAt > 4500
-    ) {
+    if (now - lastAutoStepAt > 4500) {
       lastAutoStepAt = now;
       seqIdx = (seqIdx + 1) % PREVIEW_SEQUENCE.length;
       orbController.selectPreviewState(PREVIEW_SEQUENCE[seqIdx], { manual: false });
     }
 
     if (orb) orb.draw(t, dt);
-    if (fluidCards) fluidCards.step(dt, t);
 
     if (now - lastSlowTick >= 48) {
       lastSlowTick = now;

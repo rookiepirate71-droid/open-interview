@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://db.onlinewebfonts.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,75..125,200..900;1,75..125,200..900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,75..125,200..900;1,75..125,200..900&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap"
     />
     <link rel="stylesheet" href="./src/fonts.css" />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -84,7 +84,7 @@
           <a href="./demo.html">Demo</a>
         </nav>
         <div class="nav-controls">
-          <button id="dither-toggle" class="btn btn-sm" type="button">Fluid Dither</button>
+          <button id="dither-toggle" class="btn btn-sm" type="button">Living ASCII</button>
           <button id="theme-toggle" class="btn btn-sm" type="button">Rice Paper</button>
         </div>
       </div>
@@ -129,22 +129,10 @@
             </div>
           </div>
 
-          <div class="orb-panel" aria-label="Agent State of Mind Orb Preview">
-            <div class="orb-head">
-              <span>Model state orb</span>
-              <span id="orb-live-badge" class="mono orb-sublabel">Static preview</span>
-            </div>
-            <button id="orb-stage-btn" class="orb-single-stage" type="button" aria-label="Preview next model state">
-              <canvas id="agent-orb" aria-label="Single halftone point-cloud orb blending Moon, Ripple, and Drape across Open Interview model states"></canvas>
-            </button>
-            <div class="orb-state-bar">
-              <p id="orb-state-title" class="orb-state-title">Listening</p>
-              <p id="orb-state-detail" class="orb-state-detail">
-                Preview: Capturing 24 kHz PCM frames, AEC gate verified, 80 ms cadence
-              </p>
-              <div id="orb-state-pills" class="orb-state-pills" role="group" aria-label="Preview model runtime state"></div>
-            </div>
-          </div>
+          <figure class="orb-figure" aria-label="Illustrated preview of interview states">
+            <canvas id="agent-orb" width="440" height="400" aria-hidden="true"></canvas>
+            <figcaption id="orb-state-title">Listening</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -154,7 +142,7 @@
             <div>
               <h2>How each layer works in 3D.</h2>
               <p class="sec-sub">
-                Six fluid Bayer-dithered cards mounting our headless Blender Cycles 360-degree 3D models. Hover or focus any card to send a liquid wave and spin its model.
+                Six fine-grained halftone cards. Hover or focus a card to send a liquid wave across its surface and reveal its 3D model.
               </p>
             </div>
             <div class="wrapped-toolbar">
