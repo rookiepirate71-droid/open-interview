@@ -35,3 +35,11 @@ rune-desktop/.staging/
 __pycache__/
 *.pyc
 
+# Local indexes and replay artifacts; fixtures never contain live credentials.
+.codegraph/
+.tear-results/
+.tear-failures/
+tear-baseline.json
+test-results/
+playwright-report/
+
