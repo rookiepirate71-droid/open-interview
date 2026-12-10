@@ -313,7 +313,7 @@ h1 {
 #orb-state-title {
   font: 500 13px/1.4 var(--font-mono);
   letter-spacing: .05em;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
 /* Sections */
