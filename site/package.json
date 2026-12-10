@@ -1,0 +1,11 @@
+{
+  "name": "open-interview-site",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-site.mjs",
+    "verify:seo": "node scripts/verify-seo.mjs",
+    "render:3d": "blender --background --python scripts/render_blender_models.py"
+  }
+}

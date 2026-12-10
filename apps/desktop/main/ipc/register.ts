@@ -5,7 +5,8 @@ import type { IpcChannel } from "../../../../packages/shared/src/ipcChannels";
 import type { IpcEventChannel } from "../../../../packages/shared/src/ipcChannels";
 import type { DesktopHandlers } from "./handlers";
 import { guard } from "./guard";
-import type { SenderPolicy } from "./sender";
+import { assertTrustedSender, type SenderPolicy } from "./sender";
+import type { createExperimentalDuplexGateway } from "../experimentalDuplexGateway";
 
 type DialogEvent = { sender: Electron.WebContents };
 
@@ -20,6 +21,7 @@ type DialogEvent = { sender: Electron.WebContents };
 export function registerIpcHandlers(
   handlers: DesktopHandlers,
   policy: SenderPolicy,
+  gateway?: ReturnType<typeof createExperimentalDuplexGateway>,
 ): void {
   const extractionControllers = new WeakMap<
     WebContents,
@@ -183,11 +185,98 @@ export function registerIpcHandlers(
     ),
   );
 
+  const duplexDestroyListeners = new WeakMap<WebContents, () => void>();
+  ipcMain.handle(
+    "duplex:available" satisfies IpcChannel<"duplex", "available">,
+    guard(policy, "duplex:available", () => gateway?.available() ?? false),
+  );
+  ipcMain.handle(
+    "duplex:start" satisfies IpcChannel<"duplex", "start">,
+    guard(policy, "duplex:start", async (rawEvent, rubricVersionId, consent) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      if (gateway.isActive()) throw new Error("Another duplex preview is active");
+      const sender = (rawEvent as IpcMainInvokeEvent).sender;
+      if (sender.isDestroyed()) throw new Error("Preview window is closed");
+      const onDestroy = () => { gateway.close(sender); };
+      sender.once("destroyed", onDestroy);
+      duplexDestroyListeners.set(sender, onDestroy);
+      try {
+        return await gateway.start(sender, rubricVersionId as string, consent as boolean, (event) => {
+          if (event.type === "audio") {
+            const invocation = rawEvent as IpcMainInvokeEvent;
+            assertTrustedSender(invocation, policy, "duplex:event");
+            invocation.senderFrame!.send("duplex:event" satisfies IpcEventChannel, event);
+          } else if (!sender.isDestroyed()) {
+            sender.send("duplex:event" satisfies IpcEventChannel, event);
+          }
+          if (event.type === "failure") {
+            sender.removeListener("destroyed", onDestroy);
+            duplexDestroyListeners.delete(sender);
+          }
+        });
+      } catch (error) {
+        sender.removeListener("destroyed", onDestroy);
+        duplexDestroyListeners.delete(sender);
+        throw error;
+      }
+    }),
+  );
+  ipcMain.handle(
+    "duplex:frame" satisfies IpcChannel<"duplex", "frame">,
+    guard(policy, "duplex:frame", (event, sessionId, frame) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.frame((event as IpcMainInvokeEvent).sender, sessionId as string, frame);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:subscribe-output" satisfies IpcChannel<"duplex", "subscribeOutput">,
+    guard(policy, "duplex:subscribe-output", (event, sessionId) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.subscribeOutput((event as IpcMainInvokeEvent).sender, sessionId as string);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:ack-output" satisfies IpcChannel<"duplex", "ackOutput">,
+    guard(policy, "duplex:ack-output", (event, sessionId, deliveryId) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.acknowledgeOutput((event as IpcMainInvokeEvent).sender, sessionId as string, deliveryId as number);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:interrupt" satisfies IpcChannel<"duplex", "interrupt">,
+    guard(policy, "duplex:interrupt", (event, sessionId) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.interrupt((event as IpcMainInvokeEvent).sender, sessionId as string);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:resume" satisfies IpcChannel<"duplex", "resume">,
+    guard(policy, "duplex:resume", (event, sessionId) => {
+      if (!gateway) throw new Error("Developer duplex preview is unavailable");
+      return gateway.resume((event as IpcMainInvokeEvent).sender, sessionId as string);
+    }),
+  );
+  ipcMain.handle(
+    "duplex:close" satisfies IpcChannel<"duplex", "close">,
+    guard(policy, "duplex:close", (event, sessionId) => {
+      if (!gateway) return false;
+      const sender = (event as IpcMainInvokeEvent).sender;
+      const closed = gateway.close(sender, sessionId as string | undefined);
+      if (closed) {
+        const listener = duplexDestroyListeners.get(sender);
+        if (listener) sender.removeListener("destroyed", listener);
+        duplexDestroyListeners.delete(sender);
+      }
+      return closed;
+    }),
+  );
+
   ipcMain.handle(
     "voice:start" satisfies IpcChannel<"voice", "start">,
-    guard(policy, "voice:start", (_event, model, rubricVersionId, practice, brainProviderId, candidateBrief) =>
-      handlers.startSession(model, rubricVersionId, practice, brainProviderId, candidateBrief),
-    ),
+    guard(policy, "voice:start", (_event, model, rubricVersionId, practice, brainProviderId, candidateBrief) => {
+      if (gateway?.isActive()) throw new Error("End the duplex preview before starting an interview");
+      return handlers.startSession(model, rubricVersionId, practice, brainProviderId, candidateBrief);
+    }),
   );
   ipcMain.handle(
     "voice:submit" satisfies IpcChannel<"voice", "submit">,

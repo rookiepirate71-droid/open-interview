@@ -26,3 +26,20 @@ demo-recordings/
 
 # Next.js build output for the Volcano frontend.
 site-next/.next/
+
+# Rust/Rune desktop build output and local staging caches.
+rune-desktop/target/
+rune-desktop/.staging/
+
+# Python bytecode caches from helper scripts.
+__pycache__/
+*.pyc
+
+# Local indexes and replay artifacts; fixtures never contain live credentials.
+.codegraph/
+.tear-results/
+.tear-failures/
+tear-baseline.json
+test-results/
+playwright-report/
+

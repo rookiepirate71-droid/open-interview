@@ -22,6 +22,7 @@ import { SetupScreen } from "./screens/Setup";
 import { SettingsScreen } from "./screens/Settings";
 import { LegalDialog } from "./ui/LegalDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
+import { DeveloperDuplexPreview } from "./ui/DeveloperDuplexPreview";
 import { resolveShortcut } from "./ui/shortcuts";
 
 const consentKey = "open-interview.consent";
@@ -405,7 +406,10 @@ function Shell({ api, isBrowserTest }: { api: DesktopApi; isBrowserTest: boolean
           </Notice>
         )}
         {state.screen === "home" && (
-          <HomeScreen api={api} onNewInterview={startInterview} />
+          <>
+            <HomeScreen api={api} onNewInterview={startInterview} />
+            <DeveloperDuplexPreview api={api} rubricVersionId={state.approvedRubricId} />
+          </>
         )}
         {state.screen === "intake" && <IntakeScreen api={api} />}
         {state.screen === "interview" && (
