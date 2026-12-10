@@ -1,14 +1,4 @@
-/**
- * Rune Dither Fluid Cards engine integrated with Open Interview's 6 real headless Blender
- * Cycles 360-degree 3D turntable models (zero placeholder wireframe cubes).
- *
- * Adapted directly from Rune · Dither Fluid Cards:
- * - 8x8 Bayer ordered-dither signed-distance-field sculpture at rest
- * - Cursor-origin monochrome liquid dither shockwave on hover/focus/tap
- * - Hard ink lift shadow + inverted card header + real 3D model mounted via RuneCards.mount()
- * - Synchronized with DR 09-A Rice Paper / DR 09-B Sumi Ink theme toggles and Story Deck mode
- */
-
+/** Full-card liquid WebGL renderer adapted from rune-dither-cards-liquid.html. */
 export const FLUID_CARD_DATA = [
   {
     slug: "rune-desktop",
@@ -114,118 +104,8 @@ export const FLUID_CARD_DATA = [
   },
 ];
 
-// Recursive 8x8 Bayer ordered-dither threshold matrix
-const BAYER_8X8 = (() => {
-  let m = [
-    [0, 2],
-    [3, 1],
-  ];
-  for (let k = 0; k < 2; k++) {
-    const n = m.length;
-    const o = [];
-    for (let y = 0; y < 2 * n; y++) {
-      o.push([]);
-      for (let x = 0; x < 2 * n; x++) {
-        o[y].push(4 * m[y % n][x % n] + [[0, 2], [3, 1]][(y / n) | 0][(x / n) | 0]);
-      }
-    }
-    m = o;
-  }
-  return m.flat().map((v) => (v + 0.5) / 64);
-})();
-
-const CELL = 3;
 const TURNTABLE_FRAMES = 12;
 
-function hexToRgb(h) {
-  const clean = h.trim().replace("#", "");
-  if (clean.length !== 6) return [18, 18, 18];
-  return [
-    parseInt(clean.slice(0, 2), 16),
-    parseInt(clean.slice(2, 4), 16),
-    parseInt(clean.slice(4, 6), 16),
-  ];
-}
-
-function px32(c) {
-  return ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
-}
-
-function sat(x, a, b) {
-  const clamped = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return clamped * clamped * (3 - 2 * clamped);
-}
-
-function sdf(k, x, y) {
-  switch (k) {
-    case 0: {
-      const a = Math.abs(x) - 0.4;
-      const b = Math.abs(y) - 0.22;
-      return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 0.15;
-    }
-    case 1:
-      return Math.abs(Math.hypot(x, y) - 0.46) - 0.13;
-    case 2:
-      return Math.hypot(x, y) - 0.56;
-    case 3:
-      return Math.min(Math.hypot(x + 0.28, y + 0.1) - 0.3, Math.hypot(x - 0.26, y - 0.1) - 0.36);
-    case 4: {
-      const q = x - Math.max(-0.38, Math.min(0.38, x));
-      return Math.hypot(q, y) - 0.2;
-    }
-    default: {
-      let d = 9;
-      for (let i = -1; i < 2; i++) {
-        const a = Math.abs(x - i * 0.38 + y * 0.25) - 0.1;
-        const b = Math.abs(y) - 0.5;
-        d = Math.min(d, Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0));
-      }
-      return d;
-    }
-  }
-}
-
-function baseField(k, px, py, t) {
-  const th = t * 0.22 + k * 1.3;
-  const co = Math.cos(th);
-  const si = Math.sin(th);
-  const x = px * co - py * si;
-  const y = px * si + py * co;
-  const e = 0.012;
-  const d = sdf(k, x, y);
-  const gx = (sdf(k, x + e, y) - sdf(k, x - e, y)) / (2 * e);
-  const gy = (sdf(k, x, y + e) - sdf(k, x, y - e)) / (2 * e);
-  let v;
-  if (d < 0) {
-    const h = Math.min(1, -d / 0.24);
-    const nx = (gx * co + gy * si) * (1 - h);
-    const ny = (-gx * si + gy * co) * (1 - h);
-    const nz = 0.15 + h;
-    const l = Math.hypot(nx, ny, nz);
-    const lam = Math.max(0, (-nx * 0.5 - ny * 0.6 + nz * 0.62) / l);
-    v = 0.1 + 0.82 * lam;
-    if (-d < 0.025) v -= 0.3;
-  } else {
-    v = 0.93 - 0.5 * Math.exp(-d * 7) * 0.8;
-  }
-  return v - 0.1 * sat(py, -0.2, 1);
-}
-
-function fluidField(px, py, t, cx, cy, amp) {
-  const r = Math.hypot(px - cx, py - cy);
-  const rip = Math.sin(r * 20 - t * 7) * Math.exp(-r * 1.8) * amp;
-  let a = px * 2.6 + Math.sin(py * 2.8 + t * 0.9) * 0.9;
-  let b = py * 2.6 + Math.cos(px * 2.8 - t * 0.7) * 0.9;
-  a += Math.sin(b * 1.7 + t * 0.6) * 0.9;
-  b += Math.cos(a * 1.3 - t * 0.5) * 0.9;
-  const v = 0.5 + 0.5 * Math.sin((a + b) * 1.25 + rip * 5);
-  return 0.06 + 0.88 * sat(v, 0.12, 0.88);
-}
-
-/**
- * Builds a real headless-Blender 360-degree turntable 3D viewer element for a fluid card slot.
- * Smoothly blends adjacent rendered azimuth angles + subtle 3D perspective tilt on hover.
- */
 function createBlenderTurntableMount(cardSpec, reducedMotion) {
   const wrap = document.createElement("div");
   wrap.className = "fluid-model-wrap";
@@ -315,252 +195,334 @@ function createBlenderTurntableMount(cardSpec, reducedMotion) {
 }
 
 export function initFluidCards(container, progressEl) {
-  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const root = document.documentElement;
-
-  container.innerHTML = "";
-  if (progressEl) progressEl.innerHTML = "";
-
-  FLUID_CARD_DATA.forEach((d, i) => {
-    if (progressEl) {
-      const bar = document.createElement("button");
-      bar.type = "button";
-      bar.className = "story-bar" + (i === 0 ? " active" : "");
-      bar.setAttribute("aria-label", `Show card 0${i + 1}: ${d.title}`);
-      bar.dataset.index = String(i);
-      progressEl.appendChild(bar);
-    }
-
-    const art = document.createElement("article");
-    art.className = "fluid-card" + (i === 0 ? " is-current" : "");
-    art.tabIndex = 0;
-    art.dataset.index = String(i);
-    art.dataset.slug = d.slug;
-    art.innerHTML = `
-      <div class="fluid-card-head mono">
-        <span>0${i + 1} ${d.shortTitle}</span>
-        <span>Hover for 3D</span>
-      </div>
-      <div class="fluid-card-body">
-        <div class="fluid-stat">${d.stat}</div>
-        <p class="fluid-sub mono">${d.sub}</p>
-        <h3 class="fluid-title">${d.title}</h3>
-        <p class="fluid-desc">${d.desc}</p>
-        <div class="fluid-stage">
-          <canvas class="fluid-dither-canvas" aria-hidden="true"></canvas>
-          <div class="fluid-slot" data-slot="${d.slug}">
-            <div class="fluid-shadow" aria-hidden="true"></div>
-          </div>
-        </div>
-        <ol class="fluid-steps">
-          ${d.steps.map((step, j) => `<li><b class="mono">0${j + 1}</b><span>${step}</span></li>`).join("")}
-        </ol>
-      </div>
-      <div class="fluid-card-foot mono">
-        <span>${d.proofLeft}</span>
-        <span>${d.proofRight}</span>
-      </div>
-    `;
-    container.appendChild(art);
-  });
-
-  // Expose exact RuneCards.mount() API and mount our 6 real headless Blender Cycles 3D models
-  window.RuneCards = {
-    mount(id, el) {
-      const slot = container.querySelector(`.fluid-slot[data-slot="${id}"]`);
-      if (!slot) return;
-      slot.querySelector(".fluid-model-wrap")?.remove();
-      slot.appendChild(el);
-    },
-  };
-
-  let C0 = 0;
-  let C1 = 0;
-  let flip = false;
-
-  function readTheme() {
-    const cs = getComputedStyle(root);
-    const ink = hexToRgb(cs.getPropertyValue("--ink") || "#121212");
-    const st = hexToRgb(cs.getPropertyValue("--fluid-stage") || "#ebe2d4");
-    C0 = px32(ink);
-    C1 = px32(st);
-    flip = st[0] + st[1] + st[2] < 380;
-  }
-  readTheme();
-
-  let forceShow3D = false;
-
-  const cards = [...container.querySelectorAll(".fluid-card")].map((el, i) => {
-    const spec = FLUID_CARD_DATA[i];
-    const slot = el.querySelector(".fluid-slot");
-    const stage = el.querySelector(".fluid-stage");
-    const cv = el.querySelector("canvas.fluid-dither-canvas");
-    const model = createBlenderTurntableMount(spec, reducedMotion);
-    window.RuneCards.mount(spec.slug, model.el);
-
-    const c = {
-      el,
-      i,
-      cv,
-      ctx: cv.getContext("2d"),
-      slot,
-      stage,
-      model,
-      t: 0,
-      tg: 0,
-      mx: 0.5,
-      my: 0.5,
-      sx: 0.5,
-      sy: 0.5,
-      vis: true,
-      m: false,
-      touch: false,
-      w: 16,
-      h: 10,
-      img: null,
-      u: null,
-    };
-
-    const resize = () => {
-      const r = stage.getBoundingClientRect();
-      const rw = r.width || 320;
-      const rh = r.height || 200;
-      c.w = Math.max(8, Math.round(rw / CELL));
-      c.h = Math.max(8, Math.round(rh / CELL));
-      cv.width = c.w;
-      cv.height = c.h;
-      c.img = c.ctx.createImageData(c.w, c.h);
-      c.u = new Uint32Array(c.img.data.buffer);
-    };
-    resize();
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(stage);
-    if (typeof IntersectionObserver !== "undefined") {
-      new IntersectionObserver(
-        (entries) => {
-          c.vis = entries[0].isIntersecting;
-        },
-        { rootMargin: "320px 0px" }
-      ).observe(el);
-    }
-
-    const setTarget = (v) => {
-      c.tg = v;
-      if (reducedMotion) c.t = v;
-    };
-    el.addEventListener("pointerdown", (e) => {
-      c.touch = e.pointerType === "touch";
-    });
-    el.addEventListener("pointerenter", (e) => {
-      if (e.pointerType !== "touch") setTarget(1);
-    });
-    el.addEventListener("pointerleave", (e) => {
-      if (e.pointerType !== "touch") setTarget(0);
-    });
-    el.addEventListener("pointermove", (e) => {
-      const r = stage.getBoundingClientRect();
-      c.mx = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
-      c.my = Math.min(1, Math.max(0, (e.clientY - r.top) / Math.max(1, r.height)));
-    });
-    el.addEventListener("click", () => {
-      if (c.touch) {
-        el.classList.toggle("on");
-        setTarget(el.classList.contains("on") ? 1 : 0);
-      }
-    });
-    el.addEventListener("focus", () => setTarget(1));
-    el.addEventListener("blur", () => {
-      el.classList.remove("on");
-      setTarget(0);
-    });
-    return c;
-  });
-
-  function drawDither(c, time) {
-    const { w, h, u } = c;
-    if (!u) return;
-    const asp = w / h;
-    const cx = (c.sx - 0.5) * 2 * asp;
-    const cy = (c.sy - 0.5) * 2;
-    const t = c.t;
-    const R = t * 2.5;
-    const amp = Math.min(1, t * 2.2) * 0.5;
-    const calm = sat(t, 0.55, 0.9);
-
-    for (let y = 0; y < h; y++) {
-      const py = (y / h - 0.5) * 2;
-      const by = (y & 7) * 8;
-      for (let x = 0; x < w; x++) {
-        const px = (x / w - 0.5) * 2 * asp;
-        let v = baseField(c.i, px, py, time);
-        if (t > 0.002) {
-          const dx = px - cx;
-          const dy = py - cy;
-          const r = Math.hypot(dx, dy);
-          const d = r + 0.1 * Math.sin(Math.atan2(dy, dx) * 5 + time * 2.4) + 0.05 * Math.sin(r * 9 - time * 3);
-          const m = sat(R - d, -0.02, 0.3);
-          const band = Math.exp(-Math.pow((d - R) / 0.05, 2)) * (1 - calm);
-          v = v * (1 - m) + fluidField(px, py, time, cx, cy, amp) * m - 0.55 * band;
-          v = v + (0.5 + (v - 0.5) * 0.5 + 0.14 - v) * calm * m;
+    const grid = container;
+    const DATA = FLUID_CARD_DATA.map(d => [d.slug, d.shortTitle, d.stat, d.sub, d.title, d.desc, d.steps, d.proofLeft, d.proofRight]);
+    let forceShow3D = false;
+    if (progressEl)
+        progressEl.innerHTML = DATA.map((d, i) => `<button type="button" class="story-bar${i === 0 ? ' active' : ''}" data-index="${i}" aria-label="Show card 0${i + 1}: ${d[4]}"></button>`).join('');
+    grid.innerHTML = DATA.map((d, i) => `<article class="fluid-card${i === 0 ? ' is-current' : ''}" tabindex="0" role="group" aria-label="${d[1]}"><div class="fluid-sr"><h2>${d[2]} · ${d[4]}</h2><p>${d[3]}. ${d[5]}</p><ul>${d[6].map(b => `<li>${b}</li>`).join('')}</ul><p>${d[7]} · ${d[8]}</p></div><div class="fluid-slot" data-slot="${d[0]}"><div class="fluid-shadow" aria-hidden="true"></div></div></article>`).join('');
+    // Keep the site's real Blender models in the reference design's image slots.
+    window.RuneCards = { mount(id, el) { const s = grid.querySelector(`.fluid-slot[data-slot="${id}"]`); if (!s)
+            return; s.querySelector('.fluid-model-wrap')?.remove(); el.style.cssText += ';position:absolute;inset:0;width:100%;height:100%'; s.appendChild(el); } };
+    const VS = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
+    const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes,uO,uM;uniform float uT,uP,uMA,uD,uC;uniform vec3 uA,uB;uniform vec4 uSt;uniform sampler2D uTB,uTT;out vec4 oc;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),u.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),u.x),u.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.02+vec2(1.7,9.2);a*=.5;}return v;}
+float bay(vec2 c){int x=int(mod(c.x,8.)),y=int(mod(c.y,8.));float v=0.,w=1.;int k=4;for(int i=0;i<3;i++){int qx=(x/k)%2,qy=(y/k)%2;int b=qy==0?(qx==0?0:2):(qx==0?3:1);v+=float(b)*w;w*=4.;k/=2;}return(v+.5)/64.;}
+void main(){
+vec2 f=gl_FragCoord.xy,uv=f/uRes;float as=uRes.x/uRes.y;
+vec2 p=vec2(uv.x*as,uv.y),o=vec2(uO.x/uRes.x*as,uO.y/uRes.y);
+float R=uP*length(vec2(as,1.))*1.12,wob=sin(3.14159*clamp(uP,0.,1.));
+vec2 w=vec2(fbm(p*2.2+uT*.25),fbm(p*2.2+5.2-uT*.2));
+float d=length(p-o)+((fbm(p*3.+w*2.+uT*.18)-.5)*.55+(w.x-.5)*.1)*wob;
+float s=R-d,m=smoothstep(0.,.012,s);
+float pres=smoothstep(0.,.04,uP)*(1.-smoothstep(.9,1.,uP));
+vec2 dir=normalize(p-o+1e-4);
+float rip=sin(s*70.-uT*2.)*exp(-abs(s)*10.)*wob;
+float disp=rip*.012+exp(-s*s/.002)*.012*wob;
+vec2 q=p+dir*disp,uv2=uv+dir*disp*vec2(1./as,1.);
+vec2 fl=vec2(fbm(q*1.6+uT*.1),fbm(q*1.6+3.1-uT*.08));
+float f1=fbm(q*2.+fl*2.4+uT*.07);
+float ridge=1.-abs(2.*f1-1.);
+float vein=pow(ridge,9.)+.35*pow(1.-abs(2.*fbm(q*5.+fl*3.)-1.),14.);
+bool inSt=uv2.x>uSt.x&&uv2.x<uSt.z&&uv2.y>uSt.y&&uv2.y<uSt.w;
+float ms=exp(-pow(length(p-vec2(uM.x/uRes.x*as,uM.y/uRes.y)),2.)*9.)*uMA;
+float dens=(inSt?1.:.38)*(.05+.5*smoothstep(.35,.85,f1)+.55*clamp(vein,0.,1.)+ms*.4);
+vec2 cell=floor(f/uC);
+vec3 art=bay(cell)<dens?uA:uB;
+vec4 tt=texture(uTT,uv2);art=mix(art,tt.rgb,tt.a);
+vec3 base=texture(uTB,uv).rgb;
+float ah=max(-s,0.),out_=step(s,0.)*pres;
+float mist=(1.-smoothstep(0.,.11,ah))*out_;
+base=mix(base,uB,step(bay(cell),mist*mist));
+vec3 col=mix(base,art,m);
+float band=step(abs(s),uD/uRes.y*1.2)*pres;
+col=mix(col,s>0.?uA:uB,band);
+oc=vec4(col,1.);}`;
+    const S = '"Space Grotesk",system-ui,sans-serif', M = '"Space Mono",ui-monospace,monospace';
+    const RM = matchMedia('(prefers-reduced-motion:reduce)').matches, DPR = Math.min(devicePixelRatio || 1, 1.5), CELL = 1.5, CS = Math.round(CELL * DPR) / DPR;
+    const mq = matchMedia('(prefers-color-scheme:dark)'), root = document.documentElement;
+    const isDark = () => root.dataset.theme === 'sumi' || root.dataset.theme === 'dark';
+    const PAL = () => isDark() ? { A: '#17140f', B: '#ece4d2', S: '#0d0b09', dark: 1 } : { A: '#f7f2e7', B: '#17140f', S: '#e9e0cd', dark: 0 };
+    const V3 = x => { const n = parseInt(x.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+    const BAY = (() => { let m = [[0, 2], [3, 1]]; for (let k = 0; k < 2; k++) {
+        const n = m.length, o = [];
+        for (let y = 0; y < 2 * n; y++) {
+            o.push([]);
+            for (let x = 0; x < 2 * n; x++)
+                o[y].push(4 * m[y % n][x % n] + [[0, 2], [3, 1]][(y / n) | 0][(x / n) | 0]);
         }
-        v = Math.min(1, Math.max(0, v));
-        if (flip) v = 1 - v;
-        u[y * w + x] = v > BAYER_8X8[by + (x & 7)] ? C1 : C0;
-      }
-    }
-    c.ctx.putImageData(c.img, 0, 0);
-  }
-
-  function stepAll(dt, time) {
-    for (const c of cards) {
-      const effTarget = forceShow3D ? 1 : c.tg;
-      if (!reducedMotion) {
-        c.t += (effTarget - c.t) * (1 - Math.exp(-dt * (effTarget ? 4.2 : 5.5)));
-      } else {
-        c.t = effTarget;
-      }
-      if (Math.abs(effTarget - c.t) < 0.001) c.t = effTarget;
-      const k = 1 - Math.exp(-dt * 9);
-      c.sx += (c.mx - c.sx) * k;
-      c.sy += (c.my - c.sy) * k;
-
-      const modelActive = forceShow3D || (c.t > 0.55 && effTarget > 0);
-      if (modelActive !== c.m) {
-        c.m = modelActive;
-        c.el.classList.toggle("m", modelActive);
-        c.slot.dispatchEvent(new CustomEvent("slot:active", { detail: { active: modelActive } }));
-      }
-      c.slot.style.setProperty("--ry", (c.sx - 0.5) * 28 + "deg");
-      c.slot.style.setProperty("--rx", (0.5 - c.sy) * 18 + "deg");
-
-      if (c.vis) {
-        drawDither(c, time);
-        if (modelActive) {
-          c.model.step(dt, c.sx, modelActive);
+        m = o;
+    } return m.flat().map(v => (v + .5) / 64); })();
+    const sat = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    function sdf(k, x, y) {
+        switch (k) {
+            case 0: {
+                const a = Math.abs(x) - .4, b = Math.abs(y) - .22;
+                return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - .15;
+            }
+            case 1: return Math.abs(Math.hypot(x, y) - .46) - .13;
+            case 2: return Math.hypot(x, y) - .56;
+            case 3: return Math.min(Math.hypot(x + .28, y + .1) - .3, Math.hypot(x - .26, y - .1) - .36);
+            case 4: {
+                const q = x - Math.max(-.38, Math.min(.38, x));
+                return Math.hypot(q, y) - .2;
+            }
+            default: {
+                let d = 9;
+                for (let i = -1; i < 2; i++) {
+                    const a = Math.abs(x - i * .38 + y * .25) - .1, b = Math.abs(y) - .5;
+                    d = Math.min(d, Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0));
+                }
+                return d;
+            }
         }
-      }
     }
-  }
-
-  // Paint initial static frame unconditionally on ALL 6 cards so below-fold cards are never blank
-  for (const c of cards) {
-    drawDither(c, 0.8);
-    if (forceShow3D) c.model.step(0.016, 0.5, true);
-  }
-  stepAll(0.016, 0.8);
-
-  return {
-    count: cards.length,
-    step: stepAll,
-    refreshTheme() {
-      readTheme();
-      stepAll(0.016, performance.now() * 0.001);
-    },
-    setForceStudio(on) {
-      forceShow3D = Boolean(on);
-      for (const c of cards) {
-        if (forceShow3D) c.t = 1;
-      }
-      stepAll(0.016, performance.now() * 0.001);
-    },
-  };
+    function shade(k, px, py) {
+        const th = .09 + k * 1.3, co = Math.cos(th), si = Math.sin(th), x = px * co - py * si, y = px * si + py * co, e = .012, d = sdf(k, x, y);
+        const gx = (sdf(k, x + e, y) - sdf(k, x - e, y)) / (2 * e), gy = (sdf(k, x, y + e) - sdf(k, x, y - e)) / (2 * e);
+        let v;
+        if (d < 0) {
+            const t = Math.min(1, -d / .24), nx = (gx * co + gy * si) * (1 - t), ny = (-gx * si + gy * co) * (1 - t), nz = .15 + t, l = Math.hypot(nx, ny, nz), lam = Math.max(0, (-nx * .5 - ny * .6 + nz * .62) / l);
+            v = .1 + .82 * lam;
+            if (-d < .025)
+                v -= .3;
+        }
+        else
+            v = .93 - .4 * Math.exp(-d * 7);
+        return v - .1 * sat(py, -.2, 1);
+    }
+    function art(x, k, X, Y, W, H, dark) {
+        const nx = Math.floor(W / CS), ny = Math.floor(H / CS), asp = nx / ny;
+        for (let j = 0; j < ny; j++)
+            for (let i = 0; i < nx; i++) {
+                let v = Math.min(1, Math.max(0, shade(k, (i / nx - .5) * 2 * asp, (j / ny - .5) * 2)));
+                if (dark)
+                    v = 1 - v;
+                if (v < BAY[(j & 7) * 8 + (i & 7)])
+                    x.fillRect(X + i * CS, Y + j * CS, CS, CS);
+            }
+    }
+    function wrap(x, t, mw, f) { x.font = f; const L = []; let c = ''; t.split(' ').forEach(w => { const nx = c ? c + ' ' + w : w; if (x.measureText(nx).width > mw && c) {
+        L.push(c);
+        c = w;
+    }
+    else
+        c = nx; }); L.push(c); return L; }
+    const ls = (x, v) => { if ('letterSpacing' in x)
+        x.letterSpacing = v; };
+    function layout(x, d, w, i, pal, mode) {
+        const P = 18, iw = w - P * 2, b = mode === 'b', fg = b ? pal.B : pal.A;
+        let y;
+        ls(x, '0px');
+        x.lineJoin = 'round';
+        const T = (s, px, py, f, a, al) => { x.font = f; x.textAlign = al || 'left'; if (!b) {
+            x.globalAlpha = 1;
+            x.strokeStyle = pal.B;
+            x.lineWidth = 5;
+            x.strokeText(s, px, py);
+        } x.globalAlpha = a || 1; x.fillStyle = fg; x.fillText(s, px, py); x.globalAlpha = 1; };
+        const R = (py, a, x0, x1) => { x.globalAlpha = a; x.fillStyle = fg; x.fillRect(x0, py, x1 - x0, 1); x.globalAlpha = 1; };
+        T('0' + (i + 1) + ' · ' + d[1], P, 23, '700 11px ' + M);
+        T('Hover for 3D', w - P, 23, '700 11px ' + M, 1, 'right');
+        R(36, .9, 0, w);
+        ls(x, '-1.5px');
+        T(d[2], P, 94, '700 44px ' + S);
+        ls(x, '0px');
+        y = 116;
+        wrap(x, d[3], iw, '400 11px ' + M).forEach(l => { T(l, P, y, '400 11px ' + M, .65); y += 14; });
+        y += 12;
+        T(d[4], P, y, '700 16px ' + S);
+        y += 22;
+        wrap(x, d[5], iw, '400 13px ' + S).forEach(l => { T(l, P, y, '400 13px ' + S, .72); y += 18; });
+        const sy = y - 4, sh = Math.round(iw * .56);
+        if (b) {
+            x.fillStyle = pal.S;
+            x.fillRect(P, sy, iw, sh);
+            x.fillStyle = pal.B;
+            art(x, i, P, sy, iw, sh, pal.dark);
+        }
+        x.globalAlpha = b ? .3 : .95;
+        x.strokeStyle = fg;
+        x.lineWidth = 1;
+        x.strokeRect(P + .5, sy + .5, iw - 1, sh - 1);
+        x.globalAlpha = 1;
+        y = sy + sh + 16;
+        d[6].forEach((t, j) => {
+            R(y, .25, P, w - P);
+            let by = y + 18;
+            T('0' + (j + 1), P, by, '700 10px ' + M, .6);
+            wrap(x, t, iw - 28, '400 12px ' + S).forEach((l, k) => { T(l, P + 28, by, '400 12px ' + S, .92); by += 17; });
+            y = by - 6;
+        });
+        const fy = y + 8, hw = (iw - 12) / 2, a = wrap(x, d[7], hw, '400 11px ' + M), c = wrap(x, d[8], hw, '400 11px ' + M);
+        R(fy, .9, 0, w);
+        a.forEach((l, k) => T(l, P, fy + 20 + k * 14, '400 11px ' + M, .7));
+        c.forEach((l, k) => T(l, P + hw + 12, fy + 20 + k * 14, '400 11px ' + M, .7));
+        return { h: Math.ceil(fy + 20 + Math.max(a.length, c.length) * 14 + 6), st: [P, sy, iw, sh] };
+    }
+    const cards = [];
+    let raf = 0, last = 0, tt = 0;
+    function sh(g, ty, src) { const o = g.createShader(ty); g.shaderSource(o, src); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS))
+        throw new Error(g.getShaderInfoLog(o)); return o; }
+    function setup(el, i) {
+        const cv = document.createElement('canvas'), g = cv.getContext('webgl2', { antialias: false });
+        if (!g)
+            throw new Error('no webgl2');
+        const pr = g.createProgram();
+        g.attachShader(pr, sh(g, g.VERTEX_SHADER, VS));
+        g.attachShader(pr, sh(g, g.FRAGMENT_SHADER, FS));
+        g.linkProgram(pr);
+        if (!g.getProgramParameter(pr, g.LINK_STATUS))
+            throw new Error('link');
+        g.useProgram(pr);
+        const u = {};
+        ['uRes', 'uO', 'uM', 'uT', 'uP', 'uMA', 'uD', 'uC', 'uA', 'uB', 'uSt', 'uTB', 'uTT'].forEach(k => u[k] = g.getUniformLocation(pr, k));
+        const mk = n => { const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, t); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(a => g.texParameteri(g.TEXTURE_2D, a[0], a[1])); return t; };
+        const c = { el, i, cv, g, u, tb: mk(0), tt: mk(1), slot: el.querySelector('.fluid-slot'), model: createBlenderTurntableMount(FLUID_CARD_DATA[i], RM), P: 0, tgt: 0, ox: 0, oy: 0, tox: 0, toy: 0, mx: 0, my: 0, ma: 0, tma: 0, w: 0, W: 1, H: 1, m: false, dirty: true, touch: false, pos: [.5, .5] };
+        g.uniform1i(u.uTB, 0);
+        g.uniform1i(u.uTT, 1);
+        g.uniform1f(u.uD, DPR);
+        g.uniform1f(u.uC, Math.round(CELL * DPR));
+        cv.setAttribute('aria-hidden', 'true');
+        el.insertBefore(cv, el.firstChild);
+        window.RuneCards.mount(DATA[i][0], c.model.el);
+        return c;
+    }
+    function paint(c) {
+        const w = c.el.clientWidth, pal = PAL(), g = c.g, d = DATA[c.i], sc = document.createElement('canvas');
+        sc.width = w;
+        sc.height = 1600;
+        const info = layout(sc.getContext('2d'), d, w, c.i, pal, 't');
+        c.w = w;
+        c.h = info.h;
+        c.el.style.height = (info.h + 2) + 'px';
+        c.W = Math.round(w * DPR);
+        c.H = Math.round(info.h * DPR);
+        c.cv.width = c.W;
+        c.cv.height = c.H;
+        g.viewport(0, 0, c.W, c.H);
+        [['b', 0, c.tb], ['t', 1, c.tt]].forEach(a => {
+            const cv = document.createElement('canvas');
+            cv.width = c.W;
+            cv.height = c.H;
+            const x = cv.getContext('2d');
+            x.scale(DPR, DPR);
+            if (a[0] === 'b') {
+                x.fillStyle = pal.A;
+                x.fillRect(0, 0, w, info.h);
+            }
+            layout(x, d, w, c.i, pal, a[0]);
+            g.activeTexture(g.TEXTURE0 + a[1]);
+            g.bindTexture(g.TEXTURE_2D, a[2]);
+            g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+            g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, cv);
+        });
+        const s = info.st;
+        g.uniform4f(c.u.uSt, s[0] / w, 1 - (s[1] + s[3]) / info.h, (s[0] + s[2]) / w, 1 - s[1] / info.h);
+        g.uniform3fv(c.u.uA, V3(pal.A));
+        g.uniform3fv(c.u.uB, V3(pal.B));
+        Object.assign(c.slot.style, { left: s[0] + 'px', top: s[1] + 'px', width: s[2] + 'px', height: s[3] + 'px' });
+        c.dirty = true;
+    }
+    function draw(c) { const g = c.g, u = c.u; g.uniform2f(u.uRes, c.W, c.H); g.uniform2f(u.uO, c.ox, c.oy); g.uniform2f(u.uM, c.mx, c.my); g.uniform1f(u.uT, tt); g.uniform1f(u.uP, c.P); g.uniform1f(u.uMA, c.ma); g.drawArrays(g.TRIANGLES, 0, 3); }
+    function tick(now) {
+        const dt = Math.min((now - last) / 1000, .05);
+        last = now;
+        if (!RM)
+            tt += dt;
+        let live = false;
+        cards.forEach(c => {
+            const prev = c.P, target = forceShow3D ? 1 : c.tgt;
+            if (RM) {
+                c.P = target;
+                c.ox = c.tox;
+                c.oy = c.toy;
+                c.ma = c.tma;
+            }
+            else {
+                c.P += (target - c.P) * (1 - Math.exp(-dt * (target ? 2.4 : 3.2)));
+                if (Math.abs(target - c.P) < .003)
+                    c.P = target;
+                c.ox += (c.tox - c.ox) * (1 - Math.exp(-dt * 8));
+                c.oy += (c.toy - c.oy) * (1 - Math.exp(-dt * 8));
+                c.ma += (c.tma - c.ma) * (1 - Math.exp(-dt * 6));
+            }
+            const m = target > 0 && c.P > .62;
+            if (m !== c.m) {
+                c.m = m;
+                c.el.classList.toggle('m', m);
+                c.slot.dispatchEvent(new CustomEvent('slot:active', { detail: { active: m } }));
+            }
+            const k = 1 - Math.exp(-dt * 9);
+            c.pos[0] += (c.mx / c.W - c.pos[0]) * k;
+            c.pos[1] += (1 - c.my / c.H - c.pos[1]) * k;
+            c.slot.style.setProperty('--ry', ((c.pos[0] - .5) * 70) + 'deg');
+            c.slot.style.setProperty('--rx', ((.5 - c.pos[1]) * 40) + 'deg');
+            if (c.m)
+                c.model.step(dt, c.pos[0], true);
+            if (c.P > 0 || c.P !== prev || c.dirty) {
+                draw(c);
+                c.dirty = false;
+            }
+            if ((!RM && c.P > 0) || c.P !== target)
+                live = true;
+        });
+        raf = live ? requestAnimationFrame(tick) : 0;
+    }
+    const kick = () => { if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+    } };
+    const pt = (c, e) => { const r = c.el.getBoundingClientRect(); return [(e.clientX - r.left) * DPR, (r.height - (e.clientY - r.top)) * DPR]; };
+    function wire(c) {
+        const el = c.el;
+        const go = (v, p) => { if (p) {
+            c.tox = p[0];
+            c.toy = p[1];
+            if (v && c.P < .01) {
+                c.ox = p[0];
+                c.oy = p[1];
+                c.mx = p[0];
+                c.my = p[1];
+            }
+        } c.tgt = v; c.tma = v; kick(); };
+        el.addEventListener('pointerdown', e => { c.touch = e.pointerType === 'touch'; });
+        el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch')
+            go(1, pt(c, e)); });
+        el.addEventListener('pointermove', e => { if (e.pointerType === 'touch')
+            return; const p = pt(c, e); c.mx = p[0]; c.my = p[1]; if (c.tgt === 1 && c.P < .01) {
+            c.ox = c.tox = p[0];
+            c.oy = c.toy = p[1];
+        } if (c.tgt)
+            kick(); });
+        el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch')
+            go(0, pt(c, e)); });
+        el.addEventListener('click', e => { if (c.touch) {
+            el.classList.toggle('on');
+            go(el.classList.contains('on') ? 1 : 0, pt(c, e));
+        } });
+        el.addEventListener('focus', () => go(1, [c.W * .5, c.H * .62]));
+        el.addEventListener('blur', () => { el.classList.remove('on'); go(0); });
+        new ResizeObserver(() => { if (!el.classList.contains('fluid-fallback') && el.clientWidth && el.clientWidth !== c.w) {
+            paint(c);
+            kick();
+        } }).observe(el);
+    }
+    function fallback() { cards.length = 0; grid.querySelectorAll('.fluid-card').forEach(e => { e.classList.add('fluid-fallback'); e.querySelector('canvas')?.remove(); e.querySelector('.fluid-slot')?.remove(); e.style.height = ''; }); }
+    function init() { try {
+        grid.querySelectorAll('.fluid-card').forEach((el, i) => { const c = setup(el, i); cards.push(c); wire(c); paint(c); c.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); }); });
+        kick();
+    }
+    catch (err) {
+        fallback();
+    } }
+    const repaint = () => { cards.forEach(paint); kick(); };
+    mq.addEventListener('change', repaint);
+    const fonts = ['700 44px "Space Grotesk"', '400 13px "Space Grotesk"', '700 11px "Space Mono"', '400 11px "Space Mono"'].map(f => document.fonts.load(f));
+    Promise.race([Promise.all(fonts), new Promise(r => setTimeout(r, 2500))]).catch(() => { }).then(init);
+    return { count: DATA.length, refreshTheme: repaint, setForceStudio(on) { forceShow3D = Boolean(on); kick(); } };
 }

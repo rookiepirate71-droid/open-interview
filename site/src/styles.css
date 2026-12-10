@@ -423,7 +423,7 @@ h2 {
   max-width: 560px;
 }
 
-/* Section 2: Rune Dither Fluid Cards + Real Headless Blender 3D Turntable Models */
+/* Section 2: Reference liquid cards with existing Blender model slots */
 .wrapped-toolbar {
   display: flex;
   align-items: center;
@@ -465,200 +465,28 @@ h2 {
   justify-content: center;
 }
 
-.fluid-card {
-  display: flex;
-  flex-direction: column;
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--ink);
-  outline: none;
-  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.fluid-card:hover,
-.fluid-card.on {
-  transform: translate(-4px, -8px);
-  box-shadow: 8px 12px 0 var(--ink), 0 28px 36px -20px var(--fluid-drop-shadow);
-}
-
-.fluid-card:focus-visible {
-  outline: 2px dashed var(--ink);
-  outline-offset: 4px;
-  transform: translate(-4px, -8px);
-}
-
-.wrapped-grid.story-mode .fluid-card {
-  display: none;
-}
-
-.wrapped-grid.story-mode .fluid-card.is-current {
-  display: flex;
-}
-
-.fluid-card-head,
-.fluid-card-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  font-size: 12px;
-  line-height: 1.2;
-}
-
-.fluid-card-head {
-  font-weight: 700;
-  border-bottom: 1px solid var(--ink);
-  transition: background-color 280ms ease, color 280ms ease;
-}
-
-.fluid-card:hover .fluid-card-head,
-.fluid-card:focus-visible .fluid-card-head,
-.fluid-card.on .fluid-card-head,
-.fluid-card.m .fluid-card-head {
-  background: var(--ink);
-  color: var(--card);
-}
-
-.fluid-card-foot {
-  border-top: 1px solid var(--ink);
-  color: var(--ink-muted);
-  margin-top: auto;
-}
-
-.fluid-card-body {
-  padding: 20px 16px 16px;
-}
-
-.fluid-stat {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(32px, 3vw, 44px);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.fluid-sub {
-  margin: 8px 0 16px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--ink-muted);
-}
-
-.fluid-title {
-  margin: 0 0 8px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.fluid-desc {
-  margin: 0 0 16px;
-  color: var(--ink-muted);
-  font-size: 14px;
-}
-
-.fluid-stage {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  background: var(--fluid-stage);
-  border: 1px solid var(--fluid-border-soft);
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-
-.fluid-dither-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-  display: block;
-}
-
-.fluid-slot {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  perspective: 640px;
-  transition: opacity 420ms ease, transform 560ms cubic-bezier(0.2, 1.28, 0.3, 1);
-}
-
-.js .fluid-slot {
-  opacity: 0;
-  transform: scale(0.84) translateY(12px);
-  pointer-events: none;
-}
-
-.js .fluid-card.m .fluid-slot {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-
-.fluid-shadow {
-  position: absolute;
-  left: 50%;
-  bottom: 12%;
-  width: 120px;
-  height: 16px;
-  margin-left: -60px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--ink), transparent);
-  opacity: 0.36;
-  animation: fluidShadowPulse 4.5s ease-in-out infinite;
-}
-
-@keyframes fluidShadowPulse {
-  50% {
-    transform: scaleX(0.72);
-    opacity: 0.2;
-  }
-}
-
-.fluid-model-wrap {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 140ms ease-out;
-}
-
-.fluid-model-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.fluid-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-  font-size: 13.5px;
-}
-
-.fluid-steps li {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 8px;
-  border-top: 1px solid var(--fluid-border-soft);
-  padding-top: 8px;
-}
-
-.fluid-steps b {
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
+/* Card-only palette and typography from the supplied liquid-card reference. */
+#features { --liquid-card:#f7f2e7; --liquid-ink:#17140f; }
+[data-theme="sumi"] #features { --liquid-card:#17140f; --liquid-ink:#ece4d2; }
+.fluid-card { position:relative; min-height:520px; overflow:hidden; background:var(--liquid-card); color:var(--liquid-ink); border:1px solid var(--liquid-ink); cursor:pointer; outline:none;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s cubic-bezier(.2,.8,.2,1); }
+.fluid-card:hover,.fluid-card:focus-visible,.fluid-card.on { transform:translate(-3px,-6px); box-shadow:9px 12px 0 var(--liquid-ink),0 30px 40px -22px rgba(0,0,0,.5); }
+.fluid-card:focus-visible { outline:2px dashed var(--liquid-ink); outline-offset:5px; }
+.fluid-card > canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.fluid-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.fluid-fallback { min-height:0; cursor:default; }
+.fluid-fallback .fluid-sr { position:static; width:auto; height:auto; clip:auto; white-space:normal; padding:16px; }
+.fluid-slot { position:absolute; display:grid; place-items:center; perspective:520px; opacity:0; transform:scale(.8) translateY(14px); pointer-events:none;
+  transition:opacity .4s ease,transform .6s cubic-bezier(.2,1.3,.3,1); }
+.fluid-card.m .fluid-slot { opacity:1; transform:none; pointer-events:auto; }
+.fluid-shadow { position:absolute; left:50%; bottom:14%; width:96px; height:16px; margin-left:-48px; border-radius:50%;
+  background:radial-gradient(closest-side,var(--liquid-card),transparent); opacity:.55; animation:fluidShadowPulse 4.5s ease-in-out infinite; }
+@keyframes fluidShadowPulse { 50% { transform:scaleX(.7); opacity:.3; } }
+.fluid-model-wrap { display:grid; place-items:center; transform-style:preserve-3d; transform:rotateX(calc(-20deg + var(--rx,0deg))) rotateY(var(--ry,0deg)); }
+.fluid-model-canvas { width:100%; height:100%; display:block; }
+.wrapped-grid.story-mode .fluid-card { display:none; }
+.wrapped-grid.story-mode .fluid-card.is-current { display:block; }
+@media (prefers-reduced-motion:reduce) { .fluid-shadow { animation:none; } .fluid-card,.fluid-slot { transition:none; } }
 
 .story-nav {
   display: none;

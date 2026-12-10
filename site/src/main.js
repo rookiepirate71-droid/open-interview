@@ -14,7 +14,7 @@ function init() {
   // Global click-triggered Bayer dither waves on buttons, cards, and state pills
   initClickDitherWaves();
 
-  // Build Rune Dither Fluid Cards with real headless Blender Cycles 360-degree 3D turntable models
+  // Build liquid cards with the existing Blender model slots
   const cardsContainer = document.getElementById("wrapped-cards");
   const progressContainer = document.getElementById("story-progress");
   const fluidCards =
@@ -232,7 +232,6 @@ function init() {
     }
 
     if (orb) orb.draw(t, dt);
-    if (fluidCards) fluidCards.step(dt, t);
 
     if (now - lastSlowTick >= 48) {
       lastSlowTick = now;
