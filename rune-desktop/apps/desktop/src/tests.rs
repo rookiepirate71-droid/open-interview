@@ -198,3 +198,35 @@ fn avatar_changes_with_energy_and_respects_reduced_motion() {
     loud.reset();
     assert_eq!(loud.level, 0.);
 }
+
+#[test]
+fn pins_search_and_library_confirmation() {
+    let mut rt = test_runtime("pins");
+    click(&mut rt, "pin-mode");
+    assert!(
+        !rt.state
+            .account
+            .profile()
+            .pins
+            .contains(&VoiceMode::Interview)
+    );
+    click(&mut rt, "search-modes");
+    click(&mut rt, "mode-filter");
+    rt.key(rune::KeyEvent::from(rune::Key::Text("study".into())));
+    for _ in 0..45 {
+        rt.frame(1. / 60.);
+    }
+    assert_eq!(rt.state.search.as_ref().unwrap().text, "study");
+    assert!(rt.find("mode-interview").is_none());
+    click(&mut rt, "mode-study");
+    assert_eq!(rt.state.session.mode, VoiceMode::Study);
+    click(&mut rt, "nav-models");
+    click(&mut rt, "pull-custom");
+    assert!(rt.state.library.confirm.is_some());
+    click(&mut rt, "cancel-model");
+    assert!(rt.state.library.confirm.is_none());
+    click(&mut rt, "model-keys");
+    rt.state.selected_provider = ProviderId::OpenAiRealtime;
+    rt.state.check_api();
+    assert!(rt.state.library.api.contains("blocked"));
+}

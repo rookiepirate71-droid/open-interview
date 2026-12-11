@@ -2,6 +2,7 @@
 mod preferences;
 pub mod screens_a;
 pub mod screens_b;
+mod sidebar;
 mod studio;
 use crate::state::{AppState, Screen};
 use oi_theme::{OiPalette, srgb, typo};
@@ -24,29 +25,6 @@ pub fn root_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     };
     let settings = Screen::ALL[3..].contains(&s.screen);
     let locked = s.session.session_active;
-    let mut menu = row().gap(4.).center_y();
-    for tab in [Studio, Profiles, Models, Settings] {
-        let selected = if tab == Settings {
-            settings
-        } else {
-            s.screen == tab
-        };
-        menu = menu.child(tab_button(
-            tab,
-            if tab == Settings {
-                "Settings"
-            } else {
-                tab.label()
-            },
-            selected,
-            p,
-            locked,
-        ));
-    }
-    let mut logo = row().gap(2.).center_y();
-    for h in [9., 17., 24., 21., 14., 8.] {
-        logo = logo.child(el().w(3.).h(h).radius(2.).fill(srgb(0xeb3816)));
-    }
     let identity = s.account.profile();
     let mut user = row()
         .key("account-menu")
@@ -75,13 +53,14 @@ pub fn root_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .center_y()
         .justify_between()
         .child(
-            row().gap(10.).center_y().child(logo).child(
-                text("Open Interview")
-                    .font(TextStyle::new(18., 760.))
-                    .color(p.ink),
-            ),
+            text(if s.screen == Studio {
+                s.session.mode.title()
+            } else {
+                s.screen.label()
+            })
+            .font(TextStyle::new(20., 700.))
+            .color(p.ink),
         )
-        .child(menu)
         .child(
             row()
                 .center_y()
@@ -108,13 +87,6 @@ pub fn root_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .pt(18.)
         .pb(30.)
         .gap(14.);
-    if s.screen != Studio {
-        content = content.child(
-            text(s.screen.label())
-                .font(TextStyle::new(28., 700.))
-                .color(p.ink),
-        );
-    }
     if !s.account.error.is_empty() {
         content = content.child(note(&s.account.error, p.danger));
     }
@@ -125,60 +97,21 @@ pub fn root_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         content = content.child(note(&s.status_toast, p.ink_muted));
     }
     content = content.child(active);
-    let mut body = row().w_full().min_h(0.).grow(1.);
-    if settings {
-        let mut list = col()
-            .w(194.)
-            .pt(26.)
-            .px(12.)
-            .gap(5.)
-            .scroll(ScrollSpec::default());
-        for &tab in &Screen::ALL[3..] {
-            list = list.child(tab_button(tab, tab.label(), tab == s.screen, p, false));
-        }
-        body = body.child(list).child(el().w(hair).h_full().fill(p.rule));
-    }
-    col()
+    row()
         .key("root-shell")
         .w_full()
         .h_full()
         .fill(p.bg)
-        .child(header)
-        .child(el().w_full().h(hair).fill(p.rule))
-        .child(body.child(content))
-}
-
-fn tab_button(screen: Screen, label: &str, selected: bool, p: OiPalette, locked: bool) -> El {
-    let top_settings = screen == Screen::Settings && label == "Settings";
-    let mut button = row()
-        .key(if top_settings {
-            "open-settings"
-        } else {
-            screen.key()
-        })
-        .role("button")
-        .label(label)
-        .checked(selected)
-        .focusable(!locked)
-        .h(37.)
-        .px(16.)
-        .center()
-        .radius(19.)
-        .fill(if selected { p.ink } else { Color::TRANSPARENT })
-        .motion(motion::SNAPPY)
-        .child(text(label).font(typo::BODY_STRONG).color(if selected {
-            p.bg
-        } else if locked {
-            p.ink_faint
-        } else {
-            p.ink_muted
-        }));
-    if !locked {
-        button = button
-            .hover(p.hover)
-            .on_press(move |st: &mut AppState| st.navigate(screen));
-    }
-    button
+        .child(sidebar::sidebar(s, settings))
+        .child(
+            col()
+                .grow(1.)
+                .shrink()
+                .h_full()
+                .child(header)
+                .child(el().w_full().h(hair).fill(p.rule))
+                .child(content),
+        )
 }
 fn note(msg: &str, color: Color) -> El {
     text(msg).font(typo::BODY).color(color).w_full().wrap()

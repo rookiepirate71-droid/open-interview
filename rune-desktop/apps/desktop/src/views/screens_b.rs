@@ -135,6 +135,7 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                     st.status_toast = e;
                     return;
                 }
+                st.library.api.clear();
                 st.selected_provider = provider;
                 st.status_toast = format!("Active provider set to {}", provider.display_name());
             })
@@ -160,7 +161,11 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                     .child(
                         text(format!(
                             "Key: {key_status} · Endpoint: {}",
-                            provider.default_base_url()
+                            if provider == ProviderId::LocalOllama {
+                                format!("http://127.0.0.1:{}", s.account.saved.port)
+                            } else {
+                                provider.default_base_url().to_owned()
+                            }
                         ))
                         .font(typo::CAPTION)
                         .color(p.ink_muted),
@@ -251,7 +256,10 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             "Consent and spending limit",
             p,
             hair,
-            policy_body,
+            policy_body.child(row().gap(10.).center_y().child(action_button("check-provider","Check API",false,p,hair,AppState::check_api))
+                .child(text(s.selected_provider.display_name()).font(typo::BODY).color(p.ink)))
+                .child(super::note("Checks the selected model list. Cloud checks send the saved key to that provider, never your answers.",p.ink_muted))
+                .child(super::note(&s.library.api,p.ink)),
         ))
         .child(panel(
             "byok-list",

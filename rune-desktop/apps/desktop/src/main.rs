@@ -9,6 +9,7 @@
 
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod account;
+mod library;
 mod orb;
 mod state;
 mod views;
@@ -131,6 +132,16 @@ fn main() {
         if let Err(e) = windows_voice::check(std::path::Path::new(&folder)) {
             eprintln!("{e}");
             std::process::exit(1);
+        }
+        return;
+    }
+    if std::env::args().any(|arg| arg == "--tls-check") {
+        match library::handshake() {
+            Ok(v) => println!("{v}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
         }
         return;
     }

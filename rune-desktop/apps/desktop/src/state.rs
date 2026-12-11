@@ -77,6 +77,9 @@ impl Screen {
     }
 }
 pub struct AppState {
+    pub library: crate::library::Library,
+    pub search: Option<rune::TextEdit>,
+    pub confirm_new: bool,
     pub account: crate::account::Account,
     pub orb: crate::orb::Orb,
     #[cfg(windows)]
@@ -141,13 +144,14 @@ impl AppState {
             selected_provider: vault.state().active_provider,
             vault,
             key_draft_input: rune::TextEdit::new(""),
-            key_draft_preview_banner: "Shared across profiles. This preview does not use Windows Credential Manager. Avoid production keys.".to_string(),
+            key_draft_preview_banner: "Shared by all profiles. On Windows, re-save older keys to add Windows account protection.".to_string(),
             redaction_demo_output,
             session: {let mut s=SessionState::default();s.mode=account.profile().mode;s},
             telemetry: DeliveryTelemetry::default(),
             gateway: GatewayStatus::default(),
             release_channel: account.saved.channel,
             auto_check_updates: account.saved.check_updates,
+            library:Default::default(),search:None,confirm_new:false,
             account,
             feed_url: DEFAULT_RELEASE_FEED_URL.to_string(),
             updater_state: UpdaterState::Idle,

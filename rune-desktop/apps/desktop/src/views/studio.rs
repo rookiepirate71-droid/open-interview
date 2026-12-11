@@ -50,42 +50,23 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         title = "Practice stopped";
         detail = "The microphone has been released."
     }
-    let mut modes = row()
-        .key("practice-modes")
-        .gap(4.)
-        .padding(5.)
-        .fill(p.card_bg)
-        .radius(25.)
-        .border(hair, p.rule);
-    for m in VoiceMode::ALL {
-        let selected = mode == m;
-        modes = modes.child(
-            row()
-                .key(format!("mode-{}", m.id()))
-                .role("button")
-                .label(m.title())
-                .checked(selected)
-                .focusable(true)
-                .h(36.)
-                .px(17.)
-                .center()
-                .radius(18.)
-                .fill(if selected {
-                    p.accent_soft
-                } else {
-                    Color::TRANSPARENT
-                })
-                .hover(p.hover)
-                .press(p.press)
-                .motion(motion::SNAPPY)
-                .on_press(move |st: &mut AppState| st.select_mode(m))
-                .child(text(m.title()).font(typo::BODY_STRONG).color(if selected {
-                    if p.dark { p.ink } else { p.accent }
-                } else {
-                    p.ink_muted
-                })),
-        );
-    }
+    let pinned = s.account.profile().pins.contains(&mode);
+    let modes = action_button(
+        "pin-mode",
+        if pinned { "Unpin mode" } else { "Pin mode" },
+        false,
+        p,
+        hair,
+        move |st| {
+            let pins = &mut st.account.current().pins;
+            if pins.contains(&mode) {
+                pins.retain(|m| *m != mode)
+            } else {
+                pins.push(mode)
+            }
+            st.persist();
+        },
+    );
     let start = if active {
         "Stop practice"
     } else {
@@ -128,7 +109,6 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         .w_full()
         .center()
         .gap(12.)
-        .child(modes)
         .child(
             el().key("voice-orb")
                 .size(diameter, diameter)
@@ -141,10 +121,11 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
                 .font(TextStyle::new(15., 450.))
                 .color(p.ink_muted)
                 .wrap()
-                .max_w(740.),
+                .max_w(620.),
         )
         .child(row().pt(10.).child(button))
-        .child(text(hint).font(typo::CAPTION).color(p.ink_muted));
+        .child(text(hint).font(typo::CAPTION).color(p.ink_muted))
+        .child(modes);
     if active && !s.session.refusal_events.is_empty() {
         stage = stage.child(
             text("Stop practice before changing modes.")
@@ -175,7 +156,7 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
                     p,
                     hair,
                     |st| {
-                        st.query_model(Some(st.practice.answers.join("\n")));
+                        st.query_model(st.practice.answers.join("\n"));
                     },
                 ));
             }

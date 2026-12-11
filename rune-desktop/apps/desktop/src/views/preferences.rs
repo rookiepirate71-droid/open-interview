@@ -116,19 +116,7 @@ pub fn view(s: &AppState, p: OiPalette, h: f32) -> El {
                 .child(panel("profile-editor",if a.creating {"New local profile"}else{"Your profile"},p,h,editor.child(actions)))
                 .child(cards)
         }
-        Screen::Models=>body
-            .child(panel("engine","Windows Speech",p,h,col().gap(10.)
-                .child(copy("The studio uses the installed English (US) recognizer and Windows voice. Two guided questions and feedback run on your computer."))
-                .child(row().child(btn("audio-options","Speaking speed",false,|st|st.navigate(Screen::Settings))))))
-            .child(panel("endpoint","Optional coaching with Ollama",p,h,col().gap(14.)
-                .child(copy("Use a trusted local service. Saving checks the model list. After practice you can choose to send both answers for a written tip."))
-                .child(row().gap(16.)
-                    .child(field(p,"port","Port on 127.0.0.1",&a.port,|st|&mut st.account.port))
-                    .child(field(p,"model","Model tag",&a.model,|st|&mut st.account.model)))
-                .child(copy(&format!("Saved endpoint    http://127.0.0.1:{}    /    {}",a.saved.port,a.saved.model)))
-                .child(row().gap(8.).child(btn("test-model","Save and test",true,AppState::save_model))
-                    .child(btn("model-keys","Provider keys",false,|st|st.navigate(Screen::Byok))))))
-            .child(setting("optional","Optional downloads","Review hardware recommendations and storage before installing additional models. These do not replace Windows Speech.",btn("inspect-hardware","View hardware",false,|st|st.navigate(Screen::Hardware)))),
+        Screen::Models=>models(s,p,h),
         Screen::Settings=>{
             let mut speed=row().gap(8.);
             for (rate,label) in [(-2,"Slower"),(0,"Normal"),(2,"Faster")]{
@@ -142,13 +130,203 @@ pub fn view(s: &AppState, p: OiPalette, h: f32) -> El {
                 .child(copy("Shortcuts     Ctrl + 1–4 opens a menu section. Escape stops practice."))
         }
         Screen::Privacy=>body
+            .child(panel("transport","Connection security",p,h,col().gap(10.)
+                .child(copy("Rustls prefers hybrid X25519 + ML-KEM-768 for HTTPS. The server can negotiate classical TLS instead. Local HTTP uses neither."))
+                .child(row().child(btn("test-tls","Check GitHub TLS",false,AppState::check_tls)))
+                .child(note(&s.library.tls,p.ink))))
             .child(setting("data","Microphone and transcript","Windows Speech opens the default microphone for each answer. Stop or press Escape to end practice. The app keeps the transcript in memory until you clear it, switch profiles, start another session or quit.",btn("forget","Clear session now",false,|st|{st.forget();st.account.notice="Session cleared.".into()})))
             .child(setting("accounts","Local account data","Names, goals and preferences are stored in studio.json beside the provider vault. Profiles share device settings and keys. Use separate Windows accounts if you need access controls.",btn("manage","Manage profiles",false,|st|st.navigate(Screen::Profiles))))
-            .child(setting("security","Providers and credentials","Optional coaching sends answer text to the configured loopback service when you request it. That service can log or forward data. Downloads and update checks contact external servers. This preview has no Windows Credential Manager integration.",btn("privacy-keys","Review keys and consent",false,|st|st.navigate(Screen::Byok)))),
+            .child(setting("security","Providers and credentials","Optional coaching sends answer text to the configured loopback service when you request it. That service can log or forward data. Downloads and update checks contact external servers. On Windows, newly saved keys use a random vault key protected by your Windows account. Re-save older keys to upgrade them.",btn("privacy-keys","Review keys and consent",false,|st|st.navigate(Screen::Byok)))),
         Screen::Terms=>body
             .child(panel("practice-terms","Practice use",p,h,copy("This preview is for personal rehearsal. Speech recognition and coaching can be wrong. Check suggestions yourself. No verified grade is produced. Do not use these exercises to make hiring decisions.")))
             .child(panel("permissions","Your content and services",p,h,copy("Use material you have permission to share. Avoid confidential information and get permission before including anyone else’s voice. You control optional model connections. Each service has its own terms and data practices.")))
             .child(panel("license","Software",p,h,copy("The Rune desktop workspace declares the MIT license. The software is provided as is, without warranty. Separate licenses apply to dependencies and downloaded models."))),
         _=>unreachable!(),
     }
+}
+
+fn models(s: &AppState, p: OiPalette, h: f32) -> El {
+    use crate::library::Action;
+    let a = &s.account;
+    let l = &s.library;
+    let busy = l.busy || a.busy || l.confirm.is_some();
+    let mut controls = row().gap(8.);
+    if !busy {
+        controls = controls
+            .child(action_button(
+                "test-model",
+                "Save and test",
+                true,
+                p,
+                h,
+                AppState::save_model,
+            ))
+            .child(action_button("refresh", "Refresh", false, p, h, |st| {
+                st.library_action(Action::Refresh)
+            }))
+            .child(action_button(
+                "pull-custom",
+                "Pull tag",
+                false,
+                p,
+                h,
+                |st| {
+                    let tag = st.account.model.text.trim().to_string();
+                    if crate::account::valid_model(&tag) {
+                        st.library.confirm = Some(Action::Pull(tag))
+                    } else {
+                        st.account.notice = "Enter a valid model tag.".into()
+                    }
+                },
+            ));
+    }
+    controls = controls.child(action_button(
+        "model-keys",
+        "API checks",
+        false,
+        p,
+        h,
+        |st| st.navigate(Screen::Byok),
+    ));
+    let mut body=col().w_full().gap(14.)
+        .child(panel("endpoint","Ollama connection",p,h,col().gap(12.)
+            .child(note(&format!("Local coach   /   {}   /   http://127.0.0.1:{}   ·   Windows Speech handles voice practice.",a.saved.model,a.saved.port),p.ink_muted))
+            .child(row().gap(14.).child(field(p,"port","Local port",&a.port,|st|&mut st.account.port))
+                .child(field(p,"model","Model tag",&a.model,|st|&mut st.account.model)))
+            .child(controls).child(note(&l.status,p.ink))));
+    if let Some(action) = l.confirm.clone() {
+        let (verb, name) = match &action {
+            Action::Pull(n) => ("Download or update", n),
+            Action::Remove(n) => ("Delete", n),
+            Action::Refresh => unreachable!(),
+        };
+        let note_text = format!(
+            "{verb} {name} on 127.0.0.1:{}? Downloads may use several GB. Changes affect all clients of this service.",
+            a.saved.port
+        );
+        body = body.child(panel(
+            "confirm-change",
+            "Confirm model change",
+            p,
+            h,
+            col().gap(10.).child(note(&note_text, p.ink)).child(
+                row()
+                    .gap(8.)
+                    .child(action_button(
+                        "confirm-model",
+                        "Confirm",
+                        true,
+                        p,
+                        h,
+                        move |st| {
+                            if st.library.confirm.as_ref() == Some(&action) {
+                                st.library.confirm = None;
+                                st.library_action(action.clone())
+                            }
+                        },
+                    ))
+                    .child(action_button("cancel-model", "Cancel", false, p, h, |st| {
+                        st.library.confirm = None
+                    })),
+            ),
+        ));
+    }
+    let mut installed = col().gap(8.);
+    if l.items.is_empty() {
+        installed = installed.child(note(
+            "No installed models to show. Start Ollama, then refresh this list.",
+            p.ink_muted,
+        ));
+    }
+    for (i, m) in l.items.iter().enumerate() {
+        let active = a.saved.model == m.name || format!("{}:latest", a.saved.model) == m.name;
+        let mut line = row()
+            .gap(8.)
+            .center_y()
+            .padding(12.)
+            .radius(14.)
+            .fill(p.card_alt)
+            .child(
+                col()
+                    .grow(1.)
+                    .shrink()
+                    .gap(4.)
+                    .child(text(m.name.clone()).font(typo::H2).color(p.ink).wrap())
+                    .child(
+                        text(format!(
+                            "{} MiB    {}    {}",
+                            m.size >> 20,
+                            m.details["parameter_size"].as_str().unwrap_or(""),
+                            m.details["quantization_level"].as_str().unwrap_or("")
+                        ))
+                        .font(typo::CAPTION)
+                        .color(p.ink_muted),
+                    ),
+            );
+        if !busy {
+            let tag = m.name.clone();
+            if active {
+                line = line.child(text("Selected").font(typo::BODY_STRONG).color(p.ok))
+            } else {
+                line = line.child(action_button(
+                    &format!("use-{i}"),
+                    "Use",
+                    true,
+                    p,
+                    h,
+                    move |st| {
+                        st.account.model = TextEdit::new(&tag);
+                        st.account.saved.model = tag.clone();
+                        st.account.invalidate();
+                        st.persist();
+                        st.library.confirm = None;
+                    },
+                ));
+            }
+            for (verb, action) in [
+                ("Update", Action::Pull(m.name.clone())),
+                ("Delete", Action::Remove(m.name.clone())),
+            ] {
+                line = line.child(action_button(
+                    &format!("{verb}-{i}"),
+                    verb,
+                    false,
+                    p,
+                    h,
+                    move |st| st.library.confirm = Some(action.clone()),
+                ));
+            }
+        }
+        installed = installed.child(line);
+    }
+    let mut catalog = col().gap(9.);
+    for (tag, subtitle) in [
+        ("smollm2:135m", "Smallest download"),
+        ("qwen2.5:0.5b", "Compact multilingual model"),
+        ("llama3.2:1b", "Everyday coaching"),
+        ("llama3.2:3b", "Larger local model"),
+    ] {
+        let mut line = row()
+            .gap(12.)
+            .center_y()
+            .padding(10.)
+            .child(el().size(8., 8.).radius(4.).fill(srgb(0xea5327)))
+            .child(text(tag).font(typo::BODY_STRONG).color(p.ink).w(146.))
+            .child(text(subtitle).font(typo::BODY).color(p.ink_muted).grow(1.));
+        if l.items.iter().any(|m| m.name == tag) {
+            line = line.child(text("Installed").font(typo::BODY).color(p.ok))
+        } else if !busy {
+            line = line.child(action_button(
+                &format!("get-{tag}"),
+                "Download",
+                false,
+                p,
+                h,
+                move |st| st.library.confirm = Some(Action::Pull(tag.into())),
+            ));
+        }
+        catalog = catalog.child(line);
+    }
+    body.child(panel("installed", "Installed models", p, h, installed))
+        .child(panel("catalog", "Model library", p, h, catalog))
 }

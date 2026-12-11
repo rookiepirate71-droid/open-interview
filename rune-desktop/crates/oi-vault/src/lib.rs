@@ -328,7 +328,11 @@ impl Default for ByokVaultState {
     }
 }
 
+#[cfg(windows)]
+mod dpapi;
 pub struct ByokVault {
+    #[cfg(windows)]
+    protected: Option<Zeroizing<[u8; KEY_LEN]>>,
     path: PathBuf,
     machine_ikm: Zeroizing<[u8; KEY_LEN]>,
     state: ByokVaultState,
@@ -382,6 +386,8 @@ impl ByokVault {
             state.vault_salt_b64 = B64.encode(salt);
         }
         Self {
+            #[cfg(windows)]
+            protected: dpapi::load(&path),
             path,
             machine_ikm,
             state,
@@ -397,6 +403,15 @@ impl ByokVault {
     }
 
     pub fn set_api_key(&mut self, provider: ProviderId, plaintext_key: &str) -> Result<(), String> {
+        let previous = self.state.clone();
+        let result = self.store_key(provider, plaintext_key);
+        if result.is_err() {
+            self.state = previous;
+        }
+        result
+    }
+
+    fn store_key(&mut self, provider: ProviderId, plaintext_key: &str) -> Result<(), String> {
         let secret_buf = Zeroizing::new(plaintext_key.trim().as_bytes().to_vec());
         if !self.state.providers.contains_key(&provider) {
             return Err(format!("Unknown provider {:?}", provider));
@@ -411,13 +426,16 @@ impl ByokVault {
         }
 
         let vault_salt = self.ensure_vault_salt()?;
-        let (cipher_b64, nonce_b64) =
-            seal_secret_aead(&self.machine_ikm, &vault_salt, provider, &secret_buf)?;
+        #[cfg(windows)]
+        let (master, suite) = (self.protected_seed()?, dpapi::SUITE);
+        #[cfg(not(windows))]
+        let (master, suite) = (&self.machine_ikm, VAULT_CIPHER_SUITE);
+        let (cipher_b64, nonce_b64) = seal_secret_aead(master, &vault_salt, provider, &secret_buf)?;
 
         if let Some(entry) = self.state.providers.get_mut(&provider) {
             entry.encrypted_key = Some(cipher_b64);
             entry.key_nonce_b64 = Some(nonce_b64);
-            entry.key_cipher = Some(VAULT_CIPHER_SUITE.to_string());
+            entry.key_cipher = Some(suite.to_string());
             entry.enabled = true;
             entry.consecutive_failures = 0;
         }
@@ -443,24 +461,22 @@ impl ByokVault {
             "Vault key missing AEAD cipher suite metadata (refusing legacy or malformed entry)"
                 .to_string()
         })?;
-        if cipher_suite != VAULT_CIPHER_SUITE {
-            return Err(format!(
-                "Unsupported or legacy vault cipher suite '{cipher_suite}' (expected '{VAULT_CIPHER_SUITE}')"
-            ));
-        }
+        let master = match cipher_suite {
+            VAULT_CIPHER_SUITE => &self.machine_ikm,
+            #[cfg(windows)]
+            dpapi::SUITE => self
+                .protected
+                .as_ref()
+                .ok_or("Windows account key unavailable")?,
+            _ => return Err("Unsupported or legacy vault cipher suite".into()),
+        };
         let nonce_b64 = cfg
             .key_nonce_b64
             .as_deref()
             .ok_or_else(|| "Vault key missing 96-bit AEAD nonce".to_string())?;
         let vault_salt = decode_vault_salt(&self.state.vault_salt_b64)?;
 
-        let plain_bytes = open_secret_aead(
-            &self.machine_ikm,
-            &vault_salt,
-            provider,
-            cipher_b64,
-            nonce_b64,
-        )?;
+        let plain_bytes = open_secret_aead(master, &vault_salt, provider, cipher_b64, nonce_b64)?;
         let plain_str = std::str::from_utf8(&plain_bytes)
             .map_err(|_| "Decrypted vault secret is not valid UTF-8".to_string())?;
         let trimmed = plain_str.trim();
@@ -493,6 +509,16 @@ impl ByokVault {
     }
 
     pub fn masked_key_status(&self, provider: ProviderId) -> String {
+        #[cfg(windows)]
+        if let Some(cfg) = self.state.providers.get(&provider)
+            && cfg.encrypted_key.is_some()
+        {
+            return match cfg.key_cipher.as_deref() {
+                Some(dpapi::SUITE) if self.protected.is_some() => "Windows protected".into(),
+                Some(VAULT_CIPHER_SUITE) => "Legacy key · re-save to upgrade".into(),
+                _ => "Key unavailable".into(),
+            };
+        }
         if !provider.requires_api_key(
             self.state
                 .providers
@@ -793,6 +819,44 @@ fn open_with_key_and_aad(
 mod tests {
     use super::*;
 
+    #[test]
+    #[cfg(windows)]
+    fn legacy_upgrade_and_missing_windows_key_fail_closed() {
+        let path = temp_vault_path("dpapi-upgrade");
+        let provider = ProviderId::OpenAiRealtime;
+        let mut vault = ByokVault::load_or_create(path.clone());
+        let salt = vault.ensure_vault_salt().unwrap();
+        let (cipher, nonce) =
+            seal_secret_aead(&vault.machine_ikm, &salt, provider, b"test-legacy").unwrap();
+        let e = vault.state.providers.get_mut(&provider).unwrap();
+        e.key_cipher = Some(VAULT_CIPHER_SUITE.into());
+        e.encrypted_key = Some(cipher);
+        e.key_nonce_b64 = Some(nonce);
+        assert_eq!(
+            vault
+                .decrypt_stored_key(provider)
+                .unwrap()
+                .unwrap()
+                .expose_secret(),
+            "test-legacy"
+        );
+        vault.set_api_key(provider, "test-new").unwrap();
+        assert_eq!(
+            ByokVault::load_or_create(path.clone())
+                .decrypt_stored_key(provider)
+                .unwrap()
+                .unwrap()
+                .expose_secret(),
+            "test-new"
+        );
+        fs::remove_file(path.with_extension("dpapi")).unwrap();
+        let mut locked = ByokVault::load_or_create(path.clone());
+        assert!(locked.decrypt_stored_key(provider).is_err());
+        assert!(locked.set_api_key(provider, "replacement").is_err());
+        assert!(!path.with_extension("dpapi").exists());
+        fs::remove_file(path).unwrap();
+    }
+
     fn temp_vault_path(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("oi_vault_test_{name}_{}.json", std::process::id()))
     }
@@ -1029,8 +1093,11 @@ mod tests {
         // Layer 1: direct AEAD AAD check holding the SAME derived key constant,
         // proving AAD itself rejects cross-provider substitution.
         let salt = decode_vault_salt(&vault.state().vault_salt_b64).unwrap();
-        let same_key =
-            derive_provider_key(&vault.machine_ikm, &salt, ProviderId::OpenAiRealtime).unwrap();
+        #[cfg(windows)]
+        let test_key = vault.protected.as_ref().unwrap();
+        #[cfg(not(windows))]
+        let test_key = &vault.machine_ikm;
+        let same_key = derive_provider_key(test_key, &salt, ProviderId::OpenAiRealtime).unwrap();
         let entry = &vault.state().providers[&ProviderId::OpenAiRealtime];
         let ct = entry.encrypted_key.as_deref().unwrap();
         let nonce = entry.key_nonce_b64.as_deref().unwrap();
