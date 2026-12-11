@@ -2420,14 +2420,14 @@ dependencies = [
 
 [[package]]
 name = "oi-hardware"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "oi-installer"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "oi-hardware",
  "serde",
@@ -2438,7 +2438,7 @@ dependencies = [
 
 [[package]]
 name = "oi-theme"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "rune",
  "rune-kit",
@@ -2446,7 +2446,7 @@ dependencies = [
 
 [[package]]
 name = "oi-updater"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "semver",
  "serde",
@@ -2457,7 +2457,7 @@ dependencies = [
 
 [[package]]
 name = "oi-vault"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
@@ -2471,7 +2471,7 @@ dependencies = [
 
 [[package]]
 name = "oi-voice-core"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "oi-hardware",
  "oi-vault",
@@ -2494,7 +2494,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "open-interview-rune"
-version = "0.2.1-windows.1"
+version = "0.2.1-windows.2"
 dependencies = [
  "oi-hardware",
  "oi-installer",
@@ -2504,6 +2504,9 @@ dependencies = [
  "oi-voice-core",
  "rune",
  "rune-kit",
+ "serde",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

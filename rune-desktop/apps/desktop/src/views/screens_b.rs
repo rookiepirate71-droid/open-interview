@@ -16,9 +16,9 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
     let consent_btn = action_button(
         "toggle-cloud-consent",
         if vs.cloud_audio_consent {
-            "Revoke Cloud Consent"
+            "Revoke cloud access"
         } else {
-            "Grant Explicit Cloud Consent"
+            "Allow cloud providers"
         },
         !vs.cloud_audio_consent,
         p,
@@ -28,9 +28,9 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
     let redact_btn = action_button(
         "toggle-cloud-redaction",
         if vs.redact_cloud_prompts {
-            "Cloud PII Redaction: ON"
+            "Redaction on"
         } else {
-            "Cloud PII Redaction: OFF"
+            "Redaction off"
         },
         false,
         p,
@@ -50,9 +50,9 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             col()
                 .w_full()
                 .gap(8.0)
-                .child(text("Fail-Closed Cloud Audio & Text Consent").font(typo::BODY_STRONG).color(p.ink))
+                .child(text("Provider access").font(typo::BODY_STRONG).color(p.ink))
                 .child(
-                    text("Cloud providers are blocked by default until you opt in. Local Ollama works with 0 GiB VRAM and never sends audio off-device.")
+                    text("These permissions are shared by all profiles. Windows Speech does not use cloud providers.")
                         .font(typo::CAPTION)
                         .color(p.ink_muted)
                         .wrap()
@@ -67,7 +67,7 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                 .center_y()
                 .child(
                     text(format!(
-                        "Daily BYOK Budget Cap: ${:.2} (Spent today: ${:.2}) · Circuit breaker: {} failures",
+                        "Daily limit ${:.2}  /  Used ${:.2}  /  Stop after {} failures",
                         vs.daily_budget_usd, vs.spent_today_usd, vs.circuit_breaker_threshold
                     ))
                     .font(typo::BODY)
@@ -81,9 +81,9 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                 .padding(10.0)
                 .fill(p.card_alt)
                 .border(hair, p.rule)
-                .radius(4.0)
+                .radius(12.0)
                 .gap(4.0)
-                .child(text("LIVE CLOUD SYSTEM-PROMPT REDACTION PREVIEW (BUG-03 GUARD)").font(typo::MICRO).color(p.accent))
+                .child(text("Redaction example").font(typo::MICRO).color(p.accent))
                 .child(text(s.redaction_demo_output.clone()).font(typo::MONO).color(p.ink).wrap().w_full()),
         );
 
@@ -114,7 +114,7 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             .padding(12.0)
             .justify_between()
             .center_y()
-            .radius(4.0)
+            .radius(12.0)
             .fill(if is_selected {
                 p.accent_soft
             } else {
@@ -127,9 +127,15 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             .hover(p.hover)
             .motion(motion::SNAPPY)
             .on_press(move |st: &mut AppState| {
-                st.selected_provider = provider;
+                st.key_draft_input = rune::TextEdit::new("");
+                let old = st.selected_provider;
                 st.vault.state_mut().active_provider = provider;
-                let _ = st.vault.save();
+                if let Err(e) = st.vault.save() {
+                    st.vault.state_mut().active_provider = old;
+                    st.status_toast = e;
+                    return;
+                }
+                st.selected_provider = provider;
                 st.status_toast = format!("Active provider set to {}", provider.display_name());
             })
             .child(
@@ -170,39 +176,26 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         provider_list = provider_list.child(prov_row);
     }
 
-    let draft_display = if s.key_draft_input.is_empty() {
-        format!(
-            "Type API key for {} (keyboard captured on this screen) then press Enter or Save Key",
-            s.selected_provider.display_name()
-        )
-    } else {
-        format!(
-            "Draft ({} chars): {}",
-            s.key_draft_input.len(),
-            oi_vault::mask_secret(&s.key_draft_input)
-        )
-    };
-
     let key_actions = row()
         .w_full()
         .justify_between()
         .center_y()
         .gap(10.0)
         .child(
-            col()
-                .grow(1.0)
+            rune::text_input(&s.key_draft_input, typo::BODY)
+                .key("api-key")
+                .label("API key")
+                .single_line()
+                .secure()
+                .placeholder("API key", p.ink_muted)
+                .color(p.ink)
+                .h(40.)
+                .grow(1.)
                 .shrink()
-                .padding(10.0)
+                .padding(10.)
                 .fill(p.card_alt)
-                .border(hair, p.rule_strong)
-                .radius(4.0)
-                .child(
-                    text(draft_display)
-                        .font(typo::MONO)
-                        .color(p.ink)
-                        .wrap()
-                        .w_full(),
-                ),
+                .radius(10.)
+                .on_edit(|st: &mut AppState| &mut st.key_draft_input),
         )
         .child(
             row()
@@ -215,10 +208,14 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                     hair,
                     |st| {
                         let prov = st.selected_provider;
-                        let draft = st.key_draft_input.clone();
-                        match st.vault.set_api_key(prov, &draft) {
+                        let draft = st.key_draft_input.text.trim();
+                        if draft.is_empty() {
+                            st.status_toast = "Enter a key to save.".into();
+                            return;
+                        }
+                        match st.vault.set_api_key(prov, draft) {
                             Ok(()) => {
-                                st.key_draft_input.clear();
+                                st.key_draft_input = rune::TextEdit::new("");
                                 st.status_toast =
                                     format!("Encrypted key saved for {}.", prov.display_name());
                             }
@@ -234,8 +231,11 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                     hair,
                     |st| {
                         let prov = st.selected_provider;
-                        let _ = st.vault.clear_api_key(prov);
-                        st.key_draft_input.clear();
+                        if let Err(e) = st.vault.clear_api_key(prov) {
+                            st.status_toast = e;
+                            return;
+                        }
+                        st.key_draft_input = rune::TextEdit::new("");
                         st.status_toast =
                             format!("Cleared stored key for {}.", prov.display_name());
                     },
@@ -248,21 +248,21 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         .gap(16.0)
         .child(panel(
             "byok-policy",
-            "Consent, Budget Cap & PII Redaction Policy",
+            "Consent and spending limit",
             p,
             hair,
             policy_body,
         ))
         .child(panel(
             "byok-list",
-            "Local & Cloud Providers (Click to Select Active)",
+            "Provider defaults",
             p,
             hair,
             provider_list,
         ))
         .child(panel(
             "byok-entry",
-            "Encrypted-at-Rest Key Entry (Zero Plaintext Logging)",
+            "Manage the selected key",
             p,
             hair,
             col().gap(8.0).child(key_actions).child(
@@ -275,17 +275,10 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
 
 /// 05 / Live Gateway Telemetry, Admission Guards & Verification Honesty
 pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
-    let poll_btn = action_button(
-        "poll-gateway",
-        "Poll Local Gateway (:8765)",
-        true,
-        p,
-        hair,
-        |st| {
-            st.spawn_gateway_poll();
-            st.status_toast = "Probed loopback voice_app gateway (127.0.0.1:8765).".to_string();
-        },
-    );
+    let poll_btn = action_button("poll-gateway", "Refresh", true, p, hair, |st| {
+        st.spawn_gateway_poll();
+        st.status_toast = "Probed loopback voice_app gateway (127.0.0.1:8765).".to_string();
+    });
 
     let gw_body = col()
         .gap(10.0)
@@ -323,7 +316,7 @@ pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             s.gateway
                 .last_run_id
                 .clone()
-                .unwrap_or_else(|| "run-20261206T151421Z (11/11 GPU pass)".to_string()),
+                .unwrap_or_else(|| "No recorded run".to_string()),
             p,
         ));
 
@@ -338,8 +331,7 @@ pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             } else {
                 "DISABLED".to_string()
             },
-            "Requires independent heard-question ASR verifier (model_text is non-final)"
-                .to_string(),
+            "Scoring requires independent confirmation of the spoken question.".to_string(),
             p,
             hair,
         ))
@@ -351,8 +343,7 @@ pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             } else {
                 "UNVERIFIED".to_string()
             },
-            "Browser echoCancellation=true is a setting, not measured acoustic cancellation"
-                .to_string(),
+            "No acoustic measurement is available.".to_string(),
             p,
             hair,
         ))
@@ -360,8 +351,7 @@ pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             "honesty-proxies",
             "ACOUSTIC PROXIES",
             "NON-SCORING".to_string(),
-            "acoustic_proxy_only_not_emotion_or_score = true (no accent/pitch/trait scoring)"
-                .to_string(),
+            "Audio measurements are never used to infer emotion or judge your accent.".to_string(),
             p,
             hair,
         ));
@@ -404,7 +394,7 @@ pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         .child(kv_row(
             "CPU-Only Ollama Allowance",
             if adm.ollama_allowed_without_vram {
-                "Allowed at 0 GiB VRAM (BUG fix active)".to_string()
+                "Allowed at 0 GiB VRAM".to_string()
             } else {
                 "Blocked".to_string()
             },
@@ -415,47 +405,29 @@ pub fn monitor_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         .key("monitor-screen")
         .w_full()
         .gap(16.0)
-        .child(panel(
-            "gw-panel",
-            "Local Voice App Gateway Bridge",
-            p,
-            hair,
-            gw_body,
-        ))
+        .child(panel("gw-panel", "Local voice gateway", p, hair, gw_body))
         .child(honesty_cards)
-        .child(panel(
-            "guards-panel",
-            "Hardware-Calibrated Admission & Safety Guards",
-            p,
-            hair,
-            guards_body,
-        ))
+        .child(panel("guards-panel", "Device limits", p, hair, guards_body))
 }
 
 /// 06 / Auto-Updater, Release Channels, CI/CD & Appearance
 pub fn updates_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
-    let check_btn = action_button(
-        "check-updates",
-        "Check for Updates Now",
-        true,
-        p,
-        hair,
-        |st| {
-            st.spawn_update_check();
-        },
-    );
+    let check_btn = action_button("check-updates", "Check now", true, p, hair, |st| {
+        st.spawn_update_check();
+    });
     let auto_btn = action_button(
         "toggle-auto-updates",
         if s.auto_check_updates {
-            "Auto-Check on Launch: ON"
+            "Check on launch: on"
         } else {
-            "Auto-Check on Launch: OFF"
+            "Check on launch: off"
         },
         false,
         p,
         hair,
         |st| {
             st.auto_check_updates = !st.auto_check_updates;
+            st.persist();
             st.status_toast = if st.auto_check_updates {
                 "Background update checks enabled.".to_string()
             } else {
@@ -477,11 +449,12 @@ pub fn updates_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                 .h(32.0)
                 .px(14.0)
                 .center()
-                .radius(4.0)
+                .radius(12.0)
                 .fill(if selected { p.accent } else { p.card_alt })
                 .border(hair, if selected { p.accent } else { p.rule_strong })
                 .on_press(move |st: &mut AppState| {
                     st.release_channel = chan;
+                    st.persist();
                     st.status_toast = format!("Update channel set to {}.", chan.label());
                 })
                 .child(
@@ -537,14 +510,9 @@ pub fn updates_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                 )
                 .child(row().gap(8.0).child(auto_btn).child(check_btn).children(
                     matches!(s.updater_state, UpdaterState::Available(_)).then(|| {
-                        action_button(
-                            "install-update",
-                            "Download & Install Update",
-                            true,
-                            p,
-                            hair,
-                            |st| st.spawn_install_available_update(),
-                        )
+                        action_button("install-update", "Install update", true, p, hair, |st| {
+                            st.spawn_install_available_update()
+                        })
                     }),
                 )),
         )
@@ -554,11 +522,7 @@ pub fn updates_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             current_target_triple().to_string(),
             p,
         ))
-        .child(kv_row(
-            "Update Feed (CI/CD latest.json)",
-            s.feed_url.clone(),
-            p,
-        ))
+        .child(kv_row("Update feed", s.feed_url.clone(), p))
         .child(
             row()
                 .w_full()
@@ -572,45 +536,11 @@ pub fn updates_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                 .child(chan_row),
         );
 
-    let cicd_body = col()
-        .gap(6.0)
-        .child(kv_row(
-            "Continuous Integration",
-            "rune-desktop-ci.yml (fmt, clippy, cargo test, snaps, pnpm)".to_string(),
-            p,
-        ))
-        .child(kv_row(
-            "Continuous Delivery",
-            "rune-desktop-release.yml (Linux/macOS/Win + latest.json)".to_string(),
-            p,
-        ))
-        .child(kv_row(
-            "Update Integrity & Rollback",
-            "SHA-256 verified staging + atomic swap (<exe>.bak backup)".to_string(),
-            p,
-        ))
-        .child(kv_row(
-            "Workflow Activation",
-            "Run scripts/install-github-workflows.sh with workflow scope".to_string(),
-            p,
-        ));
-
-    col()
-        .key("updates-screen")
-        .w_full()
-        .gap(16.0)
-        .child(panel(
-            "updater-panel",
-            "Automatic App Updater & Release Channel",
-            p,
-            hair,
-            updater_body,
-        ))
-        .child(panel(
-            "cicd-panel",
-            "CI/CD Pipeline, Packaging & Security Guarantees",
-            p,
-            hair,
-            cicd_body,
-        ))
+    panel(
+        "updater-panel",
+        "Release preferences",
+        p,
+        hair,
+        updater_body,
+    )
 }

@@ -11,6 +11,9 @@ name = "open-interview-rune"
 path = "src/main.rs"
 
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
 oi-hardware.workspace = true
 oi-installer.workspace = true
 oi-theme.workspace = true

@@ -13,9 +13,10 @@ pub struct Practice {
     worker: Option<Child>,
     pub status: String,
     pub answers: Vec<String>,
+    pub prompt: String,
 }
 
-fn launch(mode: VoiceMode, fixture: Option<&Path>) -> Result<Child, String> {
+fn launch(mode: VoiceMode, fixture: Option<&Path>, rate: i32) -> Result<Child, String> {
     let root = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
     let mut cmd =
         Command::new(Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
@@ -23,12 +24,13 @@ fn launch(mode: VoiceMode, fixture: Option<&Path>) -> Result<Child, String> {
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        include_str!("speech.ps1"),
+        &include_str!("speech.ps1").replace("METER_SOURCE", include_str!("meter.cs")),
     ])
     .creation_flags(0x08000000)
     .stdin(Stdio::null())
     .stdout(Stdio::piped())
     .env_remove("OI_TEST_INPUT")
+    .env("OI_RATE", rate.to_string())
     .env("OI_MODE", mode.id());
     if let Some(path) = fixture {
         cmd.env("OI_TEST_INPUT", path);
@@ -52,6 +54,9 @@ impl Practice {
         match kind {
             "Answer" => self.answers.push(text.to_owned()),
             "Speaking" | "Listening" | "Complete" | "Error" => {
+                if kind == "Speaking" {
+                    self.prompt = text.to_owned();
+                }
                 self.status = format!("{kind}: {text}")
             }
             _ => return false,
@@ -71,8 +76,9 @@ impl AppState {
         let Some(handle) = self.app_handle.clone() else {
             return Ok(());
         };
+        self.account.invalidate();
         self.practice = Practice::default();
-        let mut child = launch(self.session.mode, None)?;
+        let mut child = launch(self.session.mode, None, self.account.profile().rate)?;
         let id = child.id();
         let output = child.stdout.take().ok_or("Speech output unavailable")?;
         self.practice.worker = Some(child);
@@ -100,10 +106,28 @@ impl AppState {
     }
 
     fn receive_speech(&mut self, line: &str) {
+        if line.starts_with("Listening|") || line.starts_with("Speaking|") {
+            self.orb.level = 0.;
+        }
+        if let Some((kind @ ("Input" | "Output"), value)) = line.split_once('|') {
+            let input = kind == "Input";
+            if self.session.session_active
+                && self
+                    .practice
+                    .status
+                    .starts_with(if input { "Listening:" } else { "Speaking:" })
+            {
+                if let Ok(level) = value.parse::<u8>() {
+                    self.orb.sample(level, input, self.account.saved.still);
+                }
+            }
+            return;
+        }
         if line.starts_with("Answer|") {
             self.session.advance_turn(0);
         }
         if self.practice.event(line) {
+            self.orb.reset();
             self.status_toast = if line.starts_with("Complete|") {
                 "Practice complete. Start a new session to clear the transcript.".into()
             } else {
@@ -146,15 +170,21 @@ pub fn check(folder: &Path) -> Result<(), String> {
     if !ui.state.session.session_active {
         return Err("Start button did not activate the session".into());
     }
-    let output = launch(ui.state.session.mode, Some(folder))?
+    let output = launch(ui.state.session.mode, Some(folder), 0)?
         .wait_with_output()
         .map_err(|e| e.to_string())?;
+    let mut peak = [0.0_f32; 2];
     for line in String::from_utf8_lossy(&output.stdout).lines() {
         println!("{line}");
         ui.state.receive_speech(line);
+        if line.starts_with("Input|") || line.starts_with("Output|") {
+            let index = usize::from(line.starts_with("Input|"));
+            peak[index] = peak[index].max(ui.state.orb.level);
+        }
         ui.frame(1.0 / 60.0);
     }
     if output.status.success()
+        && peak.iter().all(|v| *v > 0.15)
         && !ui.state.session.session_active
         && ui.state.practice.answers.len() == 2
         && ui.state.practice.status.starts_with("Complete:")

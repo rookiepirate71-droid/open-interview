@@ -1,273 +1,12 @@
-//! Screens 01–03: Voice Studio, Hardware & Model Advisor, and 1-Button Installer.
+//! Hardware and optional downloads.
 
 use crate::state::AppState;
 use crate::views::{action_button, kv_row, panel, stat_card};
 use oi_installer::{ItemInstallStatus, format_bytes};
 use oi_theme::{OiPalette, typo};
-use oi_voice_core::VoiceMode;
-use rune::tok::motion;
 use rune::{El, col, el, row, text};
 use rune_kit::{Badge, BadgeVariant, Kit};
 
-/// 01 / Six-Mode Locked Voice Studio
-pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
-    let mut mode_grid_top = row().key("modes-row-1").w_full().gap(10.0);
-    let mut mode_grid_bot = row().key("modes-row-2").w_full().gap(10.0);
-
-    for (idx, mode) in VoiceMode::ALL.into_iter().enumerate() {
-        let active = s.session.mode == mode;
-        let card = col()
-            .key(format!("mode-{}", mode.id()))
-            .role("button")
-            .label(mode.title())
-            .checked(active)
-            .focusable(true)
-            .grow(1.0)
-            .shrink()
-            .padding(14.0)
-            .gap(6.0)
-            .radius(4.0)
-            .fill(if active { p.accent_soft } else { p.card_alt })
-            .border(
-                if active { 1.5 } else { hair },
-                if active { p.accent } else { p.rule },
-            )
-            .hover(p.hover)
-            .press(p.press)
-            .motion(motion::SNAPPY)
-            .on_press(move |st: &mut AppState| st.select_mode(mode))
-            .child(
-                row()
-                    .w_full()
-                    .justify_between()
-                    .center_y()
-                    .child(text(mode.title()).font(typo::BODY_STRONG).color(p.ink))
-                    .child(
-                        text(if active { "ACTIVE" } else { mode.id() })
-                            .font(typo::MICRO)
-                            .color(if active { p.accent } else { p.ink_faint }),
-                    ),
-            )
-            .child(
-                text(if cfg!(windows) {
-                    match mode {
-                        VoiceMode::Interview => "Describe a problem and explain your impact.",
-                        VoiceMode::Language => "Describe a place and invite a friend in English.",
-                        VoiceMode::SocialSkills => "Practise meeting a new colleague.",
-                        VoiceMode::Study => "Recall the Raft example below.",
-                        VoiceMode::SpeechPractice => {
-                            "Compare a full explanation with a shorter one."
-                        }
-                        VoiceMode::FreeConversation => {
-                            "Reflect on something you enjoyed this week."
-                        }
-                    }
-                } else {
-                    mode.subtitle()
-                })
-                .font(typo::CAPTION)
-                .color(p.ink_muted)
-                .wrap()
-                .w_full(),
-            );
-
-        if idx < 3 {
-            mode_grid_top = mode_grid_top.child(card);
-        } else {
-            mode_grid_bot = mode_grid_bot.child(card);
-        }
-    }
-
-    let start_label = if cfg!(windows) {
-        if s.session.session_active {
-            "Stop practice"
-        } else {
-            "Start with microphone"
-        }
-    } else if s.session.session_active {
-        "End Locked Session"
-    } else {
-        "Start Mode-Locked Session"
-    };
-    let start_btn = action_button("toggle-session", start_label, true, p, hair, |st| {
-        st.toggle_session();
-    });
-
-    let scoring_status = if cfg!(windows) {
-        Badge::new("GUIDED PRACTICE / LOCAL DICTATION / NO SCORING")
-            .variant(BadgeVariant::Neutral)
-            .standard()
-            .build(k)
-    } else {
-        match s.session.verification.can_score_final_answer() {
-            Ok(()) => Badge::new("SCORING READY · HEARD QUESTION VERIFIED")
-                .variant(BadgeVariant::Success)
-                .standard()
-                .build(k),
-            Err(_) => Badge::new("SCORING DISABLED · UNVERIFIED NON-FINAL TEXT")
-                .variant(BadgeVariant::Warning)
-                .standard()
-                .build(k),
-        }
-    };
-
-    let controls = col()
-        .gap(12.0)
-        .child(
-            row()
-                .w_full()
-                .justify_between()
-                .center_y()
-                .child(
-                    col()
-                        .gap(4.0)
-                        .child(
-                            text(if cfg!(windows) {
-                                "Local Windows Speech / English (US)"
-                            } else {
-                                s.session.mode.contract_rule()
-                            })
-                            .font(typo::BODY_STRONG)
-                            .color(p.ink),
-                        )
-                        .child(
-                            text(if cfg!(windows) {
-                                "Two turns. Pause after each answer. No audio files saved."
-                                    .to_string()
-                            } else {
-                                format!(
-                                    "Active provider: {} · Context rev v{} · Refusals logged: {}",
-                                    s.vault.state().active_provider.display_name(),
-                                    s.session.context_version,
-                                    s.session.refusal_events.len()
-                                )
-                            })
-                            .font(typo::CAPTION)
-                            .color(p.ink_muted),
-                        ),
-                )
-                .child(start_btn),
-        )
-        .child(scoring_status);
-
-    let telemetry_row = row()
-        .key("studio-telemetry")
-        .w_full()
-        .gap(10.0)
-        .child(stat_card(
-            "stat-p95",
-            "DUPLEX FRAME P95",
-            if s.telemetry.frame_p95_ms > 0.0 {
-                format!("{:.1} ms", s.telemetry.frame_p95_ms)
-            } else {
-                "Idle".to_string()
-            },
-            "Target <80.0 ms frame deadline".to_string(),
-            p,
-            hair,
-        ))
-        .child(stat_card(
-            "stat-rms",
-            "INPUT LEVEL (PROXY)",
-            format!("{:.1} dBFS", s.telemetry.rms_dbfs),
-            "Delivery proxy only — never emotion/score".to_string(),
-            p,
-            hair,
-        ))
-        .child(stat_card(
-            "stat-pace",
-            "SPEAKING PACE (PROXY)",
-            format!("{:.0} WPM", s.telemetry.speaking_wpm),
-            format!(
-                "Pause: {} ms · Zero accent/pitch scoring",
-                s.telemetry.pause_ms
-            ),
-            p,
-            hair,
-        ));
-
-    #[cfg(windows)]
-    let telemetry_row = {
-        let _ = telemetry_row;
-        let status = if s.practice.status.is_empty() {
-            "Allow microphone access for desktop apps in Windows Settings. Listen to the question before answering.".to_string()
-        } else {
-            s.practice.status.clone()
-        };
-        let mut content = col().gap(8.0).child(
-            text(status)
-                .font(typo::BODY_STRONG)
-                .color(p.ink)
-                .wrap()
-                .w_full(),
-        );
-        for (i, answer) in s.practice.answers.iter().enumerate() {
-            content = content.child(
-                text(format!("Answer {}: {}", i + 1, answer))
-                    .font(typo::BODY)
-                    .color(p.ink_muted)
-                    .wrap()
-                    .w_full(),
-            );
-        }
-        panel(
-            "practice-panel",
-            "Voice practice and transcript",
-            p,
-            hair,
-            content,
-        )
-    };
-    let study_list = col()
-        .gap(8.0)
-        .children(s.session.study_sources.iter().enumerate().map(|(i, doc)| {
-            col()
-                .key(format!("study-doc-{i}"))
-                .w_full()
-                .padding(10.0)
-                .fill(p.card_alt)
-                .border(hair, p.rule)
-                .radius(4.0)
-                .gap(4.0)
-                .child(text(doc.title.clone()).font(typo::BODY_STRONG).color(p.ink))
-                .child(
-                    text(doc.excerpt.clone())
-                        .font(typo::CAPTION)
-                        .color(p.ink_muted)
-                        .wrap()
-                        .w_full(),
-                )
-        }));
-
-    col()
-        .key("studio-screen")
-        .w_full()
-        .gap(16.0)
-        .child(panel(
-            "modes-panel",
-            "Select Locked Voice Mode (6 Canonical Personas)",
-            p,
-            hair,
-            col().gap(10.0).child(mode_grid_top).child(mode_grid_bot),
-        ))
-        .child(panel(
-            "session-panel",
-            "Session Control & Contract Enforcement",
-            p,
-            hair,
-            controls,
-        ))
-        .child(telemetry_row)
-        .child(panel(
-            "study-panel",
-            "StudyContainer Source Grounding (Locked Citations)",
-            p,
-            hair,
-            study_list,
-        ))
-}
-
-/// 02 / Local Hardware Check & Recommended Model Configuration
 pub fn hardware_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
     let hw = &s.hardware;
     let rec = &s.recommendation;
@@ -304,10 +43,7 @@ pub fn hardware_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             "hw-ram",
             "SYSTEM MEMORY",
             format!("{:.1} GiB", hw.ram_total_mib as f64 / 1024.0),
-            format!(
-                "{:.1} GiB available · Zero Electron tax",
-                hw.ram_available_mib as f64 / 1024.0
-            ),
+            format!("{:.1} GiB available", hw.ram_available_mib as f64 / 1024.0),
             p,
             hair,
         ))
@@ -327,7 +63,7 @@ pub fn hardware_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             "hw-disk",
             "MODEL STORAGE FREE",
             format!("{} GiB", hw.disk_free_gib),
-            "Checked against 1-button install bundle".to_string(),
+            "Available to download models".to_string(),
             p,
             hair,
         ));
@@ -409,23 +145,17 @@ pub fn hardware_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         .w_full()
         .gap(16.0)
         .child(metrics)
-        .child(panel(
-            "rec-panel",
-            "Recommended Model & Runtime Configuration",
-            p,
-            hair,
-            config_body,
-        ))
+        .child(panel("rec-panel", "Suggested models", p, hair, config_body))
         .child(panel(
             "rationale-panel",
-            "Empirical Benchmark Rationale & Guards",
+            "Recommendations for this computer",
             p,
             hair,
             rationale_body,
         ))
         .child(panel(
             "tools-panel",
-            "Detected Local Runtime Binaries & Loopback Services",
+            "Local software and services",
             p,
             hair,
             tools_row,
@@ -457,7 +187,7 @@ pub fn installer_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         if s.installer_running {
             "Installing & Verifying..."
         } else {
-            "1-Button Install Recommended Stack"
+            "Install recommended models"
         },
         true,
         p,

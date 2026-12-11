@@ -29,11 +29,14 @@ fn click(rt: &mut Runtime<AppState>, key: &str) {
 }
 
 #[test]
-fn navigates_all_six_screens_and_toggles_theme() {
+fn navigates_both_menu_levels_and_toggles_theme() {
     let mut rt = test_runtime("nav");
     assert_eq!(rt.state.screen, Screen::Studio);
 
     for screen in Screen::ALL {
+        if screen == Screen::Settings {
+            click(&mut rt, "open-settings");
+        }
         click(&mut rt, screen.key());
         assert_eq!(rt.state.screen, screen);
     }
@@ -75,6 +78,7 @@ fn voice_studio_enforces_mode_lock_and_keeps_unverified_scoring_disabled() {
 #[test]
 fn byok_screen_fails_closed_until_explicit_cloud_consent_toggled() {
     let mut rt = test_runtime("byok");
+    click(&mut rt, "open-settings");
     click(&mut rt, "nav-byok");
     assert!(!rt.state.vault.state().cloud_audio_consent);
 
@@ -108,6 +112,7 @@ fn byok_screen_fails_closed_until_explicit_cloud_consent_toggled() {
 #[test]
 fn hardware_preview_and_updater_channel_controls_work() {
     let mut rt = test_runtime("hw_upd");
+    click(&mut rt, "open-settings");
     click(&mut rt, "nav-hardware");
     click(&mut rt, "simulate-l4");
     assert!(rt.state.recommendation.supports_local_full_duplex);
@@ -124,5 +129,72 @@ fn hardware_preview_and_updater_channel_controls_work() {
     click(&mut rt, "chan-beta");
     assert_eq!(rt.state.release_channel, ReleaseChannel::Beta);
     click(&mut rt, "toggle-auto-updates");
-    assert!(!rt.state.auto_check_updates);
+    assert!(rt.state.auto_check_updates);
+}
+
+#[test]
+fn local_profiles_isolate_sessions_and_restore_choices() {
+    let mut rt = test_runtime("profile");
+    click(&mut rt, "nav-profiles");
+    click(&mut rt, "new-profile");
+    rt.state.account.name = rune::TextEdit::new("Rin");
+    rt.state.account.goal = rune::TextEdit::new("Shorter answers");
+    click(&mut rt, "save-profile");
+    assert_eq!(rt.state.account.profile().name, "Rin");
+    click(&mut rt, "tint-3");
+    click(&mut rt, "open-settings");
+    click(&mut rt, "speed-2");
+    click(&mut rt, "nav-studio");
+    click(&mut rt, "mode-language");
+    let path = std::env::temp_dir().join(format!(
+        "oi_rune_ui_profile_{}/vault.json",
+        std::process::id()
+    ));
+    let loaded = crate::account::Account::load(&path);
+    assert_eq!(loaded.profile().mode, VoiceMode::Language);
+    assert_eq!((loaded.profile().tint, loaded.profile().rate), (3, 2));
+    #[cfg(windows)]
+    rt.state.practice.answers.push("Private".into());
+    click(&mut rt, "nav-profiles");
+    click(&mut rt, "profile-0");
+    assert_eq!(rt.state.session.mode, VoiceMode::Interview);
+    #[cfg(windows)]
+    assert!(rt.state.practice.answers.is_empty());
+    click(&mut rt, "profile-1");
+    click(&mut rt, "delete-profile");
+    assert_eq!(rt.state.account.saved.profiles.len(), 2);
+    click(&mut rt, "delete-profile");
+    assert_eq!(crate::account::Account::load(&path).saved.profiles.len(), 1);
+}
+
+#[test]
+fn endpoint_validation_and_preferences() {
+    let mut rt = test_runtime("endpoint");
+    click(&mut rt, "nav-models");
+    rt.state.account.port = rune::TextEdit::new("0@other.com");
+    click(&mut rt, "test-model");
+    assert_eq!(rt.state.account.saved.port, 11434);
+    rt.state.account.port = rune::TextEdit::new("12345");
+    click(&mut rt, "test-model");
+    assert_eq!(rt.state.account.saved.port, 12345);
+    click(&mut rt, "open-settings");
+    click(&mut rt, "still");
+    assert!(rt.state.account.saved.still);
+}
+
+#[cfg(windows)]
+#[test]
+fn avatar_changes_with_energy_and_respects_reduced_motion() {
+    let mut quiet = crate::orb::Orb::default();
+    let mut loud = crate::orb::Orb::default();
+    quiet.sample(0, false, false);
+    loud.sample(90, false, false);
+    assert_ne!(quiet.pixels.rgba(), loud.pixels.rgba());
+    let last = loud.pixels.rgba();
+    loud.sample(20, true, true);
+    assert_eq!(last, loud.pixels.rgba());
+    loud.sample(20, true, false);
+    assert_ne!(last, loud.pixels.rgba());
+    loud.reset();
+    assert_eq!(loud.level, 0.);
 }

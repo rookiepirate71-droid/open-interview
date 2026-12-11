@@ -1,9 +1,4 @@
-//! Brutalist / Historical Editorial Rune theme tokens for Open Interview.
-//!
-//! Two high-contrast, archival palettes matching Open Interview's distinctive design:
-//! - Editorial Parchment (Light): warm archival paper, iron-gall ink, oxblood accent, hairline rules.
-//! - Studio Obsidian (Dark): charcoal matte ink, warm bone typography, vermilion-oxblood accent.
-
+//! Shared colors for the studio and preference sheets.
 use rune::Color;
 use rune_kit::Kit;
 
@@ -55,17 +50,17 @@ impl OiPalette {
     pub fn parchment() -> Self {
         Self {
             dark: false,
-            bg: srgb(0xF3EEE4),
-            sidebar_bg: srgb(0xEAE3D5),
-            card_bg: srgb(0xFAF7F0),
-            card_alt: srgb(0xF0E9DC),
+            bg: srgb(0xF9F8F5),
+            sidebar_bg: srgb(0xF4F3F0),
+            card_bg: srgb(0xFFFFFF),
+            card_alt: srgb(0xF4F3F0),
             ink: srgb(0x181614),
             ink_muted: srgb(0x575046),
-            ink_faint: srgb(0x8A8174),
-            rule: srgb(0xCFC6B5),
-            rule_strong: srgb(0x2A2622),
-            accent: srgb(0x9E2A2B),
-            accent_soft: srgb(0xF2DFDD),
+            ink_faint: srgb(0x706D65),
+            rule: srgb(0xE3E1DB),
+            rule_strong: srgb(0xD8D6D0),
+            accent: srgb(0xC4371B),
+            accent_soft: srgb(0xFFE9DE),
             accent_ink: srgb(0xFAF7F0),
             ok: srgb(0x236246),
             ok_soft: srgb(0xDCF0E5),
@@ -87,10 +82,10 @@ impl OiPalette {
             card_alt: srgb(0x26221E),
             ink: srgb(0xF0EAE0),
             ink_muted: srgb(0xACA498),
-            ink_faint: srgb(0x756E65),
+            ink_faint: srgb(0xA39B94),
             rule: srgb(0x36312B),
             rule_strong: srgb(0x6E655A),
-            accent: srgb(0xD9534F),
+            accent: srgb(0xBE391F),
             accent_soft: srgb(0x3D1E1D),
             accent_ink: srgb(0xFAF7F0),
             ok: srgb(0x52B788),

@@ -7,9 +7,14 @@ function Publish([string]$kind, [string]$message) {
 }
 function Speak([string]$name, [string]$message) {
     Publish 'Speaking' $message
-    if ($fixture) { $voice.SetOutputToWaveFile((Join-Path $fixture "$name.wav")) }
-    $voice.Speak($message)
-    if ($fixture) { $voice.SetOutputToNull() }
+    $audio = [IO.MemoryStream]::new()
+    try {
+        $voice.SetOutputToWaveStream($audio)
+        $voice.Speak($message)
+        $voice.SetOutputToNull()
+        if ($fixture) { [IO.File]::WriteAllBytes((Join-Path $fixture "$name.wav"), $audio.ToArray()) }
+        [Meter]::Play($audio, [bool]$fixture, $false)
+    } finally { $audio.Dispose() }
 }
 function Listen([int]$turn) {
     if ($fixture) {
@@ -19,6 +24,11 @@ function Listen([int]$turn) {
     }
     try {
         Publish 'Listening' "Answer $turn of 2. Speak now, then pause to finish."
+        if ($fixture) {
+            # Windows exposes device levels only for live recognition.
+            $wav = [IO.MemoryStream]::new([IO.File]::ReadAllBytes((Join-Path $fixture "answer-$turn.wav")))
+            try { [Meter]::Play($wav, $true, $true) } finally { $wav.Dispose() }
+        }
         $words = [Collections.Generic.List[string]]::new()
         $timer = [Diagnostics.Stopwatch]::StartNew()
         do {
@@ -38,12 +48,16 @@ function Listen([int]$turn) {
 
 try {
     Add-Type -AssemblyName System.Speech
+    Add-Type -ReferencedAssemblies ([System.Speech.Recognition.SpeechRecognitionEngine].Assembly.Location) -TypeDefinition @'
+METER_SOURCE
+'@
     $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+    $voice.Rate = [int]$env:OI_RATE
     $reader = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]'en-US')
     $reader.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
     $reader.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(850)
     $reader.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1200)
-    if (-not $fixture) { $voice.SetOutputToDefaultAudioDevice() }
+    [Meter]::Attach($reader)
     $prompts = switch ($env:OI_MODE) {
         interview { 'Tell me about a problem you solved for a team. What did you do?'; 'What changed as a result, and how did you measure it?' }
         language { 'In English, describe a place you like to visit.'; 'How would you invite a friend to visit that place with you?' }
