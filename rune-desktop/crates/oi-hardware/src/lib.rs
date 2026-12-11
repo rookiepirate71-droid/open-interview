@@ -134,7 +134,12 @@ pub fn probe_local_hardware(install_dir: &Path) -> HardwareProfile {
         .map(|n| n.get())
         .unwrap_or(2);
     let cpu_model = detect_cpu_model(&os);
+    #[cfg(windows)]
+    let (ram_total_mib, ram_available_mib, disk_free_gib) =
+        windows_capacity(install_dir).unwrap_or((0, 0, 0));
+    #[cfg(not(windows))]
     let (ram_total_mib, ram_available_mib) = detect_memory_mib(&os);
+    #[cfg(not(windows))]
     let disk_free_gib = detect_disk_free_gib(install_dir);
     let gpu = detect_gpu(&os, &arch, ram_total_mib);
 
@@ -416,6 +421,31 @@ fn detect_cpu_model(os: &str) -> String {
     format!("{} CPU", std::env::consts::ARCH)
 }
 
+#[cfg(windows)]
+fn windows_capacity(dir: &Path) -> Option<(u64, u64, u64)> {
+    use std::os::windows::process::CommandExt;
+    let system = std::path::PathBuf::from(std::env::var_os("SystemRoot")?);
+    let output=Command::new(system.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
+        .creation_flags(0x08000000)
+        .env("OI_MODELS_ROOT",dir)
+        .args(["-NoProfile","-NonInteractive","-Command",r#"
+            $ErrorActionPreference='Stop'
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            $pc=[Microsoft.VisualBasic.Devices.ComputerInfo]::new()
+            $pc.TotalPhysicalMemory
+            $pc.AvailablePhysicalMemory
+            [IO.DriveInfo]::new([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($env:OI_MODELS_ROOT))).AvailableFreeSpace
+        "#]).output().ok()?;
+    let data = String::from_utf8(output.stdout).ok()?;
+    let mut values = data.split_whitespace().map(str::parse::<u64>);
+    Some((
+        values.next()?.ok()? >> 20,
+        values.next()?.ok()? >> 20,
+        values.next()?.ok()? >> 30,
+    ))
+}
+
+#[cfg(not(windows))]
 fn detect_memory_mib(os: &str) -> (u64, u64) {
     if os == "linux"
         && let Ok(text) = std::fs::read_to_string("/proc/meminfo")
@@ -449,6 +479,7 @@ fn detect_memory_mib(os: &str) -> (u64, u64) {
     (8_192, 4_096)
 }
 
+#[cfg(not(windows))]
 fn detect_disk_free_gib(path: &Path) -> u64 {
     let target = if path.exists() { path } else { Path::new(".") };
     if let Ok(out) = Command::new("df")
@@ -470,7 +501,20 @@ fn detect_disk_free_gib(path: &Path) -> u64 {
 }
 
 fn detect_gpu(os: &str, arch: &str, ram_total_mib: u64) -> GpuInfo {
-    if let Ok(out) = Command::new("nvidia-smi")
+    #[cfg(not(windows))]
+    let mut smi = Command::new("nvidia-smi");
+    #[cfg(windows)]
+    let mut smi;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        smi = Command::new(
+            std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default())
+                .join(r"System32\nvidia-smi.exe"),
+        );
+        smi.creation_flags(0x08000000);
+    }
+    if let Ok(out) = smi
         .args([
             "--query-gpu=name,memory.total,memory.free,driver_version",
             "--format=csv,noheader,nounits",
@@ -515,6 +559,7 @@ fn detect_gpu(os: &str, arch: &str, ram_total_mib: u64) -> GpuInfo {
     GpuInfo::none()
 }
 
+#[cfg(not(windows))]
 fn parse_first_u64(s: &str) -> Option<u64> {
     s.split_whitespace().next()?.parse::<u64>().ok()
 }

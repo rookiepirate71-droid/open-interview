@@ -49,11 +49,26 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                     ),
             )
             .child(
-                text(mode.subtitle())
-                    .font(typo::CAPTION)
-                    .color(p.ink_muted)
-                    .wrap()
-                    .w_full(),
+                text(if cfg!(windows) {
+                    match mode {
+                        VoiceMode::Interview => "Describe a problem and explain your impact.",
+                        VoiceMode::Language => "Describe a place and invite a friend in English.",
+                        VoiceMode::SocialSkills => "Practise meeting a new colleague.",
+                        VoiceMode::Study => "Recall the Raft example below.",
+                        VoiceMode::SpeechPractice => {
+                            "Compare a full explanation with a shorter one."
+                        }
+                        VoiceMode::FreeConversation => {
+                            "Reflect on something you enjoyed this week."
+                        }
+                    }
+                } else {
+                    mode.subtitle()
+                })
+                .font(typo::CAPTION)
+                .color(p.ink_muted)
+                .wrap()
+                .w_full(),
             );
 
         if idx < 3 {
@@ -63,7 +78,13 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         }
     }
 
-    let start_label = if s.session.session_active {
+    let start_label = if cfg!(windows) {
+        if s.session.session_active {
+            "Stop practice"
+        } else {
+            "Start with microphone"
+        }
+    } else if s.session.session_active {
         "End Locked Session"
     } else {
         "Start Mode-Locked Session"
@@ -72,15 +93,22 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
         st.toggle_session();
     });
 
-    let scoring_status = match s.session.verification.can_score_final_answer() {
-        Ok(()) => Badge::new("SCORING READY · HEARD QUESTION VERIFIED")
-            .variant(BadgeVariant::Success)
+    let scoring_status = if cfg!(windows) {
+        Badge::new("GUIDED PRACTICE / LOCAL DICTATION / NO SCORING")
+            .variant(BadgeVariant::Neutral)
             .standard()
-            .build(k),
-        Err(_) => Badge::new("SCORING DISABLED · UNVERIFIED NON-FINAL TEXT")
-            .variant(BadgeVariant::Warning)
-            .standard()
-            .build(k),
+            .build(k)
+    } else {
+        match s.session.verification.can_score_final_answer() {
+            Ok(()) => Badge::new("SCORING READY · HEARD QUESTION VERIFIED")
+                .variant(BadgeVariant::Success)
+                .standard()
+                .build(k),
+            Err(_) => Badge::new("SCORING DISABLED · UNVERIFIED NON-FINAL TEXT")
+                .variant(BadgeVariant::Warning)
+                .standard()
+                .build(k),
+        }
     };
 
     let controls = col()
@@ -94,17 +122,26 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                     col()
                         .gap(4.0)
                         .child(
-                            text(s.session.mode.contract_rule())
-                                .font(typo::BODY_STRONG)
-                                .color(p.ink),
+                            text(if cfg!(windows) {
+                                "Local Windows Speech / English (US)"
+                            } else {
+                                s.session.mode.contract_rule()
+                            })
+                            .font(typo::BODY_STRONG)
+                            .color(p.ink),
                         )
                         .child(
-                            text(format!(
-                                "Active provider: {} · Context rev v{} · Refusals logged: {}",
-                                s.vault.state().active_provider.display_name(),
-                                s.session.context_version,
-                                s.session.refusal_events.len()
-                            ))
+                            text(if cfg!(windows) {
+                                "Two turns. Pause after each answer. No audio files saved."
+                                    .to_string()
+                            } else {
+                                format!(
+                                    "Active provider: {} · Context rev v{} · Refusals logged: {}",
+                                    s.vault.state().active_provider.display_name(),
+                                    s.session.context_version,
+                                    s.session.refusal_events.len()
+                                )
+                            })
                             .font(typo::CAPTION)
                             .color(p.ink_muted),
                         ),
@@ -149,6 +186,38 @@ pub fn studio_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
             hair,
         ));
 
+    #[cfg(windows)]
+    let telemetry_row = {
+        let _ = telemetry_row;
+        let status = if s.practice.status.is_empty() {
+            "Allow microphone access for desktop apps in Windows Settings. Listen to the question before answering.".to_string()
+        } else {
+            s.practice.status.clone()
+        };
+        let mut content = col().gap(8.0).child(
+            text(status)
+                .font(typo::BODY_STRONG)
+                .color(p.ink)
+                .wrap()
+                .w_full(),
+        );
+        for (i, answer) in s.practice.answers.iter().enumerate() {
+            content = content.child(
+                text(format!("Answer {}: {}", i + 1, answer))
+                    .font(typo::BODY)
+                    .color(p.ink_muted)
+                    .wrap()
+                    .w_full(),
+            );
+        }
+        panel(
+            "practice-panel",
+            "Voice practice and transcript",
+            p,
+            hair,
+            content,
+        )
+    };
     let study_list = col()
         .gap(8.0)
         .children(s.session.study_sources.iter().enumerate().map(|(i, doc)| {

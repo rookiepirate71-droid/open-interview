@@ -358,10 +358,15 @@ impl fmt::Display for ByokVault {
 
 impl ByokVault {
     pub fn default_vault_path() -> PathBuf {
-        let base = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .unwrap_or_else(|| PathBuf::from("."));
+        let base = if cfg!(windows) {
+            std::env::var_os("LOCALAPPDATA")
+        } else {
+            None
+        }
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .unwrap_or_else(|| PathBuf::from("."));
         base.join("open-interview-rune").join("vault.json")
     }
 

@@ -7,8 +7,11 @@
 //!   open-interview-rune --scene studio --snap studio.png --tree studio.json
 //!   open-interview-rune --scene hardware-l4 --snap hardware.png
 
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod state;
 mod views;
+#[cfg(windows)]
+mod windows_voice;
 
 #[cfg(test)]
 mod tests;
@@ -20,6 +23,11 @@ use views::root_view;
 const WINDOW_SIZE: (f32, f32) = (1160.0, 760.0);
 
 fn on_key(s: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
+    #[cfg(windows)]
+    if matches!(event.key, Key::Escape) && s.session.session_active {
+        s.toggle_session();
+        return true;
+    }
     if s.screen == Screen::Byok {
         match &event.key {
             Key::Backspace => {
@@ -61,7 +69,7 @@ fn on_key(s: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
 fn st_save_key(s: &mut AppState, prov: oi_vault::ProviderId, draft: &str) -> bool {
     match s.vault.set_api_key(prov, draft) {
         Ok(()) => {
-            s.status_toast = format!("Encrypted key saved for {} (0600).", prov.display_name());
+            s.status_toast = format!("Encrypted key saved for {}.", prov.display_name());
             true
         }
         Err(e) => {
@@ -151,6 +159,14 @@ fn maybe_handle_headless_cli() -> bool {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if let Some(folder) = parse_cli_flag(&std::env::args().collect::<Vec<_>>(), "--voice-check") {
+        if let Err(e) = windows_voice::check(std::path::Path::new(&folder)) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if maybe_handle_headless_cli() {
         return;
     }

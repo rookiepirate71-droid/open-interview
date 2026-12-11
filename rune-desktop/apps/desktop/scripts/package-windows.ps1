@@ -1,32 +1,25 @@
 param(
-    [Parameter(Mandatory = $true)][string]$BinaryPath,
-    [Parameter(Mandatory = $true)][string]$OutDir,
-    [string]$Version = "0.1.0",
-    [string]$Arch = "x64"
+    [Parameter(Mandatory)][string]$BinaryPath,
+    [Parameter(Mandatory)][string]$OutDir,
+    [Parameter(Mandatory)][ValidatePattern('^v?[0-9][0-9a-zA-Z.-]*$')][string]$Version,
+    [ValidateSet("x64","arm64")][string]$Arch = "x64"
 )
-
 $ErrorActionPreference = "Stop"
-
-if (-not (Test-Path $BinaryPath)) {
-    throw "Binary not found: $BinaryPath"
-}
-
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$CleanVersion = $Version.TrimStart("v")
-$Stem = "open-interview-rune-$CleanVersion-windows-$Arch"
-$Stage = Join-Path ([System.IO.Path]::GetTempPath()) ("oi-rune-stage-" + [System.Guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-
+$exe = (Resolve-Path -LiteralPath $BinaryPath).Path
+$guide = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../../../WINDOWS.md")).Path
+$directory = New-Item -ItemType Directory -Force -Path $OutDir
+$label = $Version.TrimStart('v')
+if ($label -notlike '*-windows.*') { $label += '-windows' }
+$name = "open-interview-rune-$label-$Arch.zip"
+$zipPath = Join-Path $directory.FullName $name
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
 try {
-    Copy-Item $BinaryPath (Join-Path $Stage "open-interview-rune.exe")
-    $ZipPath = Join-Path $OutDir "$Stem.zip"
-    if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-    Compress-Archive -Path (Join-Path $Stage "*") -DestinationPath $ZipPath -CompressionLevel Optimal
-
-    $Hash = (Get-FileHash -Algorithm SHA256 -Path $ZipPath).Hash.ToLowerInvariant()
-    "$Hash  $Stem.zip" | Set-Content -Encoding Ascii (Join-Path $OutDir "SHA256SUMS")
-    Write-Host "Packaged Windows artifact: $ZipPath ($Hash)"
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $exe, "open-interview-rune.exe") | Out-Null
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $guide, "WINDOWS.md") | Out-Null
+} finally {
+    $zip.Dispose()
 }
-finally {
-    if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
-}
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+"$hash  $name" | Set-Content -Encoding Ascii (Join-Path $directory.FullName "SHA256SUMS")
+Write-Output "Packaged $zipPath ($hash)"

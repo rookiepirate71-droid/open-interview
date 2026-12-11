@@ -35,3 +35,5 @@ rune-desktop/.staging/
 __pycache__/
 *.pyc
 
+
+/.codegraph/

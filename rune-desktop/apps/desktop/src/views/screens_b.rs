@@ -219,10 +219,8 @@ pub fn byok_view(s: &AppState, p: OiPalette, k: &Kit, hair: f32) -> El {
                         match st.vault.set_api_key(prov, &draft) {
                             Ok(()) => {
                                 st.key_draft_input.clear();
-                                st.status_toast = format!(
-                                    "Encrypted key saved for {} (0600).",
-                                    prov.display_name()
-                                );
+                                st.status_toast =
+                                    format!("Encrypted key saved for {}.", prov.display_name());
                             }
                             Err(e) => st.status_toast = e,
                         }

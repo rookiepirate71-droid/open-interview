@@ -9,7 +9,7 @@ use oi_updater::{
     current_target_triple, download_and_stage_update, extract_binary_from_archive,
     swap_binary_with_rollback,
 };
-use oi_vault::{AuthorizationDecision, ByokVault, ProviderId, redact_for_cloud_prompt};
+use oi_vault::{ByokVault, ProviderId, redact_for_cloud_prompt};
 use oi_voice_core::{
     DeliveryTelemetry, GatewayStatus, SessionLifecycle, SessionState, VoiceMode, poll_local_gateway,
 };
@@ -84,6 +84,8 @@ impl Screen {
 }
 
 pub struct AppState {
+    #[cfg(windows)]
+    pub practice: crate::windows_voice::Practice,
     pub app_handle: Option<AppHandle<AppState>>,
     pub screen: Screen,
     pub dark_mode: bool,
@@ -129,6 +131,8 @@ impl AppState {
         let redaction_demo_output = redact_for_cloud_prompt(sample_prompt);
 
         Self {
+            #[cfg(windows)]
+            practice:Default::default(),
             app_handle,
             screen: Screen::Studio,
             dark_mode: false,
@@ -140,7 +144,7 @@ impl AppState {
             vault,
             selected_provider: ProviderId::LocalOllama,
             key_draft_input: String::new(),
-            key_draft_preview_banner: "Encrypted at rest (0600); plaintext secrets are never logged.".to_string(),
+            key_draft_preview_banner: "Encrypted at rest; plaintext secrets are never logged.".to_string(),
             redaction_demo_output,
             session: SessionState::default(),
             telemetry: DeliveryTelemetry::default(),
@@ -401,28 +405,39 @@ impl AppState {
 
     pub fn toggle_session(&mut self) {
         if self.session.session_active {
+            #[cfg(windows)]
+            {
+                self.practice.stop();
+                self.practice.status = "Stopped. Microphone released.".into();
+            }
             self.session.stop_session();
             self.status_toast = "Voice session ended; mode lock released.".to_string();
         } else {
-            let active_provider = self.vault.state().active_provider;
-            match self.vault.authorize_call(active_provider, 0.05) {
-                AuthorizationDecision::Denied(reason) => {
-                    self.status_toast = reason;
-                }
-                AuthorizationDecision::Allowed { .. } => {
-                    if self.session.lifecycle == SessionLifecycle::Closed {
-                        let _ = self.session.reset_to_idle();
+            // Windows practice calls the local speech engine without a configured provider.
+            #[cfg(not(windows))]
+            if let oi_vault::AuthorizationDecision::Denied(reason) = self
+                .vault
+                .authorize_call(self.vault.state().active_provider, 0.05)
+            {
+                self.status_toast = reason;
+                return;
+            }
+            if self.session.lifecycle == SessionLifecycle::Closed {
+                let _ = self.session.reset_to_idle();
+            }
+            match self.session.start_session(self.session.mode) {
+                Ok(()) => {
+                    self.status_toast = format!(
+                        "Session started in {} (mode-locked, scoring disabled until verified).",
+                        self.session.mode.title()
+                    );
+                    #[cfg(windows)]
+                    if let Err(e) = self.start_practice() {
+                        self.session.stop_session();
+                        self.status_toast = e;
                     }
-                    match self.session.start_session(self.session.mode) {
-                        Ok(()) => {
-                            self.status_toast = format!(
-                                "Session started in {} (mode-locked, scoring disabled until verified).",
-                                self.session.mode.title()
-                            );
-                        }
-                        Err(e) => self.status_toast = e,
-                    }
                 }
+                Err(e) => self.status_toast = e,
             }
         }
     }
