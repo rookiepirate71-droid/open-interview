@@ -1,85 +1,236 @@
 {
-  "version": "0.2.0",
-  "palette": {
-    "DR 09-A": "#F3EEE2",
-    "DR 09-B": "#121212",
-    "dot_screen": [
-      "#F3EFE8",
-      "#EBE2D4",
-      "#3A3A3A",
-      "#252525",
-      "#1A1A1A"
-    ]
-  },
-  "built_at": "2026-12-10T19:26:15.278Z",
   "assets": {
-    "public/3d/card-01-rune-desktop.png": {
-      "bytes": 591627,
-      "sha256": "d949e560af0abcad1d2a7de39e0da3a77b6a15bc1358ef96cf40fd9820e385e5"
+    ".nojekyll": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
-    "public/3d/card-02-duplex-voice.png": {
-      "bytes": 619133,
-      "sha256": "f12ba1c06935a63657626a313ebdeee65f32878dbc28fd17537093b56f971818"
+    "index.html": {
+      "bytes": 14066,
+      "sha256": "0a58bd4582af689c798d279211c360088624e33242057c580c456a4c8d6f4d3b"
     },
-    "public/3d/card-03-evidence-rubric.png": {
-      "bytes": 553753,
-      "sha256": "a003327275516f0d7e7831f397d2288cff99d9ec83bfe3f47614dbbd74d12015"
+    "demo.html": {
+      "bytes": 325,
+      "sha256": "a0c8fde288f48759e7e65868e87203fc24b85c9a841ae436c9b99625ebd05085"
     },
-    "public/3d/card-04-vault-privacy.png": {
-      "bytes": 705882,
-      "sha256": "a52db68ff6cf9e42f932b8abd94c88d7b8dd9d941b9d5bfef5c069af009dd489"
+    "public/mark.svg": {
+      "bytes": 231,
+      "sha256": "82a12c8ce8ece104452486c8cad1a4451099b14cbc719f5dfee59bbb4c5a7b80"
     },
-    "public/3d/card-05-six-modes.png": {
-      "bytes": 461228,
-      "sha256": "7471a73d8ec8e51af128758452139908f393a6ab3961c5e1dfce44f17e343260"
+    "public/question.mp3": {
+      "bytes": 99883,
+      "sha256": "7ce7aaf76c90d64f280099c5112c28a7e8dd23351596f9ceb6ecb745e74715f0"
     },
-    "public/3d/card-06-ivy-vision.png": {
-      "bytes": 578609,
-      "sha256": "3adba9d6d671f0ee563d9b66edf5e219dffa7ba480c33acee3f7c74b6cf1ad2d"
+    "src/studio.js": {
+      "bytes": 8604,
+      "sha256": "b01797e7cc25325a62c482256efc7933fc94cb31e85f633026681d5f081de390"
     },
-    "public/3d/turntable-01-rune-desktop.webp": {
-      "bytes": 145618,
-      "sha256": "3329b5ab0a997de813620db3af231740382077a2bf9186d3e51dfe6c70d98804"
+    "src/voice.js": {
+      "bytes": 3958,
+      "sha256": "36b15fa2c4b0dcf8e962f419421c93a77a98a2e665a5dc9e838c3dd62b9ad7a5"
     },
-    "public/3d/turntable-02-duplex-voice.webp": {
-      "bytes": 232154,
-      "sha256": "9d3dae8a36e3d5c07e7827780b800b419e4463acb82bbda77b76ea88c8432e27"
+    "src/studio.css": {
+      "bytes": 13986,
+      "sha256": "6319f0df80efdb6cf7696a1bcb9b81ead797523e1af6ba1f61f7239d646c7614"
     },
-    "public/3d/turntable-03-evidence-rubric.webp": {
-      "bytes": 123168,
-      "sha256": "59dad822cbed4ad2bed34df8a87f519f71cf0da4eaa9469dade782348b4bf0bd"
+    "src/curves.js": {
+      "bytes": 2407,
+      "sha256": "d815c10bd494e35dc34f26cbdaab60d049678d2b214f8176d52e79870d6bfe6b"
     },
-    "public/3d/turntable-04-vault-privacy.webp": {
-      "bytes": 244636,
-      "sha256": "f2f880125e8a81ddf7ce99752dbbee640da025401cf05596c2d1488072c65129"
+    "public/art/0.webp": {
+      "bytes": 136214,
+      "sha256": "e08169f057bdf73f1ecd8a26d0a4dfd425f33f238e19f2fcfee7b40fb8a5a573"
     },
-    "public/3d/turntable-05-six-modes.webp": {
-      "bytes": 131356,
-      "sha256": "1ac33eb22e58a1418893c85b53bfe55dc6764f00c211a1dd546f3962cb5829f7"
+    "public/art/1.webp": {
+      "bytes": 95914,
+      "sha256": "f1898c049690ff5cc74261ef52d36319c6de4cc86fdd19db7f33d8c9d2751126"
     },
-    "public/3d/turntable-06-ivy-vision.webp": {
-      "bytes": 161658,
-      "sha256": "5d473bd80dbbe3020b41e572ef3879b8a0457e21f182b08ee7499d3747cd286e"
+    "public/art/2.webp": {
+      "bytes": 112362,
+      "sha256": "8b7e2ae37594cb9fe0138cd761a5f259ce818083a59a811951eb8f13f4aec5bc"
     },
-    "public/rune-ui-obsidian.png": {
-      "bytes": 340430,
-      "sha256": "51f29ed642b83b67d94e495f4b10f645621116f7a95dc6d84356edc08e206c71"
+    "public/art/3.webp": {
+      "bytes": 209838,
+      "sha256": "274b691b2686f61ccba36206974bb7f1655853928b3e14358de9b901fdd6ad5c"
     },
-    "public/rune-ui-parchment.png": {
-      "bytes": 341149,
-      "sha256": "878982f4929cdf6d516b5b8ee3e39b6968a90fc4349cc736ffac1d6896adb14b"
+    "public/art/4.webp": {
+      "bytes": 133208,
+      "sha256": "f16a54a93f2733d4bfc40aa424a9ff265489110930b6a2a816535fe9a7ebe16c"
     },
-    "public/posters/poster-01-still-honest.png": {
-      "bytes": 3276025,
-      "sha256": "bc9cc46738daac71c1d23addf266cff670c2c2160d8220b259460680a428395e"
+    "public/art/5.webp": {
+      "bytes": 127184,
+      "sha256": "e8307a697bb0cfaca6417196393f863c19f845a246e4624abdd497f8e465b40e"
     },
-    "public/posters/poster-02-duplex-orb.png": {
-      "bytes": 1856033,
-      "sha256": "d512a9348f400c3131234b7f626f4f39a41377c4737171758ed16a2dc4c9a048"
+    "public/art/curves.bin": {
+      "bytes": 130680,
+      "sha256": "f0541b4f16102caf5943f2a2638a16466c4645295630a63c34a601bf474182e3"
     },
-    "public/posters/poster-03-verbatim-cut.png": {
-      "bytes": 2519074,
-      "sha256": "56fddf1c8999a7432c38b8ecf96a0a8e502d090fad63722dda29b3551c96d18e"
+    "public/art/grain.png": {
+      "bytes": 50257,
+      "sha256": "f5f9f8d98a9f111f098031505bcc1ae6a44f30855bd40e59ab4bb1fe671e9c62"
+    },
+    "public/art/print-0.jpg": {
+      "bytes": 7585295,
+      "sha256": "21d159377cb3b8ebc8394f95bd967d2cad017f965bb6e6eee2ca45865a37b609"
+    },
+    "public/art/print-0.webp": {
+      "bytes": 267688,
+      "sha256": "92dde5853f2481829b688e02d3b08c53b40829037a308aab8bac7464d7ef1e27"
+    },
+    "public/art/print-1.jpg": {
+      "bytes": 6749727,
+      "sha256": "94345c5467057da075f7cd5dd6b9dfa4380a9a38499d66482ece913f0ffccce9"
+    },
+    "public/art/print-1.webp": {
+      "bytes": 211416,
+      "sha256": "82ca362ef5fa463c1a672a166b8b4551d3dc095d6e9354c9666e57203d1778fd"
+    },
+    "public/art/print-2.jpg": {
+      "bytes": 6232908,
+      "sha256": "9a4a12cac470feae58f6468b25b2770bd52748b3e0c88acf60ece93ddfd4d996"
+    },
+    "public/art/print-2.webp": {
+      "bytes": 192332,
+      "sha256": "c178170e7f78e5eea153495d638a54e8dc98973edba5213ab1022a5d7f92f5ba"
+    },
+    "public/art/voice.webp": {
+      "bytes": 741110,
+      "sha256": "3cad002e3159f853e772704b7123d32512b7e5880efc2391e64ce1c34dcb719e"
+    },
+    "public/rune-ui-windows-obsidian.png": {
+      "bytes": 295963,
+      "sha256": "6140196c09d4894ce1092ce3f8e5628b64131b37ad653a4e0f636e6146e692d5"
+    },
+    "public/rune-ui-windows-parchment.png": {
+      "bytes": 295568,
+      "sha256": "9257fb4d24b387a4b40e2429e8f5998af68131a46dad93aa8779a18bfa03fc3b"
+    },
+    "public/fonts/dm-sans.txt": {
+      "bytes": 4502,
+      "sha256": "6fbd040a29c2037a765dfb9f2561e9965b5c95c6dcb5dce516089d63d5f17af7"
+    },
+    "public/fonts/instrument.txt": {
+      "bytes": 4532,
+      "sha256": "b6106a757902d2d412e09d94dc4a226fe3da80485208a98003969f1b8b6b1d74"
+    },
+    "public/fonts/mono.woff2": {
+      "bytes": 14648,
+      "sha256": "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f"
+    },
+    "public/fonts/plex.txt": {
+      "bytes": 5299,
+      "sha256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f"
+    },
+    "public/fonts/sans.woff2": {
+      "bytes": 62724,
+      "sha256": "ca72d2bcea8f4daa783dbdfa2d9b46068c3ce38168e05918fb867aa453b4f890"
+    },
+    "public/fonts/serif.woff2": {
+      "bytes": 22128,
+      "sha256": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    "src/vendor/three-license.txt": {
+      "bytes": 1081,
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    "src/vendor/three.js": {
+      "bytes": 534583,
+      "sha256": "0562549edcb623d555f53a54c14af60832fc8c7094e5d964ae701a6101f7a971"
+    },
+    "tools/check.py": {
+      "bytes": 3722,
+      "sha256": "082a88ea2be8d087a02635e3d8c65272a26ba926acbc14af74f0fb91d8c316f7"
+    },
+    "tools/editions.py": {
+      "bytes": 2956,
+      "sha256": "309a02308a42a46dfc9b5bf8f1b227b38f6c04de68b0e7d192f9abb3b4809b8f"
+    },
+    "tools/prints.py": {
+      "bytes": 3457,
+      "sha256": "c72c56622c5929146b3862d9b1165585ae915388df4d2fc341e5f002f76ae6d2"
+    },
+    "tools/README.md": {
+      "bytes": 1405,
+      "sha256": "466cc997eec902f8b202bd7e4bfc2e6b11cc87cec06ba002d97c455668a9f120"
+    },
+    "public/art/studio-mic.webp": {
+      "bytes": 301374,
+      "sha256": "6a85733e1ab939273567e010453a765fa02e3791b10487f625d7003d4c8ec848"
+    },
+    "tools/docs.py": {
+      "bytes": 21554,
+      "sha256": "a0fd931f6c24745fa27d0b9adc173ae3ca94847d8e3b6acf31e587b941b58b59"
+    },
+    "tools/check_docs.py": {
+      "bytes": 1841,
+      "sha256": "56e23cc6db1db758e53451ef2894fd750f1d57de0dcc97cefde92e1f420cb491"
+    },
+    "docs/api/index.html": {
+      "bytes": 4650,
+      "sha256": "87e589f3f09a3212fcf0b87a5be0f2281e23d2092794d07014105baf195af2d1"
+    },
+    "docs/guide.css": {
+      "bytes": 4412,
+      "sha256": "f917a7c7e634d958963c790f967474312ff88ec3d346b1f42ed062baf3e9806d"
+    },
+    "docs/guide.js": {
+      "bytes": 1753,
+      "sha256": "363c06163e5f9cbe91989671f261c444e1d637acc65ecfe69a4d1bcd9e76a845"
+    },
+    "docs/index.html": {
+      "bytes": 4025,
+      "sha256": "7bdb90a162c123a704743aac5b0639994e2c2c4abd8521e08a738d6fad58fc52"
+    },
+    "docs/install/index.html": {
+      "bytes": 4133,
+      "sha256": "23ed8815d6cb02446a9ec7161118e5e0606761f7192846de953a76cf1236eeb0"
+    },
+    "docs/keys/index.html": {
+      "bytes": 4046,
+      "sha256": "0ae1615f85215b7baf8f5e74c2bd2584ba656ed3084d6e3c332c38ad17d895e2"
+    },
+    "docs/models/index.html": {
+      "bytes": 4660,
+      "sha256": "06f83e62291a2501960e60c2ca68a5612ac385923db0e960bef7bfa433d9d713"
+    },
+    "docs/modes/index.html": {
+      "bytes": 4043,
+      "sha256": "b604d594700cf3d6c4b27e119a859c0dea476504693bb9452d6cc51cf3008b8a"
+    },
+    "docs/practice/index.html": {
+      "bytes": 3981,
+      "sha256": "3c85785095ba8606d12afc634fe96442331597a0c8cc59074741167c0e81c59d"
+    },
+    "docs/privacy/index.html": {
+      "bytes": 4240,
+      "sha256": "fb6570a8e68cb7dfdfe6c4191b5b6d53dbf3e69187c624ab45d77b8670b40b41"
+    },
+    "docs/profiles/index.html": {
+      "bytes": 3915,
+      "sha256": "5addd93429d217372f64bcd45aa3828222aa466c860999dfdda63d7973ae425b"
+    },
+    "docs/releases/index.html": {
+      "bytes": 4026,
+      "sha256": "4b33296a9a3fafa6542bb592ed7c996a06b0eed419eac393c43314ac9fb9c23c"
+    },
+    "docs/search.json": {
+      "bytes": 15953,
+      "sha256": "c86e2500ae6364e65ba1521a24bb296d2c34d88232be7934e60573a265a905d3"
+    },
+    "docs/security/index.html": {
+      "bytes": 4434,
+      "sha256": "bf89e70f400b5a123bcea16eaf16154a083e041872a2da7c0b396405bb784ee6"
+    },
+    "docs/shortcuts/index.html": {
+      "bytes": 3535,
+      "sha256": "840046eb7bc8a33c572d3b72c78d5c0cf185425f68af9a306b2374cca229a317"
+    },
+    "docs/terms/index.html": {
+      "bytes": 3424,
+      "sha256": "f29eeac45006416875ff8e1fc508ac6d5aae6e1fc2ea94ccfad2548229af75c1"
+    },
+    "docs/troubleshooting/index.html": {
+      "bytes": 4451,
+      "sha256": "81c322be371f791015477d156ce88a37035618abe729e088aab631907c5db5a3"
     }
   }
 }

@@ -1,231 +1,119 @@
 <!doctype html>
-<html lang="en" data-theme="rice">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Open Interview: Native Rust Rune Voice Interviewer</title>
-    <meta
-      name="description"
-      content="Local-first native Rust (Rune) voice interviewer that builds a rubric from your job posting, runs continuous NF4 full-duplex speech, and cites exact candidate wording for every score."
-    />
-    <meta property="og:title" content="Open Interview: Native Rust Rune Voice Interviewer" />
-    <meta
-      property="og:description"
-      content="Native Rust Rune desktop app replacing Electron (34/34 tests, ChaCha20-Poly1305 AEAD vault), DuetaSpan-7B NF4 L4 benchmarks (9.84 GiB, 59.38 ms p95), and Interlatent Ivy visual context spans."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#f3eee2" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://db.onlinewebfonts.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,75..125,200..900;1,75..125,200..900&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap"
-    />
-    <link rel="stylesheet" href="./src/fonts.css" />
-    <link rel="stylesheet" href="./src/styles.css" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "SoftwareApplication",
-            "name": "Open Interview",
-            "applicationCategory": "EducationalApplication",
-            "operatingSystem": "Linux, macOS, Windows",
-            "softwareVersion": "0.2.0",
-            "description": "Local-first native Rust (Rune) voice interviewer that generates rubrics from job descriptions, runs local or continuous NF4 full-duplex speech, and cites exact transcript evidence for every score.",
-            "featureList": [
-              "Native Rust Rune desktop replacing Electron under forbid(unsafe_code)",
-              "Audited ChaCha20-Poly1305 AEAD + HKDF-SHA256 + zeroize credential vault",
-              "Continuous DuetaSpan-7B NF4 speech core (9.84 GiB VRAM, 59.38 ms p95 on L4)",
-              "Verbatim transcript evidence citations for every competency score",
-              "Interactive Moon, Ripple, and Drape halftone Agent State-of-Mind orb",
-              "Interlatent Ivy v1.30.0 multimodal visual-context span extraction"
-            ]
-          },
-          {
-            "@type": "FAQPage",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Does Open Interview upload interviews by default?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "No. Local inference runs on loopback by default. External cloud providers require explicit per-session consent and apply prompt redaction."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Does Open Interview score emotion, personality, or accent?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Never. Scores cite exact candidate transcript wording only; acoustic and visual cues are strictly non-scoring technical signals."
-                }
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-  </head>
-  <body>
-    <header class="nav">
-      <div class="wrap nav-inner">
-        <a class="brand" href="#top">
-          <span class="brand-mark" aria-hidden="true"></span>
-          <span>Open Interview</span>
-        </a>
-        <nav class="nav-links" aria-label="Primary">
-          <a href="#features">Features</a>
-          <a href="#desktop">Rune App</a>
-          <a href="#metrics">Benchmarks</a>
-          <a href="#posters">Prints</a>
-          <a href="./demo.html">Demo</a>
-        </nav>
-        <div class="nav-controls">
-          <button id="dither-toggle" class="btn btn-sm" type="button">Living ASCII</button>
-          <button id="theme-toggle" class="btn btn-sm" type="button">Rice Paper</button>
-        </div>
-      </div>
-    </header>
-
-    <main id="top">
-      <section class="hero">
-        <div class="wrap hero-grid">
-          <div>
-            <h1>Every score cites your exact words.</h1>
-            <p class="hero-lead">
-              Local-first native Rust voice interviewer on Rune, NF4 speech, and AEAD cryptography.
-            </p>
-            <div class="hero-cta">
-              <a
-                class="btn btn-primary"
-                href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.0-rune"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Download Rune v0.2.0
-              </a>
-              <a class="btn" href="./demo.html">Try Interactive Demo</a>
-            </div>
-            <div class="hero-metrics" aria-label="Verified measurements">
-              <div class="metric-item">
-                <strong class="mono">34 / 34</strong>
-                <span>Rust tests, 0 unsafe</span>
-              </div>
-              <div class="metric-item">
-                <strong class="mono">9.84 GiB</strong>
-                <span>NF4 peak on L4</span>
-              </div>
-              <div class="metric-item">
-                <strong class="mono">59.38 ms</strong>
-                <span>p95 frame latency</span>
-              </div>
-              <div class="metric-item">
-                <strong class="mono">$0.0025</strong>
-                <span>Live Ivy 6-clip QA</span>
-              </div>
-            </div>
-          </div>
-
-          <figure class="orb-figure" aria-label="Illustrated preview of interview states">
-            <canvas id="agent-orb" width="440" height="400" aria-hidden="true"></canvas>
-            <figcaption id="orb-state-title">Listening</figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section id="features">
-        <div class="wrap">
-          <div class="sec-head">
-            <div>
-              <h2>How each layer works in 3D.</h2>
-              <p class="sec-sub">
-                Six fine-grained halftone cards. Hover or focus a card to send a liquid wave across its surface and reveal its 3D model.
-              </p>
-            </div>
-            <div class="wrapped-toolbar">
-              <button id="mode-grid" class="btn btn-sm btn-active" type="button">6-Card Grid</button>
-              <button id="mode-story" class="btn btn-sm" type="button">Story Deck</button>
-            </div>
-          </div>
-
-          <div id="story-progress" class="story-progress" aria-label="Feature card progress"></div>
-          <div id="wrapped-cards" class="wrapped-grid"></div>
-          <div id="story-nav" class="story-nav">
-            <button id="story-prev" class="btn btn-sm" type="button">Previous</button>
-            <button id="story-next" class="btn btn-sm btn-primary" type="button">Next Card</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="desktop">
-        <div class="wrap">
-          <div class="sec-head">
-            <div>
-              <h2>Native Rust Rune desktop.</h2>
-              <p class="sec-sub">
-                Captured straight from the compiled <code>open-interview-rune</code> Vulkan binary. Switch themes in the header to compare both palettes.
-              </p>
-            </div>
-          </div>
-
-          <div class="rune-showcase">
-            <div class="rune-screen-box">
-              <div class="rune-screen-bar mono">
-                <span id="rune-theme-label">Rice Paper, Vulkan Lavapipe</span>
-                <span>1280 x 800, 6 screens</span>
-              </div>
-              <img
-                id="rune-preview-img"
-                src="./public/rune-ui-parchment.png"
-                alt="Compiled native Rust Rune Open Interview desktop application rendered via Vulkan Lavapipe"
-              />
-            </div>
-
-            <div class="rune-specs">
-              <div class="spec-row">
-                <strong>Zero-Electron Rust Workspace</strong>
-                <span>Six crates compiled with <code>unsafe_code = "forbid"</code>.</span>
-              </div>
-              <div class="spec-row">
-                <strong>ChaCha20-Poly1305 AEAD Vault</strong>
-                <span>HKDF-SHA256 per-provider keys, OS random nonces, AAD binding, and zeroize wiping.</span>
-              </div>
-              <div class="spec-row">
-                <strong>Fail-Closed Self-Updater</strong>
-                <span>Mandatory 64-hex SHA-256 and HTTPS checks with verified HTTP tamper rollback.</span>
-              </div>
-              <div class="spec-row">
-                <strong>Legacy Electron Preserved</strong>
-                <span>Default scripts run Rune; legacy Electron stays under <code>*:electron-legacy</code>.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="metrics">
-        <div class="wrap">
-          <div class="sec-head">
-            <div>
-              <h2>Verified measurements and open gates.</h2>
-              <p class="sec-sub">
-                Each figure lists its test scope beside the hardware checks still open for Phase 2.
-              </p>
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Interview — Voice interview practice</title>
+<meta name="description" content="Practise job interviews out loud on Windows or Linux. Hear an example question, compare answers and explore the Rune desktop studio.">
+<link rel="icon" href="public/mark.svg">
+<link rel="preload" href="public/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="src/studio.css">
+<script type="module" src="src/studio.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="#top"><img src="public/mark.svg" width="36" height="36" alt="">Open Interview</a>
+<nav aria-label="Main"><a href="#features">Features</a><a href="#demo">Demo</a><a href="#posters">Prints</a><a href="docs/">Docs</a><a href="https://github.com/rookiepirate71-droid/open-interview">GitHub ↗</a></nav>
+<a class="pill" href="#install">Download <span>↓</span></a>
+<button class="menu" aria-expanded="false" aria-label="Menu">☰</button>
+</div></header>
+<main id="content">
+<section class="wrap hero">
+<div class="intro">
+<small><i></i> Voice interview practice</small>
+<h1>Find your<br>interview <em>voice.</em></h1>
+<p>Practise out loud with an interviewer that listens, asks follow-up questions and helps you sharpen your answers.</p>
+<div class="actions"><button class="play" aria-describedby="prompt"><span class="triangle"></span><span>Hear a question</span><span class="duration">0:07</span></button><a class="under" href="#demo">Explore the demo ↘</a></div>
+<div class="subtitles" aria-live="polite"></div>
+</div>
+<figure class="sculpture">
+<div class="mesh"><img src="public/art/voice.webp" alt="Vermilion sound waves woven into a three-dimensional ring" fetchpriority="high"><canvas aria-hidden="true"></canvas></div>
+<figcaption><span>Fig. 01 &nbsp; / &nbsp; Voiceprint</span><button id="motion" hidden>Ⅱ &nbsp; Pause motion</button></figcaption>
+</figure>
+</section>
+<section id="features" class="stage">
+<div class="pin wrap">
+<div class="stageHead"><h2>Six parts. <em>One studio.</em></h2>
+<a href="#desktop" class="under">See the desktop ↓</a></div>
+<div class="board">
+<svg class="wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<path pathLength="1"/></svg>
+<button class="part" aria-label="Learn about Rune desktop">
+<span class="face"><small>01</small><img src="public/art/0.webp" alt=""><span class="name">Rune desktop</span><span class="plus">+</span></span>
+<span class="detail" hidden><strong>Get set up</strong>Choose a voice mode on Windows or Linux. On Windows, each local profile remembers your mode and speaking speed.</span>
+<span class="slice"></span></button>
+<button class="part" aria-label="Learn about Live voice">
+<span class="face"><small>02</small><img src="public/art/1.webp" alt=""><span class="name">Live voice</span><span class="plus">+</span></span>
+<span class="detail" hidden><strong>Speak naturally</strong>Listen to a question and answer aloud. On Windows, the orb follows both voices. Wait for “Your turn” and pause when you finish.</span>
+<span class="slice"></span></button>
+<button class="part" aria-label="Learn about Feedback">
+<span class="face"><small>03</small><img src="public/art/2.webp" alt=""><span class="name">Feedback</span><span class="plus">+</span></span>
+<span class="detail" hidden><strong>Review your answers</strong>Read your transcript and hear a practice tip. Windows Preview 3 also supports optional written feedback through Ollama.</span>
+<span class="slice"></span></button>
+<button class="part" aria-label="Learn about Private vault">
+<span class="face"><small>04</small><img src="public/art/3.webp" alt=""><span class="name">Private vault</span><span class="plus">+</span></span>
+<span class="detail" hidden><strong>Protect your keys</strong>Windows Speech needs no API key. New keys saved on Windows are protected by your Windows login. Profiles share this vault.</span>
+<span class="slice"></span></button>
+<button class="part" aria-label="Learn about Six modes">
+<span class="face"><small>05</small><img src="public/art/4.webp" alt=""><span class="name">Six modes</span><span class="plus">+</span></span>
+<span class="detail" hidden><strong>Practise your way</strong>Switch between interviews, language learning, social skills, study, speech practice and free conversation.</span>
+<span class="slice"></span></button>
+<button class="part" aria-label="Learn about Voice settings">
+<span class="face"><small>06</small><img src="public/art/5.webp" alt=""><span class="name">Voice settings</span><span class="plus">+</span></span>
+<span class="detail" hidden><strong>Set your pace</strong>Adjust the speaking speed, switch themes or reduce avatar motion in Windows Preview 3.</span>
+<span class="slice"></span></button>
+<a href="public/rune-ui-windows-parchment.png" class="capture" aria-label="Enlarge Rune desktop screenshot"><img src="public/rune-ui-windows-parchment.png" alt="Rune desktop showing all six voice modes"></a>
+</div>
+<div class="stageFoot"><small id="progress">01 &nbsp; / &nbsp; Features</small><span class="rail"></span><button id="theme">Dark preview ◐</button></div>
+</div>
+<div id="desktop"></div>
+</section>
+<section id="demo"><div class="wrap example">
+<div><small><i></i> Scoring walkthrough</small>
+<h2>What made the<br>answer <em>stronger?</em></h2>
+<p>Compare two answers to the same question. See which words support the feedback and how the next question changes.</p>
+<button class="play" aria-describedby="prompt"><span class="triangle"></span><span>Hear a question</span><span class="duration">0:07</span></button>
+<p class="note">Illustrative scores for scripted answers. Full-duplex scoring is disabled by default in Rune v0.2.0.</p>
+</div>
+<div class="conversation">
+<small>Interviewer</small>
+<h3 id="prompt">Tell me about a time you solved a problem for your team. What changed because of your work?</h3>
+<div class="switch"><button aria-pressed="false">Vague answer</button><button aria-pressed="true">Specific answer</button></div>
+<div aria-live="polite" id="answer">
+<blockquote>I wrote a script that cut our weekly reporting time <mark>from two hours to ten minutes.</mark></blockquote>
+<div class="result"><strong>Impact &nbsp; 4 / 4</strong><p>The before-and-after times make the improvement measurable.</p></div>
+<small>Follow-up</small><p>How did you check that the faster reports were still accurate?</p>
+</div>
+</div>
+</div></section>
+<section id="posters" class="wrap">
+<div class="stageHead"><h2>Studio <em>prints.</em></h2><small>Series 01 &nbsp; / &nbsp; 2400 × 3200</small></div>
+<div class="prints">
+<a href="public/art/print-0.jpg" class="print"><img loading="lazy" width="720" height="960" src="public/art/print-0.webp" alt="Voice"><span>01 &nbsp; Voice <b>↗</b></span></a>
+<a href="public/art/print-1.jpg" class="print"><img loading="lazy" width="720" height="960" src="public/art/print-1.webp" alt="Listen closely"><span>02 &nbsp; Listen closely <b>↗</b></span></a>
+<a href="public/art/print-2.jpg" class="print"><img loading="lazy" width="720" height="960" src="public/art/print-2.webp" alt="Word for word"><span>03 &nbsp; Word for word <b>↗</b></span></a>
+</div></section>
+<section id="install"><div class="wrap">
+<small><i></i> Rune desktop &nbsp; / &nbsp; Windows and Linux x64</small>
+<h2>Ready to <em>practise?</em></h2>
+<div class="actions"><a class="pill" href="https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.1-windows.3/open-interview-rune-0.2.1-windows.3-x64.zip">Windows .zip ↓</a>
+<a class="under" href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.1-windows.3">Preview 3 &amp; checksums ↗</a></div>
+<p>Windows Preview 3 is unsigned. Practice uses English (US) Windows Speech. <a class="under" href="docs/install/">Read the installation guide ↗</a></p>
+<div class="actions"><a class="under" href="https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.0-rune/open-interview-rune-0.2.0-linux-x64.deb">Linux .deb ↓</a>
+<a class="under" href="https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.0-rune/open-interview-rune-0.2.0-linux-x64.tar.gz">Linux .tar.gz ↓</a>
+<a class="under" href="https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.0-rune/SHA256SUMS">Linux checksums ↗</a></div>
+<p>Local processing is available. Using a cloud provider sends data to that provider.</p>
+<details id="metrics"><summary>Engineering notes &amp; benchmarks</summary>
+<p>Published v0.2.0 measurements under the conditions listed below. Open items still need verification. <a href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.0-rune">Release details ↗</a></p>
+<div class="table" role="region" aria-label="Benchmark results" tabindex="0"><table>
               <thead>
                 <tr>
                   <th>Subsystem</th>
                   <th>Measured Result</th>
                   <th>Test Scope</th>
                   <th>Status</th>
-                  <th>Open Phase 2 Gate</th>
+                  <th>Still to verify</th>
                 </tr>
               </thead>
               <tbody>
@@ -279,137 +167,38 @@
                   <td>Verified heard-question ASR gate</td>
                 </tr>
               </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="install">
-        <div class="wrap">
-          <div class="sec-head">
-            <div>
-              <h2>Download v0.2.0-rune or build locally.</h2>
-              <p class="sec-sub">
-                SHA-256 verified Linux x64 packages and the <code>latest.json</code> updater manifest are published on GitHub Releases.
-              </p>
-            </div>
-          </div>
-
-          <div class="install-grid">
-            <div class="install-box">
-              <h3>Run Native Rune Desktop</h3>
-              <p>Requires Rust and Node 24. Replaces Electron across default commands.</p>
-              <pre class="mono"><code>pnpm dev          # Launch Open Interview Rune desktop
-pnpm test:rune    # Run all 34 Rust security and UI tests
-pnpm package      # Build .tar.gz, .deb, and SHA256SUMS</code></pre>
-            </div>
-            <div class="install-box">
-              <h3>Verify Release Checksums</h3>
-              <p>Download <code>open-interview-rune-0.2.0-linux-x64.tar.gz</code> and <code>SHA256SUMS</code>.</p>
-              <pre class="mono"><code>sha256sum -c SHA256SUMS
-tar -xzf open-interview-rune-0.2.0-linux-x64.tar.gz
-./open-interview-rune-0.2.0-linux-x64/bin/open-interview-rune --version</code></pre>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer id="posters" class="poster-footer">
-      <canvas id="footer-dot-screen" class="dot-screen-bg" aria-hidden="true"></canvas>
-      <div class="wrap poster-footer-content">
-        <div class="sec-head">
-          <div>
-            <h2>Archival print editions.</h2>
-            <p class="sec-sub">
-              Three posters synthesized in Python with Beer-Lambert ink absorption, cotton-fiber lighting, and C2 halftones. Click any print to inspect full scale.
-            </p>
-          </div>
-          <div class="swatch-bar mono">
-            <span class="swatch-chip swatch-rice" title="Rice Paper #F3EEE2"></span>
-            <span>Rice Paper #f3eee2</span>
-            <span class="swatch-chip swatch-sumi" title="Sumi Ink #121212"></span>
-            <span>Sumi Ink #121212</span>
-          </div>
-        </div>
-
-        <div class="poster-triptych">
-          <button
-            class="poster-card"
-            type="button"
-            data-poster-src="./public/posters/poster-01-still-honest.png"
-            data-poster-title="01 Rice Paper Specimen"
-          >
-            <div class="poster-frame">
-              <img
-                src="./public/posters/poster-01-still-honest.png"
-                alt="Archival Python print poster 01 showing Rice Paper and Sumi Ink swatches over a C2 halftone wave"
-              />
-            </div>
-            <div class="poster-meta mono">
-              <span>01 Rice Paper</span>
-              <span>Risograph</span>
-            </div>
-          </button>
-
-          <button
-            class="poster-card"
-            type="button"
-            data-poster-src="./public/posters/poster-02-duplex-orb.png"
-            data-poster-title="02 80 ms Lunar Orb"
-          >
-            <div class="poster-frame">
-              <img
-                src="./public/posters/poster-02-duplex-orb.png"
-                alt="Archival dark-stock Python silkscreen poster 02 showing a lunar halftone voice orb and L4 NF4 metrics"
-              />
-            </div>
-            <div class="poster-meta mono">
-              <span>02 Lunar Orb</span>
-              <span>Halftone</span>
-            </div>
-          </button>
-
-          <button
-            class="poster-card"
-            type="button"
-            data-poster-src="./public/posters/poster-03-verbatim-cut.png"
-            data-poster-title="03 Verbatim Polarity Cut"
-          >
-            <div class="poster-frame">
-              <img
-                src="./public/posters/poster-03-verbatim-cut.png"
-                alt="Archival cotton rag Python print poster 03 with diagonal searchlight ink polarity cut"
-              />
-            </div>
-            <div class="poster-meta mono">
-              <span>03 Polarity Cut</span>
-              <span>Overprint</span>
-            </div>
-          </button>
-        </div>
-
-        <div class="colophon">
-          <div>
-            <strong>Open Interview v0.2.0-rune</strong>, local-first native Rust voice interviewer with zero emotion or accent scoring.
-          </div>
-          <div class="mono">
-            Headless Blender 3.4.1 Cycles, Python print physics, 10s looping Dot Screen
-          </div>
-        </div>
-      </div>
-    </footer>
-
-    <div id="poster-lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Archival poster full preview">
-      <div class="lightbox-inner">
-        <div class="lightbox-bar">
-          <strong id="lightbox-title" class="mono lightbox-title"></strong>
-          <button id="lightbox-close" class="btn btn-sm" type="button">Close</button>
-        </div>
-        <img id="lightbox-img" src="./public/posters/poster-01-still-honest.png" alt="Full archival poster view" />
-      </div>
+            </table></div></details>
+</div></section>
+</main>
+<footer class="closing" id="footer">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <filter id="print-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+      <feComponentTransfer>
+        <feFuncR type="discrete" tableValues="0 0.032 0.065 0.097 0.129 0.161 0.194 0.226 0.258 0.29 0.323 0.355 0.387 0.419 0.452 0.484 0.516 0.548 0.581 0.613 0.645 0.677 0.71 0.742 0.774 0.806 0.839 0.871 0.903 0.935 0.968 1"/>
+        <feFuncG type="discrete" tableValues="0 0.032 0.065 0.097 0.129 0.161 0.194 0.226 0.258 0.29 0.323 0.355 0.387 0.419 0.452 0.484 0.516 0.548 0.581 0.613 0.645 0.677 0.71 0.742 0.774 0.806 0.839 0.871 0.903 0.935 0.968 1"/>
+        <feFuncB type="discrete" tableValues="0 0.032 0.065 0.097 0.129 0.161 0.194 0.226 0.258 0.29 0.323 0.355 0.387 0.419 0.452 0.484 0.516 0.548 0.581 0.613 0.645 0.677 0.71 0.742 0.774 0.806 0.839 0.871 0.903 0.935 0.968 1"/>
+      </feComponentTransfer>
+    </filter>
+  </svg>
+  <div class="recording" aria-hidden="true">
+    <img class="mic" src="public/art/studio-mic.webp" width="2079" height="756" loading="lazy" alt="">
+    <img class="stamp" src="public/mark.svg" alt="">
+  </div>
+  <div class="closingInner">
+    <a class="signature" href="#top" aria-label="Open Interview home">
+      <img src="public/mark.svg" alt="" width="64" height="64">
+      Open<br><em>Interview</em>
+    </a>
+    <div class="closingLinks">
+      <a href="#features">Features</a>
+      <a href="#demo">Demo</a>
+      <a href="#install">Download</a>
+      <a href="https://github.com/rookiepirate71-droid/open-interview">GitHub ↗</a>
+      <a href="docs/">Docs</a>
+      <a href="#top">Back to top ↑</a>
     </div>
-
-    <script type="module" src="./src/main.js"></script>
-  </body>
-</html>
+  </div>
+</footer>
+<dialog aria-label="Preview"><form method="dialog"><button aria-label="Close">×</button></form><img alt=""><div></div></dialog>
+<audio src="public/question.mp3" preload="metadata"></audio>
+</body></html>
