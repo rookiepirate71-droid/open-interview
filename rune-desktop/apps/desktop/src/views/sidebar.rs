@@ -1,97 +1,72 @@
 use super::*;
 use oi_voice_core::VoiceMode;
-use rune::{Shape, TextEdit, canvas, text_input};
+use rune::{LineCap, Shape, TextEdit, canvas, text_input};
 const WHITE: Color = Color::WHITE;
 
-fn symbol(kind: &str, c: Color) -> El {
-    let mut shape = Shape::new();
-    let mut path = |pts: Vec<[f32; 2]>| shape = std::mem::take(&mut shape).stroke(pts, 1.7, c);
-    let circle = |x: f32, y: f32, r: f32| {
-        (0..=32)
-            .map(|i| {
-                let a = i as f32 * std::f32::consts::TAU / 32.;
-                [x + r * a.cos(), y + r * a.sin()]
-            })
-            .collect()
-    };
-    match kind {
-        "Studio" => path(vec![
-            [2., 8.],
-            [10., 1.],
-            [18., 8.],
-            [18., 18.],
-            [13., 18.],
-            [13., 12.],
-            [7., 12.],
-            [7., 18.],
-            [2., 18.],
-            [2., 8.],
-        ]),
-        "Profiles" => {
-            path(circle(10., 5.8, 4.));
-            path(vec![
-                [2., 19.],
-                [3., 15.],
-                [6., 13.],
-                [14., 13.],
-                [17., 15.],
-                [18., 19.],
-            ])
+pub(super) fn symbol(kind: &str, c: Color, size: f32) -> El {
+    let d = match kind {
+        "Studio" => {
+            "M3 10Q3 8 5 7L10 3Q12 1 14 3L20 8Q21 9 21 11V19Q21 21 19 21H15V15Q15 14 14 14H10Q9 14 9 15V21H5Q3 21 3 19Z"
         }
         "Models" => {
-            for x in [5., 15.] {
-                for y in [5., 15.] {
-                    path(circle(x, y, 3.2))
-                }
-            }
+            "M6.5 3a3.6 3.6 0 1 0 .1 0 M17.5 3a3.6 3.6 0 1 0 .1 0M6.5 14a3.6 3.6 0 1 0 .1 0M17.5 14a3.6 3.6 0 1 0 .1 0"
         }
         "Settings" => {
-            path(circle(10., 10., 3.));
-            path(
-                (0..=24)
-                    .map(|i| {
-                        let a = i as f32 * std::f32::consts::TAU / 24.;
-                        let r = if (i + 1) % 4 < 2 { 9. } else { 7. };
-                        [10. + r * a.cos(), 10. + r * a.sin()]
-                    })
-                    .collect(),
-            )
+            "M5 8a4 4 0 0 1 5-4q2-2 4 0a4 4 0 0 1 5 4q4 4 0 8a4 4 0 0 1-5 4q-2 2-4 0a4 4 0 0 1-5-4q-4-4 0-8ZM12 8.6a3.4 3.4 0 1 0 .1 0"
         }
-        "Search" => {
-            path(circle(8., 8., 6.));
-            path(vec![[12., 12.], [18., 18.]])
-        }
-        "Docs" => path(vec![
-            [10., 5.],
-            [2., 3.],
-            [2., 16.],
-            [10., 18.],
-            [18., 16.],
-            [18., 3.],
-            [10., 5.],
-            [10., 18.],
-        ]),
+        "Search" => "M10 3a7 7 0 1 0 .1 0M15 15l6 6",
+        "Docs" => "M12 6Q8 3 2.5 4v14Q8 17 12 20Q16 17 21.5 18V4Q16 3 12 6V20",
         "New" => {
-            path(vec![[10., 3.], [10., 17.]]);
-            path(vec![[3., 10.], [17., 10.]])
+            "M11 4H7Q3 4 3 8V17Q3 21 7 21H16Q20 21 20 17V13 M9 15l1-4 8-8q1-1 2 0l1 1q1 1 0 2l-8 8Z"
         }
-        _ => path(vec![
-            [2., 8.],
-            [2., 12.],
-            [6., 12.],
-            [6., 4.],
-            [6., 16.],
-            [10., 16.],
-            [10., 2.],
-            [10., 18.],
-            [14., 18.],
-            [14., 6.],
-            [14., 14.],
-            [18., 14.],
-            [18., 8.],
-        ]),
-    }
-    canvas(shape).size(20., 20.)
+        "Panel" => "M5 3H19Q22 3 22 6V18Q22 21 19 21H5Q2 21 2 18V6Q2 3 5 3ZM9 4V20",
+        "Moon" => "M20.8 15A9.3 9.3 0 0 1 9 3.2A9.3 9.3 0 1 0 20.8 15Z",
+        "Sun" => {
+            "M12 7a5 5 0 1 0 .1 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"
+        }
+        "Down" => "M6 9l6 6 6-6",
+        "Pin" => "M13 3l8 8M14 4l-6 5-4 1 10 10 1-4 5-6M9 15l-6 6",
+        "Check" => "M4 13l5 5 11-12",
+        "interview" => {
+            "M5 7h14q3 0 3 3v8q0 3-3 3H5q-3 0-3-3v-8q0-3 3-3ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 12Q12 16 22 12M12 13v3"
+        }
+        "language" => "M2 6h12M8 3v3M12 6Q10 15 3 17M5 10q2 4 6 6M12 21l5-12 5 12M14 17h6",
+        "social_skills" => "M9 4a3.7 3.7 0 1 0 .1 0M2 20q.3-6 7-6t7 6M16 5q6 3 0 6M18 14q4 1 4 5",
+        "study" => "M2 9l10-5 10 5-10 5ZM6 12v5q6 5 12 0v-5M22 9v7",
+        "speech_practice" => "M8 6a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0ZM4 11a8 8 0 0 0 16 0M12 19v3",
+        "free_conversation" => "M3 20l1-5Q-1 5 10 3Q21 1 21 12q0 9-12 8l-2-1Z",
+        "API keys" => "M14 14a6 6 0 1 0-4-4l-8 8v4h5v-3h3v-2ZM16 8h.2",
+        "Privacy & security" => "M12 2l9 4q0 13-9 16Q3 19 3 6ZM8 12l3 3 5-6",
+        "Terms of use" => "M5 3h10l4 4v14H5ZM9 10h6m-6 4h6m-6 4h3",
+        "Hardware" => {
+            "M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"
+        }
+        "Downloads" => "M12 3v12M6 9l6 6 6-6M3 16v4h18v-4",
+        "Diagnostics" => "M2 12h5l3-9 5 18 3-9h4",
+        "Updates" => "M4 10a8 8 0 1 1 1 7M4 4v6h6",
+        _ => "M3 6h5m4 0h9M3 18h9m4 0h5M8 4v4m8 8v4",
+    };
+    canvas(
+        Shape::new()
+            .stroke_svg(d, if size >= 22. { 2.05 } else { 1.75 }, LineCap::Round, c)
+            .view_box(24., 24.),
+    )
+    .size(size, size)
+}
+
+pub(super) fn mark(size: f32) -> El {
+    canvas(
+        Shape::new()
+            .stroke_svg(
+                // Bake the 25° tilt into the path so CPU captures match GPU rendering.
+                "M8.10 10.04L4.71 17.29M16.49 6.23L7.19 26.17M24.04 4.23L10.52 33.23M29.48 6.77L15.96 35.77M32.81 13.83L23.51 33.77M35.29 22.71L31.90 29.96",
+                size / 10.,
+                LineCap::Round,
+                srgb(0xff5027),
+            )
+            .view_box(40., 40.),
+    )
+    .size(size, size)
 }
 fn control(
     key: &str,
@@ -110,8 +85,8 @@ fn control(
         .px(12.)
         .gap(13.)
         .h(38.)
-        .radius(12.)
-        .fill(WHITE.alpha(if selected { 0.13 } else { 0. }))
+        .radius(14.)
+        .fill(WHITE.alpha(if selected { 0.093 } else { 0. }))
         .motion(motion::SNAPPY);
     if locked {
         btn
@@ -122,23 +97,44 @@ fn control(
     }
 }
 
-pub fn sidebar(s: &AppState, settings: bool) -> El {
+pub(super) fn toggle(s: &AppState, c: Color) -> El {
+    let label = if s.compact {
+        "Show sidebar"
+    } else {
+        "Hide sidebar"
+    };
+    row()
+        .key("toggle-sidebar")
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .size(34., 34.)
+        .center()
+        .radius(10.)
+        .hover(c.alpha(0.1))
+        .on_press(|st: &mut AppState| st.compact = !st.compact)
+        .child(symbol("Panel", c, 19.))
+}
+
+pub fn sidebar(s: &AppState, settings: bool, height: f32) -> El {
+    let short = height < 706.;
+    let dense = short && (settings || s.search.is_some());
     let locked = s.session.session_active;
-    let mut logo = row().gap(2.).center_y();
-    for h in [8., 15., 23., 21., 15., 8.] {
-        logo = logo.child(el().w(3.).h(h).radius(2.).fill(srgb(0xff5733)));
-    }
     let mut list = col()
         .grow(1.)
         .min_h(0.)
-        .gap(3.)
+        .gap(if dense {
+            1.
+        } else if short {
+            2.
+        } else {
+            3.
+        })
         .scroll(ScrollSpec::default());
-    let muted = WHITE.alpha(0.68);
-    for (screen, label) in [
-        (Screen::Studio, "Studio"),
-        (Screen::Profiles, "Profiles"),
-        (Screen::Models, "Models"),
-        (Screen::Settings, "Settings"),
+    for (screen, icon, label) in [
+        (Screen::Studio, "Studio", "Studio"),
+        (Screen::Models, "Models", "Model library"),
+        (Screen::Settings, "Settings", "Settings"),
     ] {
         let active = screen == s.screen || (screen == Screen::Settings && settings);
         let key = if screen == Screen::Settings {
@@ -146,28 +142,52 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
         } else {
             screen.key()
         };
-        let ink = if locked && !active {
-            WHITE.alpha(0.48)
-        } else {
-            WHITE
-        };
+        let color = WHITE.alpha(if locked && !active { 0.5 } else { 0.97 });
         list = list.child(
             control(key, label, active, locked, move |st| st.navigate(screen))
-                .h(43.)
-                .child(symbol(label, ink))
-                .child(text(label).font(TextStyle::new(16., 590.)).color(ink)),
+                .h(if dense {
+                    40.
+                } else if short {
+                    44.
+                } else {
+                    50.
+                })
+                .gap(17.)
+                .child(symbol(icon, color, 24.))
+                .child(text(label).font(TextStyle::new(19., 520.)).color(color)),
         );
     }
     let heading = |t: &str| {
         row()
-            .pt(16.)
-            .pb(6.)
-            .px(12.)
-            .child(text(t).font(typo::BODY_STRONG).color(muted))
+            .pt(if dense {
+                7.
+            } else if short {
+                11.
+            } else {
+                20.
+            })
+            .pb(if dense {
+                2.
+            } else if short {
+                4.
+            } else {
+                7.
+            })
+            .px(13.)
+            .child(
+                text(t)
+                    .font(TextStyle::new(14., 530.))
+                    .color(WHITE.alpha(0.63)),
+            )
     };
     if settings && s.search.is_none() {
-        list = list.child(heading("Preferences"));
         for &screen in &Screen::ALL[3..] {
+            if screen == Screen::Settings {
+                list = list.child(heading("Preferences"));
+            }
+            if screen == Screen::Hardware {
+                list = list.child(heading("Device"));
+            }
             list = list.child(
                 control(
                     screen.key(),
@@ -176,7 +196,13 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
                     false,
                     move |st| st.navigate(screen),
                 )
-                .child(text(screen.label()).color(WHITE).font(typo::BODY)),
+                .h(if short { 33. } else { 38. })
+                .child(symbol(screen.label(), WHITE.alpha(0.88), 19.))
+                .child(
+                    text(screen.label())
+                        .color(WHITE)
+                        .font(TextStyle::new(15., 480.)),
+                ),
             );
         }
     } else {
@@ -185,12 +211,13 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
                 text_input(query, typo::BODY)
                     .key("mode-filter")
                     .label("Search modes")
-                    .placeholder("Search modes", muted)
+                    .placeholder("Search modes", WHITE.alpha(0.68))
                     .single_line()
-                    .h(38.)
-                    .radius(12.)
-                    .padding(10.)
-                    .fill(WHITE.alpha(0.12))
+                    .autofocus()
+                    .h(42.)
+                    .radius(14.)
+                    .padding(12.)
+                    .fill(WHITE.alpha(0.09))
                     .color(WHITE)
                     .on_edit(|st: &mut AppState| {
                         st.search.get_or_insert_with(|| TextEdit::new(""))
@@ -211,16 +238,16 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
                 {
                     continue;
                 }
-                count += 1;
                 if first {
-                    list = list.child(heading(if pinned { "Pinned" } else { "Practice" }));
-                    first = false
+                    list = list.child(heading(if pinned { "Pinned" } else { "Practice modes" }));
+                    first = false;
                 }
+                count += 1;
                 let active = s.screen == Screen::Studio && m == s.session.mode;
                 let color = if active {
-                    srgb(0xff997b)
+                    srgb(0xffa185)
                 } else {
-                    WHITE.alpha(0.87)
+                    WHITE.alpha(if locked { 0.56 } else { 0.89 })
                 };
                 list = list.child(
                     control(
@@ -239,13 +266,14 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
                             st.navigate(Screen::Studio)
                         },
                     )
-                    .h(34.)
-                    .child(el().size(7., 7.).radius(4.).fill(if active {
-                        color
-                    } else {
-                        WHITE.alpha(0.27)
-                    }))
-                    .child(text(m.title()).font(typo::BODY).color(color)),
+                    .h(if short { 34. } else { 41. })
+                    .gap(14.)
+                    .child(symbol(m.id(), color, 20.))
+                    .child(
+                        text(m.title())
+                            .font(TextStyle::new(15.5, 480.))
+                            .color(color),
+                    ),
                 );
             }
         }
@@ -263,10 +291,13 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
         st.forget();
         st.navigate(Screen::Studio)
     })
-    .radius(21.)
-    .fill(srgb(if locked { 0x55413f } else { 0xe14420 }))
-    .child(symbol("New", WHITE))
-    .child(text(new_label).font(typo::BODY_STRONG).color(WHITE));
+    .h(48.)
+    .px(17.)
+    .gap(9.)
+    .radius(24.)
+    .fill(srgb(if locked { 0x55413f } else { 0xe63c14 }))
+    .child(symbol("New", WHITE, 22.))
+    .child(text(new_label).font(TextStyle::new(16., 560.)).color(WHITE));
     let search = control(
         "search-modes",
         "Search modes",
@@ -280,7 +311,7 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
             };
         },
     )
-    .child(symbol("Search", WHITE));
+    .child(symbol("Search", WHITE, 23.));
     let docs = control("open-docs", "Documentation", false, false, |st| {
         let mut cmd = if cfg!(windows) {
             std::process::Command::new("explorer.exe")
@@ -297,36 +328,44 @@ pub fn sidebar(s: &AppState, settings: bool) -> El {
             st.account.notice = "Visit rookiepirate71-droid.github.io/open-interview/docs/".into()
         }
     })
-    .child(symbol("Docs", WHITE));
+    .child(symbol("Docs", WHITE, 22.));
     col()
         .key("sidebar")
-        .w(246.)
+        .w(286.)
         .h_full()
-        .px(14.)
-        .pb(18.)
-        .gap(12.)
-        .linear_gradient(
-            1.12,
-            [
-                (0., srgb(0x302c2b)),
-                (0.45, srgb(0x171719)),
-                (0.76, srgb(0x1e2429)),
-                (1., srgb(0x131316)),
-            ],
+        .px(16.)
+        .pb(20.)
+        .gap(13.)
+        .radial_gradient(
+            [0.98, 0.31],
+            [209., 145.],
+            [(0., srgb(0x1b252c)), (1., srgb(0x131315))],
         )
         .child(
-            row().h(64.).px(10.).gap(10.).center_y().child(logo).child(
-                text("Open Interview")
-                    .font(TextStyle::new(17., 710.))
-                    .color(WHITE),
-            ),
+            row()
+                .h(68.)
+                .px(9.)
+                .center_y()
+                .justify_between()
+                .child(
+                    row().center_y().gap(10.).child(mark(27.)).child(
+                        text("Open Interview")
+                            .font(TextStyle::new(17., 640.))
+                            .color(WHITE),
+                    ),
+                )
+                .child(toggle(s, WHITE.alpha(0.78))),
         )
         .child(list)
         .child(
-            row().center_y().justify_between().child(new).child(
+            row().center_y().justify_between().px(5.).child(new).child(
                 row()
-                    .radius(20.)
-                    .fill(WHITE.alpha(0.095))
+                    .h(48.)
+                    .px(5.)
+                    .center_y()
+                    .radius(24.)
+                    .border(1., WHITE.alpha(0.13))
+                    .fill(WHITE.alpha(0.075))
                     .child(search)
                     .child(docs),
             ),

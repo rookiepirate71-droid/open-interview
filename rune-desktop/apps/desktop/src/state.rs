@@ -79,9 +79,11 @@ impl Screen {
 pub struct AppState {
     pub library: crate::library::Library,
     pub search: Option<rune::TextEdit>,
+    pub compact: bool,
     pub confirm_new: bool,
     pub account: crate::account::Account,
     pub orb: crate::orb::Orb,
+    pub opening: Option<crate::opening::Opening>,
     #[cfg(windows)]
     pub practice: crate::windows_voice::Practice,
     pub app_handle: Option<AppHandle<AppState>>,
@@ -132,6 +134,7 @@ impl AppState {
         Self {
             #[cfg(windows)]
             practice:Default::default(),
+            opening: (app_handle.is_some() && !account.saved.still).then(crate::opening::Opening::new),
             app_handle,
             screen: Screen::Studio,
             dark_mode: account.saved.dark,
@@ -151,7 +154,7 @@ impl AppState {
             gateway: GatewayStatus::default(),
             release_channel: account.saved.channel,
             auto_check_updates: account.saved.check_updates,
-            library:Default::default(),search:None,confirm_new:false,
+            library:Default::default(),compact:false,search:None,confirm_new:false,
             account,
             feed_url: DEFAULT_RELEASE_FEED_URL.to_string(),
             updater_state: UpdaterState::Idle,

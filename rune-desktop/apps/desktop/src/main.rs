@@ -10,6 +10,7 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod account;
 mod library;
+mod opening;
 mod orb;
 mod state;
 mod views;
@@ -25,21 +26,43 @@ use views::root_view;
 
 const WINDOW_SIZE: (f32, f32) = (1160.0, 760.0);
 
-fn on_key(s: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
+fn on_key(s: &mut AppState, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if s.opening.is_some() {
+        if matches!(event.key, Key::Escape | Key::Enter)
+            || matches!(&event.key, Key::Text(t) if t == " ")
+        {
+            s.opening = None;
+            tx.instant();
+            return true;
+        }
+        if !event.mods.ctrl {
+            return false;
+        }
+    }
     #[cfg(windows)]
     if matches!(event.key, Key::Escape) && s.session.session_active {
         s.toggle_session();
         return true;
     }
+    if matches!(event.key, Key::Escape) && s.search.is_some() {
+        s.search = None;
+        return true;
+    }
     if event.mods.ctrl {
-        if let Key::Text(t) = &event.key {
-            let dest = match t.as_str() {
-                "1" => Screen::Studio,
-                "2" => Screen::Profiles,
-                "3" => Screen::Models,
-                "," | "4" => Screen::Settings,
+        let shortcut = match &event.key {
+            Key::Text(t) if t.len() == 1 => t.chars().next(),
+            Key::Command(c) => Some(*c),
+            _ => None,
+        };
+        if let Some(t) = shortcut {
+            let dest = match t {
+                '1' => Screen::Studio,
+                '2' => Screen::Profiles,
+                '3' => Screen::Models,
+                ',' | '4' => Screen::Settings,
                 _ => return false,
             };
+            s.opening = None;
             s.navigate(dest);
             return true;
         }
@@ -151,6 +174,7 @@ fn main() {
     let spec = AppSpec::<AppState> {
         min_size: Some((960.0, 620.0)),
         on_key: Some(on_key),
+        poll: Some(opening::poll),
         scenes: &[
             ("profiles", |s| s.navigate(Screen::Profiles)),
             ("settings", |s| s.navigate(Screen::Settings)),

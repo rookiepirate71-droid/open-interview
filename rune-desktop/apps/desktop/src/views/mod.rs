@@ -26,56 +26,84 @@ pub fn root_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let settings = Screen::ALL[3..].contains(&s.screen);
     let locked = s.session.session_active;
     let identity = s.account.profile();
+    let mut display_name: String = identity.name.chars().take(12).collect();
+    if display_name.len() < identity.name.len() {
+        display_name.push('…');
+    }
     let mut user = row()
-        .key("account-menu")
+        .key(Screen::Profiles.key())
         .role("button")
         .label("Manage profiles")
         .focusable(!locked)
         .center_y()
-        .gap(9.)
-        .radius(20.)
-        .child(preferences::initials(identity, 34.))
+        .gap(8.)
+        .h(42.)
+        .px(6.)
+        .radius(21.)
+        .child(preferences::initials(identity, 31.))
         .child(
-            text(identity.name.chars().take(12).collect::<String>())
-                .font(typo::BODY_STRONG)
+            text(display_name)
+                .font(TextStyle::new(14., 550.))
                 .color(p.ink),
-        );
+        )
+        .child(sidebar::symbol("Down", p.ink_muted, 15.));
     if !locked {
         user = user
             .hover(p.hover)
             .on_press(|st: &mut AppState| st.navigate(Profiles));
     }
+    let mut title = row().center_y().gap(14.);
+    if s.compact {
+        title = title.child(sidebar::toggle(s, p.ink_muted));
+    }
+    title = title.child(
+        text(match s.screen {
+            Studio => s.session.mode.title(),
+            Models => "Model library",
+            _ => s.screen.label(),
+        })
+        .font(TextStyle::new(19., 600.))
+        .color(p.ink),
+    );
+    if s.screen == Studio {
+        title = title.child(studio::pin(s, p));
+    }
+    let appearance = row()
+        .key("toggle-theme")
+        .role("button")
+        .label(if p.dark {
+            "Use light theme"
+        } else {
+            "Use dark theme"
+        })
+        .focusable(true)
+        .center()
+        .size(38., 38.)
+        .radius(19.)
+        .hover(p.hover)
+        .on_press(|st: &mut AppState| {
+            st.dark_mode = !st.dark_mode;
+            st.persist()
+        })
+        .child(sidebar::symbol(
+            if p.dark { "Sun" } else { "Moon" },
+            p.ink,
+            20.,
+        ));
     let header = row()
         .key("menu-bar")
         .w_full()
-        .h(72.)
-        .px(30.)
+        .h(68.)
+        .px(25.)
         .center_y()
         .justify_between()
-        .child(
-            text(if s.screen == Studio {
-                s.session.mode.title()
-            } else {
-                s.screen.label()
-            })
-            .font(TextStyle::new(20., 700.))
-            .color(p.ink),
-        )
+        .child(title)
         .child(
             row()
+                .key("account-menu")
                 .center_y()
-                .gap(14.)
-                .child(action_button(
-                    "toggle-theme",
-                    if p.dark { "Light" } else { "Dark" },
-                    false,
-                    p,
-                    hair,
-                    |st| {
-                        st.dark_mode = !st.dark_mode;
-                        st.persist()
-                    },
-                ))
+                .gap(12.)
+                .child(appearance)
                 .child(user),
         );
     let mut content = col()
@@ -96,22 +124,30 @@ pub fn root_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     if settings && !s.status_toast.is_empty() {
         content = content.child(note(&s.status_toast, p.ink_muted));
     }
-    content = content.child(active);
-    row()
-        .key("root-shell")
-        .w_full()
-        .h_full()
-        .fill(p.bg)
-        .child(sidebar::sidebar(s, settings))
-        .child(
-            col()
-                .grow(1.)
-                .shrink()
-                .h_full()
-                .child(header)
-                .child(el().w_full().h(hair).fill(p.rule))
-                .child(content),
-        )
+    content = content.child(if s.screen == Studio {
+        active
+    } else {
+        row().w_full().center().child(active.max_w(820.))
+    });
+    let mut shell = row().key("root-shell").w_full().h_full().fill(p.bg);
+    if !s.compact {
+        shell = shell.child(sidebar::sidebar(s, settings, cx.window_size().1));
+    }
+    let studio = shell.child(
+        col()
+            .grow(1.)
+            .shrink()
+            .h_full()
+            .child(header)
+            .child(content),
+    );
+    if let Some(intro) = &s.opening {
+        if cx.system_reduced_motion() || cx.is_reduced_motion() || s.account.saved.still {
+            return studio.on_mount(|s: &mut AppState, _| s.opening = None);
+        }
+        return intro.view(studio);
+    }
+    studio
 }
 fn note(msg: &str, color: Color) -> El {
     text(msg).font(typo::BODY).color(color).w_full().wrap()

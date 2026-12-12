@@ -178,6 +178,9 @@ impl AppState {
         self.account.notice.clear();
         self.status_toast.clear();
         self.account.reset_editor();
+        if Screen::ALL[3..].contains(&screen) {
+            self.compact = false;
+        }
         self.screen = screen;
         self.search = None;
         self.confirm_new = false;

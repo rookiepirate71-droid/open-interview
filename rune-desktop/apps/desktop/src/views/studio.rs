@@ -1,6 +1,36 @@
 use super::*;
 use oi_voice_core::VoiceMode;
 
+pub(super) fn pin(s: &AppState, p: OiPalette) -> El {
+    let mode = s.session.mode;
+    let pinned = s.account.profile().pins.contains(&mode);
+    row()
+        .key("pin-mode")
+        .role("button")
+        .label(if pinned { "Unpin mode" } else { "Pin mode" })
+        .checked(pinned)
+        .focusable(true)
+        .size(34., 34.)
+        .radius(17.)
+        .center()
+        .hover(p.hover)
+        .press(p.press)
+        .on_press(move |st: &mut AppState| {
+            let pins = &mut st.account.current().pins;
+            if pins.contains(&mode) {
+                pins.retain(|m| *m != mode)
+            } else {
+                pins.push(mode)
+            }
+            st.persist();
+        })
+        .child(sidebar::symbol(
+            "Pin",
+            if pinned { srgb(0xed5d35) } else { p.ink_muted },
+            18.,
+        ))
+}
+
 pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
     let active = s.session.session_active;
     let mode = s.session.mode;
@@ -50,23 +80,6 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         title = "Practice stopped";
         detail = "The microphone has been released."
     }
-    let pinned = s.account.profile().pins.contains(&mode);
-    let modes = action_button(
-        "pin-mode",
-        if pinned { "Unpin mode" } else { "Pin mode" },
-        false,
-        p,
-        hair,
-        move |st| {
-            let pins = &mut st.account.current().pins;
-            if pins.contains(&mode) {
-                pins.retain(|m| *m != mode)
-            } else {
-                pins.push(mode)
-            }
-            st.persist();
-        },
-    );
     let start = if active {
         "Stop practice"
     } else {
@@ -86,11 +99,11 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         .hover(Color::WHITE.alpha(0.12))
         .press(p.press)
         .on_press(AppState::toggle_session)
-        .child(
-            el().size(10., 10.)
-                .radius(if active { 2. } else { 5. })
-                .fill(if active { Color::WHITE } else { srgb(0xff5932) }),
-        )
+        .child(if active {
+            el().size(12., 12.).radius(3.).fill(Color::WHITE)
+        } else {
+            sidebar::symbol("speech_practice", p.bg, 20.)
+        })
         .child(
             text(start)
                 .font(TextStyle::new(15., 650.))
@@ -103,7 +116,15 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
     } else {
         "Session controls only. Local speech requires Windows."
     };
-    let diameter = (height - 440.).clamp(178., 360.);
+    #[cfg(windows)]
+    let reviewing = !active && !s.practice.answers.is_empty();
+    #[cfg(not(windows))]
+    let reviewing = false;
+    let diameter = if reviewing {
+        (height - 614.).clamp(84., 206.)
+    } else {
+        (height - 398.).clamp(204., 386.)
+    };
     let mut stage = col()
         .key("studio-screen")
         .w_full()
@@ -123,9 +144,10 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
                 .wrap()
                 .max_w(620.),
         )
-        .child(row().pt(10.).child(button))
-        .child(text(hint).font(typo::CAPTION).color(p.ink_muted))
-        .child(modes);
+        .child(row().pt(10.).child(button));
+    if !reviewing {
+        stage = stage.child(text(hint).font(typo::CAPTION).color(p.ink_muted));
+    }
     if active && !s.session.refusal_events.is_empty() {
         stage = stage.child(
             text("Stop practice before changing modes.")
@@ -134,7 +156,7 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         );
     }
     #[cfg(windows)]
-    if !active && !s.practice.answers.is_empty() {
+    if reviewing {
         let mut review = col().gap(12.);
         for (i, words) in s.practice.answers.iter().enumerate() {
             review = review.child(note(&format!("{}. {words}", i + 1), p.ink));

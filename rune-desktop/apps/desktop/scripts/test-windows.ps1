@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.Speech
 $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
 try {
     $turn = 0
-    foreach ($answer in @('I helped my team save two hours every week.', 'I compared the reports before and after my change.')) {
+    foreach ($answer in @('I saved my team two hours every week.', 'I checked the numbers every day.')) {
         $turn++
         $voice.SetOutputToWaveFile((Join-Path $folder "answer-$turn.wav"))
         $voice.Speak($answer)
@@ -27,6 +27,11 @@ $events = Get-Content -LiteralPath $log -Encoding UTF8
 $events
 if ($process.ExitCode -ne 0 -or ($events -match '^Answer\|.+').Count -ne 2 -or -not ($events -match '^Complete\|')) {
     throw "Voice test failed (exit $($process.ExitCode)). See $folder"
+}
+if (-not ($events -match '^Answer\|.*\b(2|two) hours\b') -or
+    -not ($events -match '^Answer\|.*\bnumbers\b') -or
+    -not ($events -match '^Speaking\|You mentioned a number\.')) {
+    throw "The recognizer missed the test answers or routed to the wrong follow-up. See $folder"
 }
 foreach ($name in 'question','followup','feedback') {
     $wav = Join-Path $folder "$name.wav"

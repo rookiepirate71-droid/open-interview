@@ -77,45 +77,7 @@ pub fn view(s: &AppState, p: OiPalette, h: f32) -> El {
         )
     };
     match s.screen {
-        Screen::Profiles=>{
-            let mut cards=col().w_full().gap(10.);
-            for (i,profile) in a.saved.profiles.iter().enumerate() {
-                let (a1,b)=TINTS[profile.tint];
-                let active=i==a.saved.active;
-                cards=cards.child(row().key(format!("profile-{i}")).role("button").label(&profile.name)
-                    .focusable(true).checked(active).radius(22.).padding(22.).gap(18.).center_y()
-                    .linear_gradient(0.38,[(0.,srgb(b)),(1.,srgb(a1))]).hover(Color::WHITE.alpha(0.08))
-                    .on_press(move|st:&mut AppState|st.switch_profile(i))
-                    .child(initials(profile,60.))
-                    .child(col().grow(1.).shrink().gap(4.)
-                        .child(text(profile.name.clone()).font(TextStyle::new(23.,710.)).color(Color::WHITE))
-                        .child(text(if profile.goal.is_empty(){profile.mode.title().to_string()}else{format!("{}    /    {}",profile.mode.title(),profile.goal)}).font(typo::BODY).color(Color::WHITE).wrap().w_full()))
-                    .child(row().radius(16.).fill(Color::BLACK.alpha(0.32)).px(14.).h(32.).center()
-                        .child(text(if active {"Active"}else{"Switch"}).font(typo::BODY_STRONG).color(Color::WHITE))));
-            }
-            let mut actions=row().gap(8.).child(btn("save-profile",if a.creating{"Create profile"}else{"Save changes"},true,AppState::save_profile));
-            if !a.creating {
-                actions=actions.child(btn("new-profile","New profile",false,|st|{
-                    let a=&mut st.account;
-                    a.notice.clear(); a.pending_delete=false;a.creating=true;a.name=TextEdit::new("");a.goal=TextEdit::new("");
-                })).child(btn("delete-profile",if a.pending_delete {"Confirm removal"}else{"Remove profile"},false,AppState::delete_profile));
-            }
-            if a.creating || a.pending_delete {actions=actions.child(btn("cancel","Cancel",false,|st|st.account.reset_editor()));}
-            let mut editor=col().gap(16.)
-                .child(row().gap(14.)
-                .child(field(p,"name","Display name",&a.name,|st|&mut st.account.name))
-                .child(field(p,"goal","Practice goal (optional)",&a.goal,|st|&mut st.account.goal)));
-            if !a.creating {
-                let mut colors=row().gap(10.).center_y().child(text("Card color").font(typo::BODY).color(p.ink_muted));
-                for (i,(x,y)) in TINTS.into_iter().enumerate(){
-                    colors=colors.child(el().key(format!("tint-{i}")).role("button").focusable(true).label(["Coral","Ocean","Forest","Iris"][i]).checked(a.profile().tint==i).size(30.,30.).radius(15.).gradient(srgb(x),srgb(y)).border(2.,if a.profile().tint==i{p.ink}else{p.card_bg}).on_press(move|st:&mut AppState|{st.account.current().tint=i;st.persist()}));
-                }
-                editor=editor.child(colors);
-            }
-            body.child(copy("Local accounts share this Windows login. Switching profiles clears the session. Each remembers its practice mode and speaking speed."))
-                .child(panel("profile-editor",if a.creating {"New local profile"}else{"Your profile"},p,h,editor.child(actions)))
-                .child(cards)
-        }
+        Screen::Profiles=>profiles(s,p,h),
         Screen::Models=>models(s,p,h),
         Screen::Settings=>{
             let mut speed=row().gap(8.);
@@ -125,9 +87,9 @@ pub fn view(s: &AppState, p: OiPalette, h: f32) -> El {
                 }));
             }
             body.child(setting("voice","Speaking speed",&format!("Question and feedback speed for {}.",a.profile().name),speed))
-                .child(setting("motion","Avatar motion","The orb responds to the speaker and microphone. You can keep the orb still and follow the text prompts.",btn("still",if a.saved.still{"Enable motion"}else{"Reduce motion"},false,|st|{st.account.saved.still=!st.account.saved.still;st.orb.reset();st.persist()})))
+                .child(setting("motion","Reduce motion","Skip the opening and keep the voice avatar still. Text prompts remain visible.",btn("still",if a.saved.still{"Enable motion"}else{"Reduce motion"},false,|st|{st.account.saved.still=!st.account.saved.still;st.orb.reset();st.persist()})))
                 .child(setting("appearance","Appearance","Theme and motion apply to every profile on this device.",btn("appearance-toggle",if p.dark{"Use light theme"}else{"Use dark theme"},false,|st|{st.dark_mode=!st.dark_mode;st.persist()})))
-                .child(copy("Shortcuts     Ctrl + 1–4 opens a menu section. Escape stops practice."))
+                .child(copy("Press Ctrl + 1 for Studio, 2 for Profiles, 3 for Models, or 4 for Settings. Escape stops practice."))
         }
         Screen::Privacy=>body
             .child(panel("transport","Connection security",p,h,col().gap(10.)
@@ -143,6 +105,217 @@ pub fn view(s: &AppState, p: OiPalette, h: f32) -> El {
             .child(panel("license","Software",p,h,copy("The Rune desktop workspace declares the MIT license. The software is provided as is, without warranty. Separate licenses apply to dependencies and downloaded models."))),
         _=>unreachable!(),
     }
+}
+
+fn profiles(s: &AppState, p: OiPalette, h: f32) -> El {
+    let a = &s.account;
+    let me = a.profile();
+    let (tone, shadow) = TINTS[me.tint];
+    let speed = match me.rate {
+        -2 => "Slower",
+        2 => "Faster",
+        _ => "Normal",
+    };
+    let art = el()
+        .absolute(0., 0.)
+        .w_full()
+        .h_full()
+        .radius(24.)
+        .linear_gradient(
+            0.28,
+            [(0., srgb(0x12121a)), (0.64, srgb(shadow)), (1., srgb(tone))],
+        )
+        .shader(rune::ElementShader::new(include_str!("profile.wgsl")).uniform_color(srgb(tone)));
+    let card = col()
+        .key("profile-card")
+        .w_full()
+        .h(170.)
+        .radius(24.)
+        .padding(24.)
+        .justify_between()
+        .child(art)
+        .child(
+            row().gap(15.).center_y().child(initials(me, 56.)).child(
+                col()
+                    .shrink()
+                    .gap(3.)
+                    .child(
+                        text(me.name.clone())
+                            .font(TextStyle::new(
+                                if me.name.chars().count() > 17 {
+                                    19.
+                                } else {
+                                    25.
+                                },
+                                640.,
+                            ))
+                            .color(Color::WHITE),
+                    )
+                    .child(
+                        text("Active profile")
+                            .font(typo::BODY)
+                            .color(Color::WHITE.alpha(0.86)),
+                    ),
+            ),
+        )
+        .child(
+            row()
+                .center_y()
+                .gap(10.)
+                .child(sidebar::symbol(me.mode.id(), Color::WHITE, 19.))
+                .child(
+                    text(format!("{}    ·    {} speed", me.mode.title(), speed))
+                        .font(TextStyle::new(14., 530.))
+                        .color(Color::WHITE),
+                ),
+        );
+    let mut body = col().w_full().max_w(720.).gap(18.);
+    let mut header = row().h(38.).center_y().justify_between().child(
+        text(if a.creating {
+            "New local profile"
+        } else {
+            "Profile details"
+        })
+        .font(typo::H1)
+        .color(p.ink),
+    );
+    if !a.creating {
+        body = body.child(card);
+        header = header.child(action_button(
+            "new-profile",
+            "New profile",
+            false,
+            p,
+            h,
+            |st| {
+                let a = &mut st.account;
+                a.notice.clear();
+                a.pending_delete = false;
+                a.creating = true;
+                a.name = TextEdit::new("");
+                a.goal = TextEdit::new("");
+            },
+        ));
+    }
+    let fields = row()
+        .gap(16.)
+        .child(field(p, "name", "Display name", &a.name, |st| {
+            &mut st.account.name
+        }))
+        .child(field(
+            p,
+            "goal",
+            "Practice goal (optional)",
+            &a.goal,
+            |st| &mut st.account.goal,
+        ));
+    body = body.child(header).child(fields);
+    if !a.creating {
+        let mut colors = row()
+            .gap(8.)
+            .center_y()
+            .child(text("Card color   ").font(typo::BODY).color(p.ink_muted));
+        for (i, (x, y)) in TINTS.into_iter().enumerate() {
+            let selected = me.tint == i;
+            let mut tile = row()
+                .key(format!("tint-{i}"))
+                .role("button")
+                .focusable(true)
+                .label(["Coral", "Ocean", "Forest", "Iris"][i])
+                .checked(selected)
+                .size(34., 34.)
+                .center()
+                .radius(17.)
+                .gradient(srgb(x), srgb(y))
+                .on_press(move |st: &mut AppState| {
+                    st.account.current().tint = i;
+                    st.persist()
+                });
+            if selected {
+                tile = tile.child(sidebar::symbol("Check", Color::WHITE, 19.));
+            }
+            colors = colors.child(tile);
+        }
+        body = body.child(colors);
+    }
+    let mut actions = row().gap(10.).center_y();
+    if a.pending_delete {
+        body = body.child(note(
+            "Remove this profile and clear its session? You cannot undo this.",
+            p.danger,
+        ));
+    } else {
+        actions = actions.child(action_button(
+            "save-profile",
+            if a.creating {
+                "Create profile"
+            } else {
+                "Save changes"
+            },
+            true,
+            p,
+            h,
+            AppState::save_profile,
+        ));
+    }
+    if a.creating || a.pending_delete {
+        actions = actions.child(action_button("cancel", "Cancel", false, p, h, |st| {
+            st.account.reset_editor();
+            st.account.notice.clear()
+        }));
+    }
+    if !a.creating {
+        actions = actions.child(el().grow(1.)).child(action_button(
+            "delete-profile",
+            if a.pending_delete {
+                "Confirm removal"
+            } else {
+                "Remove profile"
+            },
+            a.pending_delete,
+            p,
+            h,
+            AppState::delete_profile,
+        ));
+    }
+    body = body.child(actions);
+    if a.saved.profiles.len() > 1 && !a.creating {
+        let mut list = col().gap(4.);
+        for (i, profile) in a.saved.profiles.iter().enumerate() {
+            if i == a.saved.active {
+                continue;
+            }
+            let mut details = col()
+                .gap(3.)
+                .grow(1.)
+                .shrink()
+                .child(text(profile.name.clone()).font(typo::H2).color(p.ink));
+            if !profile.goal.is_empty() {
+                details = details.child(note(&profile.goal, p.ink_muted));
+            }
+            list = list.child(
+                row()
+                    .key(format!("profile-{i}"))
+                    .role("button")
+                    .label(format!("Switch to {}", profile.name))
+                    .focusable(true)
+                    .gap(12.)
+                    .center_y()
+                    .padding(10.)
+                    .radius(14.)
+                    .hover(p.hover)
+                    .on_press(move |st: &mut AppState| st.switch_profile(i))
+                    .child(initials(profile, 38.))
+                    .child(details)
+                    .child(text("Switch").font(typo::BODY_STRONG).color(p.ink_muted)),
+            );
+        }
+        body = body
+            .child(el().h(h).w_full().fill(p.rule))
+            .child(text("Other profiles").font(typo::H2).color(p.ink))
+            .child(list);
+    }
+    body.child(note("Switching profiles clears the current session. Profiles share this device’s settings and API keys.",p.ink_muted))
 }
 
 fn models(s: &AppState, p: OiPalette, h: f32) -> El {

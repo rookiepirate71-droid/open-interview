@@ -7,6 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $exe = (Resolve-Path -LiteralPath $BinaryPath).Path
 $guide = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../../../WINDOWS.md")).Path
+$artLicense = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../assets/MediaPipe-LICENSE.txt")).Path
 $directory = New-Item -ItemType Directory -Force -Path $OutDir
 $label = $Version.TrimStart('v')
 if ($label -notlike '*-windows.*') { $label += '-windows' }
@@ -17,6 +18,7 @@ $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
 try {
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $exe, "open-interview-rune.exe") | Out-Null
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $guide, "WINDOWS.md") | Out-Null
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $artLicense, "MediaPipe-LICENSE.txt") | Out-Null
 } finally {
     $zip.Dispose()
 }

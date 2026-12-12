@@ -8,12 +8,16 @@ use oi_voice_core::VoiceMode;
 use rune::{Env, Runtime};
 use std::path::PathBuf;
 
-fn test_runtime(name: &str) -> Runtime<AppState> {
+fn test_state(name: &str) -> AppState {
     let base = std::env::temp_dir().join(format!("oi_rune_ui_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let vault_path: PathBuf = base.join("vault.json");
     let models_dir: PathBuf = base.join("models");
-    let state = AppState::with_vault_path(None, vault_path, models_dir);
+    AppState::with_vault_path(None, vault_path, models_dir)
+}
+
+fn test_runtime(name: &str) -> Runtime<AppState> {
+    let state = test_state(name);
     let mut rt = Runtime::new(state, root_view, (1160.0, 760.0), Env::new(false, 1.0));
     rt.frame(0.0);
     rt
@@ -229,4 +233,59 @@ fn pins_search_and_library_confirmation() {
     rt.state.selected_provider = ProviderId::OpenAiRealtime;
     rt.state.check_api();
     assert!(rt.state.library.api.contains("blocked"));
+}
+
+#[test]
+fn sidebar_can_be_hidden_and_reopened_without_losing_mode() {
+    let mut rt = test_runtime("collapse");
+    click(&mut rt, "mode-language");
+    click(&mut rt, "toggle-sidebar");
+    assert!(rt.state.compact);
+    assert!(rt.find("sidebar").is_none());
+    click(&mut rt, "toggle-sidebar");
+    assert!(rt.find("sidebar").is_some());
+    assert_eq!(rt.state.session.mode, VoiceMode::Language);
+
+    rt.on_key = Some(crate::on_key);
+    let mut shortcut = rune::KeyEvent::from(rune::Key::Command('2'));
+    shortcut.mods.ctrl = true;
+    rt.key(shortcut);
+    rt.frame(0.);
+    assert_eq!(rt.state.screen, Screen::Profiles);
+    click(&mut rt, "search-modes");
+    rt.key(rune::KeyEvent::from(rune::Key::Escape));
+    rt.frame(0.);
+    assert!(rt.state.search.is_none());
+}
+
+#[test]
+fn opening_dismisses_without_starting_a_session() {
+    for way in ["click", "keyboard", "timer", "reduce"] {
+        let mut state = test_state(way);
+        state.account.saved.still = way == "reduce";
+        state.opening = Some(crate::opening::Opening::new());
+        let mut rt = Runtime::new(state, root_view, (1160., 760.), Env::new(false, 1.));
+        rt.on_key = Some(crate::on_key);
+        rt.poll = Some(crate::opening::poll);
+        rt.frame(0.);
+        if way != "reduce" {
+            assert!(rt.find("opening").is_some());
+        }
+        match way {
+            "click" => click(&mut rt, "toggle-session"),
+            "keyboard" => {
+                rt.key(rune::KeyEvent::from(rune::Key::Escape));
+            }
+            "timer" => {
+                for _ in 0..210 {
+                    rt.frame(1. / 60.);
+                }
+            }
+            _ => {}
+        }
+        rt.frame(0.);
+        assert!(rt.state.opening.is_none(), "dismiss by {way}");
+        assert!(rt.find("opening").is_none());
+        assert!(!rt.state.session.session_active);
+    }
 }

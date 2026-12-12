@@ -50,13 +50,13 @@ impl OiPalette {
     pub fn parchment() -> Self {
         Self {
             dark: false,
-            bg: srgb(0xF9F8F5),
-            sidebar_bg: srgb(0xF4F3F0),
+            bg: srgb(0xFAFAF9),
+            sidebar_bg: srgb(0xF4F4F3),
             card_bg: srgb(0xFFFFFF),
-            card_alt: srgb(0xF4F3F0),
-            ink: srgb(0x181614),
-            ink_muted: srgb(0x575046),
-            ink_faint: srgb(0x706D65),
+            card_alt: srgb(0xF4F4F3),
+            ink: srgb(0x181818),
+            ink_muted: srgb(0x535354),
+            ink_faint: srgb(0x6C6B69),
             rule: srgb(0xE3E1DB),
             rule_strong: srgb(0xD8D6D0),
             accent: srgb(0xC4371B),
@@ -68,23 +68,23 @@ impl OiPalette {
             warn_soft: srgb(0xF9EBC8),
             danger: srgb(0xA61E24),
             danger_soft: srgb(0xF8DDDD),
-            hover: srgb(0x181614).alpha(0.055),
-            press: srgb(0x181614).alpha(0.11),
+            hover: srgb(0x181818).alpha(0.055),
+            press: srgb(0x181818).alpha(0.11),
         }
     }
 
     pub fn obsidian() -> Self {
         Self {
             dark: true,
-            bg: srgb(0x131210),
-            sidebar_bg: srgb(0x191715),
-            card_bg: srgb(0x1F1C19),
-            card_alt: srgb(0x26221E),
-            ink: srgb(0xF0EAE0),
-            ink_muted: srgb(0xACA498),
-            ink_faint: srgb(0xA39B94),
-            rule: srgb(0x36312B),
-            rule_strong: srgb(0x6E655A),
+            bg: srgb(0x141415),
+            sidebar_bg: srgb(0x19191A),
+            card_bg: srgb(0x1E1E20),
+            card_alt: srgb(0x29292C),
+            ink: srgb(0xF7F7F7),
+            ink_muted: srgb(0xB1B1B6),
+            ink_faint: srgb(0xA0A0A5),
+            rule: srgb(0x333336),
+            rule_strong: srgb(0x5B5B60),
             accent: srgb(0xBE391F),
             accent_soft: srgb(0x3D1E1D),
             accent_ink: srgb(0xFAF7F0),
@@ -94,8 +94,8 @@ impl OiPalette {
             warn_soft: srgb(0x3A2B14),
             danger: srgb(0xF06A6A),
             danger_soft: srgb(0x3E1A1C),
-            hover: srgb(0xF0EAE0).alpha(0.06),
-            press: srgb(0xF0EAE0).alpha(0.12),
+            hover: srgb(0xF7F7F7).alpha(0.06),
+            press: srgb(0xF7F7F7).alpha(0.12),
         }
     }
 
@@ -129,10 +129,10 @@ pub mod typo {
 
     pub const DISPLAY: TextStyle = TextStyle::new(22.0, 750.0);
     pub const H1: TextStyle = TextStyle::new(18.0, 700.0);
-    pub const H2: TextStyle = TextStyle::new(14.0, 700.0);
-    pub const BODY: TextStyle = TextStyle::new(13.0, 450.0);
-    pub const BODY_STRONG: TextStyle = TextStyle::new(13.0, 650.0);
-    pub const CAPTION: TextStyle = TextStyle::new(11.5, 500.0);
+    pub const H2: TextStyle = TextStyle::new(16.0, 620.0);
+    pub const BODY: TextStyle = TextStyle::new(14.0, 440.0);
+    pub const BODY_STRONG: TextStyle = TextStyle::new(13.5, 580.0);
+    pub const CAPTION: TextStyle = TextStyle::new(12.0, 490.0);
     pub const MICRO: TextStyle = TextStyle::new(10.5, 650.0);
     pub const MONO: TextStyle = TextStyle::new(12.0, 500.0);
 }

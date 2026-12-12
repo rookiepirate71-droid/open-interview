@@ -1,6 +1,6 @@
 # Open Interview
 
-**Windows x64 preview** — [Download the portable Rune ZIP](https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.1-windows.3/open-interview-rune-0.2.1-windows.3-x64.zip) · [Setup and limitations](rune-desktop/WINDOWS.md). [Documentation](https://rookiepirate71-droid.github.io/open-interview/docs/). This build includes a voice-reactive studio, pinned modes, model management and timed API checks. Full-duplex scoring is disabled.
+**Windows x64 preview** — [Download the portable Rune ZIP](https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.1-windows.4/open-interview-rune-0.2.1-windows.4-x64.zip) · [Setup and limitations](rune-desktop/WINDOWS.md). [Documentation](https://rookiepirate71-droid.github.io/open-interview/docs/). Preview 4 includes a skippable opening, a voice-reactive studio, a collapsible sidebar, local profiles, model management and timed API checks. Full-duplex scoring is disabled.
 
 Voice-first interview practice that builds a structured rubric from your own job posting, streams continuous or local sequential voice locally by default, and cites exact candidate transcript lines for every competency score.
 
