@@ -7,8 +7,15 @@
 //!   open-interview-rune --scene studio --snap studio.png --tree studio.json
 //!   open-interview-rune --scene hardware-l4 --snap hardware.png
 
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod account;
+mod library;
+mod opening;
+mod orb;
 mod state;
 mod views;
+#[cfg(windows)]
+mod windows_voice;
 
 #[cfg(test)]
 mod tests;
@@ -19,56 +26,48 @@ use views::root_view;
 
 const WINDOW_SIZE: (f32, f32) = (1160.0, 760.0);
 
-fn on_key(s: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
-    if s.screen == Screen::Byok {
-        match &event.key {
-            Key::Backspace => {
-                s.key_draft_input.pop();
-                return true;
-            }
-            Key::Enter => {
-                let prov = s.selected_provider;
-                let draft = s.key_draft_input.clone();
-                if !draft.trim().is_empty() {
-                    if st_save_key(s, prov, &draft) {
-                        s.key_draft_input.clear();
-                    }
-                    return true;
-                }
-            }
-            Key::Text(ch)
-                if !event.mods.ctrl && !event.mods.cmd && ch.chars().all(|c| !c.is_control()) =>
-            {
-                s.key_draft_input.push_str(ch);
-                return true;
-            }
-            _ => {}
+fn on_key(s: &mut AppState, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if s.opening.is_some() {
+        if matches!(event.key, Key::Escape | Key::Enter)
+            || matches!(&event.key, Key::Text(t) if t == " ")
+        {
+            s.opening = None;
+            tx.instant();
+            return true;
+        }
+        if !event.mods.ctrl {
+            return false;
         }
     }
-
-    match &event.key {
-        Key::Text(t) if t == "1" => s.screen = Screen::Studio,
-        Key::Text(t) if t == "2" => s.screen = Screen::Hardware,
-        Key::Text(t) if t == "3" => s.screen = Screen::Installer,
-        Key::Text(t) if t == "4" => s.screen = Screen::Byok,
-        Key::Text(t) if t == "5" => s.screen = Screen::Monitor,
-        Key::Text(t) if t == "6" => s.screen = Screen::Updates,
-        _ => return false,
+    #[cfg(windows)]
+    if matches!(event.key, Key::Escape) && s.session.session_active {
+        s.toggle_session();
+        return true;
     }
-    true
-}
-
-fn st_save_key(s: &mut AppState, prov: oi_vault::ProviderId, draft: &str) -> bool {
-    match s.vault.set_api_key(prov, draft) {
-        Ok(()) => {
-            s.status_toast = format!("Encrypted key saved for {} (0600).", prov.display_name());
-            true
-        }
-        Err(e) => {
-            s.status_toast = e;
-            false
+    if matches!(event.key, Key::Escape) && s.search.is_some() {
+        s.search = None;
+        return true;
+    }
+    if event.mods.ctrl {
+        let shortcut = match &event.key {
+            Key::Text(t) if t.len() == 1 => t.chars().next(),
+            Key::Command(c) => Some(*c),
+            _ => None,
+        };
+        if let Some(t) = shortcut {
+            let dest = match t {
+                '1' => Screen::Studio,
+                '2' => Screen::Profiles,
+                '3' => Screen::Models,
+                ',' | '4' => Screen::Settings,
+                _ => return false,
+            };
+            s.opening = None;
+            s.navigate(dest);
+            return true;
         }
     }
+    false
 }
 
 fn parse_cli_flag(args: &[String], flag: &str) -> Option<String> {
@@ -151,13 +150,37 @@ fn maybe_handle_headless_cli() -> bool {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if let Some(folder) = parse_cli_flag(&std::env::args().collect::<Vec<_>>(), "--voice-check") {
+        if let Err(e) = windows_voice::check(std::path::Path::new(&folder)) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if std::env::args().any(|arg| arg == "--tls-check") {
+        match library::handshake() {
+            Ok(v) => println!("{v}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        }
+        return;
+    }
     if maybe_handle_headless_cli() {
         return;
     }
     let spec = AppSpec::<AppState> {
         min_size: Some((960.0, 620.0)),
         on_key: Some(on_key),
+        poll: Some(opening::poll),
         scenes: &[
+            ("profiles", |s| s.navigate(Screen::Profiles)),
+            ("settings", |s| s.navigate(Screen::Settings)),
+            ("models", |s| s.navigate(Screen::Models)),
+            ("privacy", |s| s.navigate(Screen::Privacy)),
+            ("terms", |s| s.navigate(Screen::Terms)),
             ("studio", |s| {
                 s.screen = Screen::Studio;
                 s.apply_demo_l4_hardware();
@@ -206,6 +229,9 @@ fn main() {
             let h = ready_handle.clone();
             h.update(|s, _| {
                 s.spawn_gateway_poll();
+                if s.auto_check_updates {
+                    s.spawn_update_check();
+                }
             });
         })
         .run();

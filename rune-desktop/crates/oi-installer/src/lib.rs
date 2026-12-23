@@ -253,10 +253,15 @@ pub fn curated_catalog() -> Vec<ModelAssetSpec> {
 }
 
 pub fn default_models_dir() -> PathBuf {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
-        .unwrap_or_else(|| PathBuf::from("."));
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA")
+    } else {
+        None
+    }
+    .or_else(|| std::env::var_os("XDG_DATA_HOME"))
+    .map(PathBuf::from)
+    .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
+    .unwrap_or_else(|| PathBuf::from("."));
     base.join("open-interview-rune").join("models")
 }
 

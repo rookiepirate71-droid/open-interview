@@ -133,7 +133,11 @@ pub fn current_target_triple() -> &'static str {
     }
     #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
     {
-        "x86_64-pc-windows-msvc"
+        if cfg!(target_env = "gnu") {
+            "x86_64-pc-windows-gnu"
+        } else {
+            "x86_64-pc-windows-msvc"
+        }
     }
     #[cfg(not(any(
         all(target_os = "linux", target_arch = "x86_64"),

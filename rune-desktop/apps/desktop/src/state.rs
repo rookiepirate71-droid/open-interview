@@ -6,10 +6,9 @@ use oi_installer::{
 };
 use oi_updater::{
     DEFAULT_RELEASE_FEED_URL, ReleaseChannel, UpdateDecision, UpdaterState, check_remote_feed,
-    current_target_triple, download_and_stage_update, extract_binary_from_archive,
-    swap_binary_with_rollback,
+    download_and_stage_update, extract_binary_from_archive, swap_binary_with_rollback,
 };
-use oi_vault::{AuthorizationDecision, ByokVault, ProviderId, redact_for_cloud_prompt};
+use oi_vault::{ByokVault, ProviderId, redact_for_cloud_prompt};
 use oi_voice_core::{
     DeliveryTelemetry, GatewayStatus, SessionLifecycle, SessionState, VoiceMode, poll_local_gateway,
 };
@@ -21,69 +20,72 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Studio,
+    Profiles,
+    Models,
+    Settings,
+    Byok,
+    Privacy,
+    Terms,
     Hardware,
     Installer,
-    Byok,
     Monitor,
     Updates,
 }
-
 impl Screen {
-    pub const ALL: [Screen; 6] = [
+    pub const ALL: [Self; 11] = [
         Self::Studio,
+        Self::Profiles,
+        Self::Models,
+        Self::Settings,
+        Self::Byok,
+        Self::Privacy,
+        Self::Terms,
         Self::Hardware,
         Self::Installer,
-        Self::Byok,
         Self::Monitor,
         Self::Updates,
     ];
-
     pub fn key(self) -> &'static str {
         match self {
             Self::Studio => "nav-studio",
+            Self::Profiles => "nav-profiles",
+            Self::Models => "nav-models",
+            Self::Settings => "nav-settings",
+            Self::Byok => "nav-byok",
+            Self::Privacy => "nav-privacy",
+            Self::Terms => "nav-terms",
             Self::Hardware => "nav-hardware",
             Self::Installer => "nav-installer",
-            Self::Byok => "nav-byok",
             Self::Monitor => "nav-monitor",
             Self::Updates => "nav-updates",
         }
     }
-
-    pub fn index_code(self) -> &'static str {
-        match self {
-            Self::Studio => "01",
-            Self::Hardware => "02",
-            Self::Installer => "03",
-            Self::Byok => "04",
-            Self::Monitor => "05",
-            Self::Updates => "06",
-        }
-    }
-
     pub fn label(self) -> &'static str {
         match self {
-            Self::Studio => "Voice Studio",
-            Self::Hardware => "Hardware & Config",
-            Self::Installer => "1-Button Installer",
-            Self::Byok => "BYOK Vault",
-            Self::Monitor => "Live Monitor",
-            Self::Updates => "Auto-Updater",
-        }
-    }
-
-    pub fn heading(self) -> &'static str {
-        match self {
-            Self::Studio => "01 / SIX-MODE LOCKED VOICE STUDIO",
-            Self::Hardware => "02 / LOCAL HARDWARE & MODEL ADVISOR",
-            Self::Installer => "03 / ONE-BUTTON RECOMMENDED STACK INSTALLER",
-            Self::Byok => "04 / BYOK PROVIDER VAULT & CONSENT POLICY",
-            Self::Monitor => "05 / TELEMETRY, ADMISSION & VERIFICATION HONESTY",
-            Self::Updates => "06 / AUTO-UPDATER, RELEASE CHANNELS & APPEARANCE",
+            Self::Studio => "Studio",
+            Self::Profiles => "Profiles",
+            Self::Models => "Models",
+            Self::Settings => "General",
+            Self::Byok => "API keys",
+            Self::Privacy => "Privacy & security",
+            Self::Terms => "Terms of use",
+            Self::Hardware => "Hardware",
+            Self::Installer => "Downloads",
+            Self::Monitor => "Diagnostics",
+            Self::Updates => "Updates",
         }
     }
 }
-
 pub struct AppState {
+    pub library: crate::library::Library,
+    pub search: Option<rune::TextEdit>,
+    pub compact: bool,
+    pub confirm_new: bool,
+    pub account: crate::account::Account,
+    pub orb: crate::orb::Orb,
+    pub opening: Option<crate::opening::Opening>,
+    #[cfg(windows)]
+    pub practice: crate::windows_voice::Practice,
     pub app_handle: Option<AppHandle<AppState>>,
     pub screen: Screen,
     pub dark_mode: bool,
@@ -94,7 +96,7 @@ pub struct AppState {
     pub installer_banner: String,
     pub vault: ByokVault,
     pub selected_provider: ProviderId,
-    pub key_draft_input: String,
+    pub key_draft_input: rune::TextEdit,
     pub key_draft_preview_banner: String,
     pub redaction_demo_output: String,
     pub session: SessionState,
@@ -124,32 +126,39 @@ impl AppState {
         let hardware = probe_local_hardware(&models_dir);
         let recommendation = recommend_config(&hardware);
         let install_plan = build_install_plan(&hardware, &recommendation, models_dir);
+        let account = crate::account::Account::load(&vault_path);
         let vault = ByokVault::load_or_create(vault_path);
         let sample_prompt = "Candidate alex.rivera@example.com (+1-415-555-0142, https://github.com/arivera) solving Raft leader election.";
         let redaction_demo_output = redact_for_cloud_prompt(sample_prompt);
 
         Self {
+            #[cfg(windows)]
+            practice:Default::default(),
+            opening: (app_handle.is_some() && !account.saved.still).then(crate::opening::Opening::new),
             app_handle,
             screen: Screen::Studio,
-            dark_mode: false,
+            dark_mode: account.saved.dark,
+            orb:Default::default(),
             hardware,
             recommendation,
             install_plan,
             installer_running: false,
             installer_banner: "Ready — click Install Recommended Stack to fetch and SHA-256 verify your tier bundle.".to_string(),
+            selected_provider: vault.state().active_provider,
             vault,
-            selected_provider: ProviderId::LocalOllama,
-            key_draft_input: String::new(),
-            key_draft_preview_banner: "Encrypted at rest (0600); plaintext secrets are never logged.".to_string(),
+            key_draft_input: rune::TextEdit::new(""),
+            key_draft_preview_banner: "Shared by all profiles. On Windows, re-save older keys to add Windows account protection.".to_string(),
             redaction_demo_output,
-            session: SessionState::default(),
+            session: {let mut s=SessionState::default();s.mode=account.profile().mode;s},
             telemetry: DeliveryTelemetry::default(),
             gateway: GatewayStatus::default(),
-            release_channel: ReleaseChannel::Stable,
-            auto_check_updates: true,
+            release_channel: account.saved.channel,
+            auto_check_updates: account.saved.check_updates,
+            library:Default::default(),compact:false,search:None,confirm_new:false,
+            account,
             feed_url: DEFAULT_RELEASE_FEED_URL.to_string(),
             updater_state: UpdaterState::Idle,
-            status_toast: format!("Hardware profiled ({}) · {}", current_target_triple(), APP_VERSION),
+            status_toast:String::new(),
         }
     }
 
@@ -389,9 +398,14 @@ impl AppState {
     }
 
     pub fn select_mode(&mut self, mode: VoiceMode) {
+        if self.session.session_active && self.session.mode == mode {
+            return;
+        }
         match self.session.request_mode_switch(mode) {
             Ok(()) => {
-                self.status_toast = format!("Selected mode: {}", mode.title());
+                self.forget();
+                self.account.current().mode = mode;
+                self.persist();
             }
             Err(msg) => {
                 self.status_toast = msg;
@@ -401,28 +415,41 @@ impl AppState {
 
     pub fn toggle_session(&mut self) {
         if self.session.session_active {
+            #[cfg(windows)]
+            {
+                self.practice.stop();
+                self.orb.reset();
+                self.practice.status = "Stopped. Microphone released.".into();
+            }
             self.session.stop_session();
             self.status_toast = "Voice session ended; mode lock released.".to_string();
         } else {
-            let active_provider = self.vault.state().active_provider;
-            match self.vault.authorize_call(active_provider, 0.05) {
-                AuthorizationDecision::Denied(reason) => {
-                    self.status_toast = reason;
-                }
-                AuthorizationDecision::Allowed { .. } => {
-                    if self.session.lifecycle == SessionLifecycle::Closed {
-                        let _ = self.session.reset_to_idle();
+            // Windows practice calls the local speech engine without a configured provider.
+            #[cfg(not(windows))]
+            if let oi_vault::AuthorizationDecision::Denied(reason) = self
+                .vault
+                .authorize_call(self.vault.state().active_provider, 0.05)
+            {
+                self.status_toast = reason;
+                return;
+            }
+            if self.session.lifecycle == SessionLifecycle::Closed {
+                let _ = self.session.reset_to_idle();
+            }
+            match self.session.start_session(self.session.mode) {
+                Ok(()) => {
+                    self.status_toast = format!(
+                        "Session started in {} (mode-locked, scoring disabled until verified).",
+                        self.session.mode.title()
+                    );
+                    #[cfg(windows)]
+                    if let Err(e) = self.start_practice() {
+                        self.practice.status = format!("Error: {e}");
+                        self.session.stop_session();
+                        self.status_toast = e;
                     }
-                    match self.session.start_session(self.session.mode) {
-                        Ok(()) => {
-                            self.status_toast = format!(
-                                "Session started in {} (mode-locked, scoring disabled until verified).",
-                                self.session.mode.title()
-                            );
-                        }
-                        Err(e) => self.status_toast = e,
-                    }
                 }
+                Err(e) => self.status_toast = e,
             }
         }
     }
@@ -430,24 +457,35 @@ impl AppState {
     pub fn toggle_cloud_consent(&mut self) {
         let next = !self.vault.state().cloud_audio_consent;
         self.vault.state_mut().cloud_audio_consent = next;
-        let _ = self.vault.save();
+        if let Err(e) = self.vault.save() {
+            self.vault.state_mut().cloud_audio_consent = !next;
+            self.status_toast = e;
+            return;
+        }
         self.status_toast = if next {
-            "Cloud audio/text consent ENABLED for active session (PII redaction ON).".to_string()
+            "Cloud permissions enabled for this device.".to_string()
         } else {
-            "Cloud audio/text consent REVOKED (fail-closed local-only mode).".to_string()
+            "Cloud permissions revoked.".to_string()
         };
     }
 
     pub fn toggle_prompt_redaction(&mut self) {
         let next = !self.vault.state().redact_cloud_prompts;
         self.vault.state_mut().redact_cloud_prompts = next;
-        let _ = self.vault.save();
+        if let Err(e) = self.vault.save() {
+            self.vault.state_mut().redact_cloud_prompts = !next;
+            self.status_toast = e
+        }
     }
 
     pub fn adjust_daily_budget(&mut self, delta: f64) {
-        let next = (self.vault.state().daily_budget_usd + delta).clamp(0.5, 100.0);
+        let old = self.vault.state().daily_budget_usd;
+        let next = (old + delta).clamp(0.5, 100.0);
         self.vault.state_mut().daily_budget_usd = (next * 100.0).round() / 100.0;
-        let _ = self.vault.save();
+        if let Err(e) = self.vault.save() {
+            self.vault.state_mut().daily_budget_usd = old;
+            self.status_toast = e
+        }
     }
 
     pub fn apply_demo_l4_hardware(&mut self) {
