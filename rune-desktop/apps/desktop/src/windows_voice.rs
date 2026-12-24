@@ -1,37 +1,43 @@
 //! Local Windows Speech, run in an owned process so Stop closes the microphone.
 use crate::state::AppState;
 use oi_voice_core::VoiceMode;
+mod live;
+use live::LivePractice;
 use std::{
     io::{BufRead, BufReader},
     os::windows::process::CommandExt,
     path::Path,
     process::{Child, Command, Stdio},
+    sync::Arc,
 };
 
 #[derive(Default)]
 pub struct Practice {
     worker: Option<Child>,
+    identity: Arc<()>,
+    pub live: Option<LivePractice>,
+    pub brief: rune::TextEdit,
     pub status: String,
     pub answers: Vec<String>,
     pub prompt: String,
 }
 
-fn launch(mode: VoiceMode, fixture: Option<&Path>, rate: i32) -> Result<Child, String> {
+fn launch(mode: VoiceMode, fixture: Option<&Path>, rate: i32, live: bool) -> Result<Child, String> {
     let root = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?;
     let mut cmd =
         Command::new(Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
-    cmd.args([
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        &include_str!("speech.ps1").replace("METER_SOURCE", include_str!("meter.cs")),
-    ])
-    .creation_flags(0x08000000)
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped())
-    .env_remove("OI_TEST_INPUT")
-    .env("OI_RATE", rate.to_string())
-    .env("OI_MODE", mode.id());
+    let script = if live {
+        include_str!("live.ps1").replace("LIVE_SOURCE", include_str!("live.cs"))
+    } else {
+        include_str!("speech.ps1").replace("METER_SOURCE", include_str!("meter.cs"))
+    };
+    cmd.args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .creation_flags(0x08000000)
+        .stdin(if live { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .env_remove("OI_TEST_INPUT")
+        .env("OI_RATE", rate.to_string())
+        .env("OI_MODE", mode.id());
     if let Some(path) = fixture {
         cmd.env("OI_TEST_INPUT", path);
     }
@@ -41,6 +47,8 @@ fn launch(mode: VoiceMode, fixture: Option<&Path>, rate: i32) -> Result<Child, S
 
 impl Practice {
     pub fn stop(&mut self) {
+        self.live = None;
+        self.brief = Default::default();
         if let Some(mut child) = self.worker.take() {
             let _ = child.kill();
             let _ = child.wait();
@@ -72,24 +80,44 @@ impl Drop for Practice {
 }
 
 impl AppState {
-    pub fn start_practice(&mut self) -> Result<(), String> {
+    pub fn start_practice(&mut self, live: bool) -> Result<(), String> {
         let Some(handle) = self.app_handle.clone() else {
             return Ok(());
         };
         self.account.invalidate();
         self.practice = Practice::default();
-        let mut child = launch(self.session.mode, None, self.account.profile().rate)?;
-        let id = child.id();
+        let mut practice = Practice::default();
+        practice.worker = Some(launch(
+            self.session.mode,
+            None,
+            self.account.profile().rate,
+            live,
+        )?);
+        let child = practice
+            .worker
+            .as_mut()
+            .ok_or("Speech worker unavailable")?;
         let output = child.stdout.take().ok_or("Speech output unavailable")?;
-        self.practice.worker = Some(child);
+        if live {
+            practice.brief = rune::TextEdit::new(&self.account.profile().goal);
+            practice.live = Some(LivePractice::new(
+                &self.account,
+                child.stdin.take().ok_or("Speech input unavailable")?,
+            )?);
+        }
+        self.practice = practice;
+        let identity = self.practice.identity.clone();
         self.practice.status = "Starting local Windows Speech...".into();
         let forward = move || {
             let lines = BufReader::new(output).lines().map_while(Result::ok);
             let closed =
                 "Error|Speech service stopped. Check PowerShell and English (US) speech settings.";
             for line in lines.chain(std::iter::once(closed.to_owned())) {
+                let identity = identity.clone();
                 handle.update(move |state, _| {
-                    if state.practice.worker.as_ref().map(Child::id) == Some(id) {
+                    if state.practice.worker.is_some()
+                        && Arc::ptr_eq(&state.practice.identity, &identity)
+                    {
                         state.receive_speech(&line);
                     }
                 });
@@ -106,6 +134,9 @@ impl AppState {
     }
 
     fn receive_speech(&mut self, line: &str) {
+        if self.practice.live.is_some() && self.receive_live(line) {
+            return;
+        }
         if line.starts_with("Listening|") || line.starts_with("Speaking|") {
             self.orb.level = 0.;
         }
@@ -170,7 +201,7 @@ pub fn check(folder: &Path) -> Result<(), String> {
     if !ui.state.session.session_active {
         return Err("Start button did not activate the session".into());
     }
-    let output = launch(ui.state.session.mode, Some(folder), 0)?
+    let output = launch(ui.state.session.mode, Some(folder), 0, false)?
         .wait_with_output()
         .map_err(|e| e.to_string())?;
     let mut peak = [0.0_f32; 2];

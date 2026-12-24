@@ -47,6 +47,32 @@ rustup toolchain install 1.100.0-x86_64-pc-windows-gnu --profile minimal
 
 The diagnostic command `--voice-check <folder>` reads two existing short, mono 16-bit PCM, single-utterance files named `answer-1.wav` and `answer-2.wav`. It writes `question.wav`, `followup.wav` and `feedback.wav` and reports transcripts on stdout. Use a fresh folder and synthetic speech for testing. The diagnostic never opens a microphone.
 
+## Experimental live interview
+
+On the live engine branch, use headphones, select Interview in Studio, and choose
+**Start live interview (experimental)**. The microphone remains active during
+playback. Speech detection preempts the current prompt. Try saying “can you
+clarify,” “can you repeat,” or “does that make sense” to invite an immediate
+response. Press Escape or **Stop practice** to close the audio worker.
+
+The engine starts from the active profile’s goal and remembers up to six recent
+recognized contributions. **Apply goal** changes the session brief immediately
+and invalidates pending replies. An installed Ollama model at the saved
+loopback endpoint can select a follow-up from the engine’s approved probes.
+Use a local service you trust with your goal and recent words. The engine
+uses a built-in probe when the service is unavailable or misses its deadline.
+Speech capture and synthesis use English (US) Windows Speech. Final scoring
+requires a separate heard-question verifier.
+
+To check this path on Windows, set a profile goal of “cut costs.” Start live
+practice with a headset and interrupt the opening question. Start an answer
+that mentions a rollback and change the goal to “restore service in 17 minutes”
+while speaking. The next audible question should reflect the changed goal
+and the rollback. Repeat with Ollama stopped and then with a warm local model.
+Check that a second interruption immediately clears playback and that Stop
+releases the microphone. Measure interruption latency and test speaker echo
+separately before enabling speakerphone use.
+
 ## Opening artwork
 
 The particle portraits use a modified [MediaPipe canonical face mesh](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj), distributed under Apache 2.0. See MediaPipe-LICENSE.txt in the ZIP. Open Interview samples the mesh into two moving point clouds in Blender. No camera, face scan or microphone is used during startup. [Rendering source and instructions](https://github.com/rookiepirate71-droid/open-interview/blob/gh-pages/tools/MOTION.md).

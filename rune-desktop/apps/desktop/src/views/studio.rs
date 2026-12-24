@@ -63,16 +63,21 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
     #[cfg(windows)]
     if let Some((kind, msg)) = s.practice.status.split_once(": ") {
         title = match kind {
+            "Listening" if s.practice.live.is_some() => "Listening",
+            "Speaking" if s.practice.live.is_some() => "Interrupt anytime",
+            "Thinking" => "Live interview",
+            "Brief" => "Check your brief",
             "Listening" => "Your turn",
             "Speaking" => "Listen",
             "Complete" => "Practice complete",
             _ => "Check your audio",
         };
-        detail = if kind == "Listening" && !s.practice.prompt.is_empty() {
-            &s.practice.prompt
-        } else {
-            msg
-        };
+        detail =
+            if kind == "Listening" && s.practice.live.is_none() && !s.practice.prompt.is_empty() {
+                &s.practice.prompt
+            } else {
+                msg
+            };
     } else if active {
         title = "Getting ready…";
         detail = "Starting Windows Speech."
@@ -120,8 +125,15 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
     let reviewing = !active && !s.practice.answers.is_empty();
     #[cfg(not(windows))]
     let reviewing = false;
+    #[cfg(windows)]
+    let live = s.practice.live.is_some();
+    #[cfg(not(windows))]
+    let live = false;
+    let offer_live = cfg!(windows) && mode == VoiceMode::Interview && !active && !reviewing;
     let diameter = if reviewing {
         (height - 614.).clamp(84., 206.)
+    } else if live || offer_live {
+        (height - 506.).clamp(110., 300.)
     } else {
         (height - 398.).clamp(204., 386.)
     };
@@ -145,7 +157,44 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
                 .max_w(620.),
         )
         .child(row().pt(10.).child(button));
-    if !reviewing {
+    #[cfg(windows)]
+    if offer_live {
+        stage = stage.child(action_button(
+            "start-live", "Start live interview (experimental)", false, p, hair,
+            AppState::start_live_interview,
+        )).child(note(&format!(
+            "Live keeps the mic open. Use headphones. Your goal and recent words go to {} at 127.0.0.1:{} for follow-ups.",
+            s.account.saved.model, s.account.saved.port
+        ), p.ink_muted).max_w(600.));
+    } else if live {
+        stage = stage
+            .child(
+                row()
+                    .w(550.)
+                    .gap(10.)
+                    .center_y()
+                    .child(preferences::field(
+                        p,
+                        "live-brief",
+                        "Project goal",
+                        &s.practice.brief,
+                        |st| &mut st.practice.brief,
+                    ))
+                    .child(action_button(
+                        "apply-brief",
+                        "Apply goal",
+                        false,
+                        p,
+                        hair,
+                        AppState::change_brief,
+                    )),
+            )
+            .child(note(
+                "Mic on throughout. Interrupt anytime or press Escape to stop.",
+                p.ink_muted,
+            ));
+    }
+    if !reviewing && !live && !offer_live {
         stage = stage.child(text(hint).font(typo::CAPTION).color(p.ink_muted));
     }
     if active && !s.session.refusal_events.is_empty() {

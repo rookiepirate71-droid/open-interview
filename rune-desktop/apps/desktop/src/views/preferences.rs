@@ -29,7 +29,7 @@ pub fn initials(profile: &Profile, size: f32) -> El {
         )
 }
 
-fn field(
+pub(super) fn field(
     p: OiPalette,
     key: &str,
     label: &str,

@@ -10,6 +10,8 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod account;
 mod library;
+#[cfg(any(windows, test))]
+mod live_selector;
 mod opening;
 mod orb;
 mod state;
