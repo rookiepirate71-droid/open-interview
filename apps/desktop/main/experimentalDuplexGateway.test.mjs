@@ -85,3 +85,24 @@ test('a stalled ASR plugin load times out without opening a session', async () =
   assert.equal(f.value.isActive(), false);
   assert.equal(f.opens(), 0);
 });
+
+for (const action of ['interrupt', 'resume']) {
+  test(`a cancelled ${action} cannot tear down a replacement session`, async () => {
+    const owner = {};
+    let counter = 0;
+    const { value } = gateway({
+      loadAsrFactory: async () => () => ({ onFrame: async () => [], close() {} }),
+      createSession: () => ({
+        start: async () => ({ sessionId: String(++counter), turnId: 0, version: 0, sampleRateHz: 8, frameSize: 2 }),
+        interrupt() {}, resume() {}, close() {},
+      }),
+    });
+    await value.start(owner, 'r1', true, () => {});
+    const cancelled = assert.rejects(value[action](owner, '1'));
+    assert.equal(value.close(owner, '1'), true);
+    const next = value.start(owner, 'r2', true, () => {});
+    await cancelled;
+    assert.equal((await next).sessionId, '2');
+    assert.equal(value.close(owner, '2'), true);
+  });
+}
