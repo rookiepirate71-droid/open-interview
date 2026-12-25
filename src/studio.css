@@ -126,6 +126,11 @@ h1{font-size:7.3vw}
 .example{grid-template-columns:42% 54%}
 .result{display:block}
 }
+@media(min-width:761px) and (max-width:1060px){
+.bar,nav{gap:1.6vw}
+.brand{font-size:clamp(18px,2.15vw,23px)}
+header .pill{padding:0 14px}
+}
 @media(max-width:760px){
 .wrap{width:89%}
 .bar{height:70px;gap:13px}
