@@ -46,6 +46,8 @@ pub struct ToolAvailability {
     pub ollama_server_reachable: bool,
 }
 
+pub const TURN_BASED_MAX_RAM_MIB: u64 = 12 * 1024;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HardwareProfile {
     pub os: String,
@@ -171,7 +173,7 @@ pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
     let vram = hw.gpu.vram_total_mib;
     let ram = hw.ram_total_mib;
     let cores = hw.cpu_cores;
-    let duplex_candidate = ram > 12 * 1024 && hw.gpu.present && vram >= 12_000;
+    let duplex_candidate = ram > TURN_BASED_MAX_RAM_MIB && hw.gpu.present && vram >= 12_000;
 
     let mut rationale = Vec::new();
     let mut warnings = Vec::new();
