@@ -11,6 +11,12 @@ Windows Preview 4 opens with two particle portraits that fold into the Open Inte
 3. Select a mode and press **Start with microphone**. Listen to the question, then answer when the status says **Your turn**. A pause ends your turn. Answer the follow-up to hear feedback. **Stop practice** or Escape releases the microphone early.
 4. Review the recognized words below the orb. The recognizer can make mistakes. Clear the session, change profiles, start another practice or quit to discard the in-memory transcript. Normal practice does not save audio files.
 
+## Sync a completed session
+
+In builds with **Sync statistics**, finish both turns and choose that button in Session review. Your browser opens [your dashboard](https://voice-voice.online/dashboard/). Sign in with an email code, check the account and review the summary, then select **Save session**. On a shared device, sign out when you finish.
+
+The summary includes the practice mode, completion time, total session duration, number of answers and recognized word count. It excludes names, goals, recordings, transcripts, feedback and keys. Reopening the same summary for the same account counts it once. Clearing a local session does not remove a summary you already saved. The existing Preview 4 download predates this feature.
+
 ## Profiles and controls
 
 Ctrl+1 returns to Studio, Ctrl+3 opens the model library and Ctrl+4 opens Settings. Escape closes a mode search or stops an active session.

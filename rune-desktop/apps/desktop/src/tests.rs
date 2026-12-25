@@ -33,6 +33,33 @@ fn click(rt: &mut Runtime<AppState>, key: &str) {
 }
 
 #[test]
+#[cfg(windows)]
+fn statistics_are_only_offered_for_completed_practice_and_reset_with_the_session() {
+    for (completed, size) in [
+        (false, (1160.0, 760.0)),
+        (true, (1160.0, 760.0)),
+        (true, (960.0, 620.0)),
+    ] {
+        let mut state = test_state("statistics");
+        state.practice.answers = vec!["one".into(), "two".into()];
+        if completed {
+            state.practice.completed = Some((1_800_000_000_000, 42));
+            state.practice.status = "Complete: Try a shorter answer.".into();
+        }
+        let mut rt = Runtime::new(state, root_view, size, Env::new(false, 1.0));
+        rt.frame(0.0);
+        assert_eq!(rt.find("sync-statistics").is_some(), completed);
+        if let Some((x, y)) = rt.find("sync-statistics") {
+            assert!(x < size.0 && x > 0.0);
+            assert!(y < size.1 && y > 0.0);
+        }
+        click(&mut rt, "clear-transcript");
+        assert!(rt.find("sync-statistics").is_none());
+        assert!(rt.state.practice.completed.is_none());
+    }
+}
+
+#[test]
 fn navigates_both_menu_levels_and_toggles_theme() {
     let mut rt = test_runtime("nav");
     assert_eq!(rt.state.screen, Screen::Studio);

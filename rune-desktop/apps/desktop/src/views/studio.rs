@@ -242,6 +242,20 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         if !s.account.coach.is_empty() {
             review = review.child(note(&s.account.coach, p.ink));
         }
+        if s.practice.completed.is_some() {
+            actions = actions.child(action_button(
+                "sync-statistics",
+                "Sync statistics",
+                true,
+                p,
+                hair,
+                AppState::sync_statistics,
+            ));
+            review = review.child(note(
+                "Review the mode, date, duration and counts on voice-voice.online before saving. Your transcript stays here.",
+                p.ink_muted,
+            ));
+        }
         stage = stage.child(panel(
             "review",
             "Session review",

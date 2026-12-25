@@ -9,12 +9,15 @@ use std::{
     path::Path,
     process::{Child, Command, Stdio},
     sync::Arc,
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Default)]
 pub struct Practice {
     worker: Option<Child>,
     identity: Arc<()>,
+    started: Option<Instant>,
+    pub completed: Option<(u128, u64)>,
     pub live: Option<LivePractice>,
     pub brief: rune::TextEdit,
     pub status: String,
@@ -47,6 +50,7 @@ fn launch(mode: VoiceMode, fixture: Option<&Path>, rate: i32, live: bool) -> Res
 
 impl Practice {
     pub fn stop(&mut self) {
+        self.started = None;
         self.live = None;
         self.brief = Default::default();
         if let Some(mut child) = self.worker.take() {
@@ -65,11 +69,34 @@ impl Practice {
                 if kind == "Speaking" {
                     self.prompt = text.to_owned();
                 }
+                if kind == "Complete"
+                    && self.answers.len() == 2
+                    && self.answers.iter().all(|a| !a.trim().is_empty())
+                    && let Some(start) = self.started.take()
+                    && let Ok(end) = SystemTime::now().duration_since(UNIX_EPOCH)
+                {
+                    self.completed = Some((end.as_millis(), start.elapsed().as_secs().max(1)));
+                }
                 self.status = format!("{kind}: {text}")
             }
             _ => return false,
         }
         matches!(kind, "Complete" | "Error")
+    }
+
+    fn dashboard_url(&self, mode: VoiceMode) -> Option<String> {
+        let (ended, seconds) = self.completed?;
+        let words: usize = self
+            .answers
+            .iter()
+            .map(|a| a.split_whitespace().count())
+            .sum();
+        // A fragment keeps the summary out of GitHub Pages request logs.
+        Some(format!(
+            "https://voice-voice.online/dashboard/#ended={ended}&mode={}&seconds={seconds}&answers={}&words={words}",
+            mode.id(),
+            self.answers.len()
+        ))
     }
 }
 
@@ -80,6 +107,16 @@ impl Drop for Practice {
 }
 
 impl AppState {
+    pub fn sync_statistics(&mut self) {
+        let Some(url) = self.practice.dashboard_url(self.session.mode) else {
+            return;
+        };
+        if Command::new("explorer.exe").arg(url).spawn().is_err() {
+            self.account.notice =
+                "Could not open the dashboard. Check your default browser and try again.".into();
+        }
+    }
+
     pub fn start_practice(&mut self, live: bool) -> Result<(), String> {
         let Some(handle) = self.app_handle.clone() else {
             return Ok(());
@@ -106,6 +143,7 @@ impl AppState {
             )?);
         }
         self.practice = practice;
+        self.practice.started = Some(Instant::now());
         let identity = self.practice.identity.clone();
         self.practice.status = "Starting local Windows Speech...".into();
         let forward = move || {
@@ -201,6 +239,7 @@ pub fn check(folder: &Path) -> Result<(), String> {
     if !ui.state.session.session_active {
         return Err("Start button did not activate the session".into());
     }
+    ui.state.practice.started = Some(Instant::now());
     let output = launch(ui.state.session.mode, Some(folder), 0, false)?
         .wait_with_output()
         .map_err(|e| e.to_string())?;
@@ -218,6 +257,7 @@ pub fn check(folder: &Path) -> Result<(), String> {
         && peak.iter().all(|v| *v > 0.15)
         && !ui.state.session.session_active
         && ui.state.practice.answers.len() == 2
+        && ui.state.practice.completed.is_some()
         && ui.state.practice.status.starts_with("Complete:")
         && ui
             .state
@@ -240,4 +280,27 @@ fn session_events_do_not_accept_partial_or_unrecognized_output() {
     assert_eq!(p.answers, ["My team saved two hours"]);
     assert!(p.event("Complete|Finished"));
     assert!(p.event("Error|No microphone"));
+}
+
+#[test]
+fn dashboard_link_only_contains_completed_session_statistics() {
+    let mut p = Practice::default();
+    p.started = Some(Instant::now());
+    p.event("Answer|Private answer");
+    assert!(p.dashboard_url(VoiceMode::Interview).is_none());
+    p.event("Answer|Another private answer");
+    p.event("Complete|Private feedback");
+    p.stop();
+    let url = p.dashboard_url(VoiceMode::Interview).unwrap();
+    let (ended, seconds) = p.completed.unwrap();
+    assert_eq!(
+        url,
+        format!(
+            "https://voice-voice.online/dashboard/#ended={ended}&mode=interview&seconds={seconds}&answers=2&words=5"
+        )
+    );
+    assert_eq!(
+        p.dashboard_url(VoiceMode::Interview).as_deref(),
+        Some(url.as_str())
+    );
 }
