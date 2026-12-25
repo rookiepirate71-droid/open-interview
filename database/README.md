@@ -10,10 +10,10 @@ This reuses a single owned Open Interview or voice-voice project. If there is no
 
 ```powershell
 pwsh -File ./database/setup.ps1 -ProjectId <project-id> -Branch <development-branch-id>
-pwsh -File ./database/setup.ps1 -ProjectId <project-id> -Branch production
+pwsh -File ./database/setup.ps1 -ProjectId <project-id>
 ```
 
-The target database is `neondb`. Setup leaves network restrictions and existing identity settings intact. A new Managed Better Auth integration requires email verification by code and disables localhost. Setup checks the user, account, session and verification tables, applies `schema.sql` in a transaction, then adds the exact HTTPS origin. Re-running it keeps user data.
+The target is `neondb` on the project's default branch unless you supply `-Branch`. Setup leaves network restrictions and existing identity settings intact. A new Managed Better Auth integration requires email verification by code and disables localhost. Setup checks the user, account, session and verification tables, applies `schema.sql` in a transaction, then adds the exact HTTPS origin. Re-running it keeps user data.
 
 Neon owns the `neon_auth` tables. The app stores only the verified user's ID, finish time, practice mode, duration and counts in `open_interview.practice`. Only the backend queries that table. Keep the database URL and API keys out of GitHub Pages.
 

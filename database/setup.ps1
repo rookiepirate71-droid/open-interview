@@ -4,7 +4,7 @@ param(
     [Parameter(ParameterSetName='Existing', Mandatory)]
     [ValidatePattern('^[a-z0-9][a-z0-9-]+$')] [string]$ProjectId,
     [Parameter(ParameterSetName='Discover')] [switch]$CreateIfMissing,
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$Branch = 'production'
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$Branch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +33,7 @@ if (!$ProjectId) {
         throw 'The matching project is shared. Specify -ProjectId to target it explicitly.'
     } elseif ($candidates.Count -eq 1) {
         $ProjectId = $candidates[0].id
-    } elseif ($CreateIfMissing -and $Branch -eq 'production') {
+    } elseif ($CreateIfMissing -and !$Branch) {
         $created = Invoke-NeonJson @('projects', 'create', '--name', 'open-interview', '--database', 'neondb', '--region-id', 'aws-ap-southeast-1', '--no-secrets')
         $ProjectId = $created.project.id
     } else {
@@ -47,10 +47,14 @@ if ($project.id -ne $ProjectId -or $null -eq $project.settings) { throw 'Could n
 if ($project.region_id -notlike 'aws-*' -or $project.settings.allowed_ips.ips -or $project.settings.block_public_connections) {
     throw 'Managed Auth needs a supported AWS project without IP Allow or blocked public connections. Network protections were left intact.'
 }
-$selected = Invoke-NeonJson @('branches', 'get', $Branch, '--project-id', $ProjectId)
-if ($selected.id -notmatch '^br-[a-z0-9-]+$' -or $Branch -cnotin @($selected.id, $selected.name)) {
+$branches = Invoke-NeonJson @('branches', 'list', '--project-id', $ProjectId)
+$matching = @($branches | Where-Object {
+    if ($Branch) { $Branch -cin @($_.name, $_.id) } else { $_.default -eq $true }
+})
+if ($matching.Count -ne 1 -or $matching[0].id -notmatch '^br-[a-z0-9-]+$') {
     throw 'Could not verify the selected database branch.'
 }
+$selected = $matching[0]
 Write-Host "Using $($project.name) ($ProjectId) / $($selected.name) / neondb"
 $target = @('--project-id', $ProjectId, '--branch', $selected.id)
 $statusArgs = @('neon-auth', 'status') + $target
