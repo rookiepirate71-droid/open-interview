@@ -80,21 +80,56 @@ fn clean(value: &str, limit: usize) -> String {
         .to_owned()
 }
 
-// Only these recognized terms can pass from speech into the agent's phrasing.
-fn focus_in(text: &str) -> Option<&'static str> {
-    text.rsplit(|c: char| !c.is_alphanumeric())
-        .find_map(|word| {
-            [
-                "rollback",
-                "migration",
-                "caching",
-                "reranking",
-                "rollout",
-                "automation",
-            ]
-            .into_iter()
-            .find(|term| word.eq_ignore_ascii_case(term))
-        })
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Decision(&'static str),
+    Clarify,
+}
+
+// None permits a look back through history. An explicit rejection with no
+// replacement must stop that search, or we could revive the rejected choice.
+fn focus_in(text: &str) -> Option<Focus> {
+    const TERMS: [&str; 6] = [
+        "rollback",
+        "migration",
+        "caching",
+        "reranking",
+        "rollout",
+        "automation",
+    ];
+    let mut focus = None;
+    let mut negated = false;
+    let lower = text.to_ascii_lowercase();
+    let mut words = lower
+        .split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '’')
+        .map(|word| word.trim_matches(['\'', '’']))
+        .filter(|word| !word.is_empty())
+        .peekable();
+    while let Some(word) = words.next() {
+        // Keep negation local to common spoken corrections, even when
+        // recognition omits punctuation ("migration not a rollback").
+        match word {
+            "not" | "no" | "never" | "didn't" | "didn’t" | "without" => negated = true,
+            "instead" if words.next_if_eq(&"of").is_some() => negated = true,
+            "rather" if words.next_if_eq(&"than").is_some() => negated = true,
+            "a" | "an" | "the" | "choose" | "use" | "pick" | "do" => {}
+            _ => {
+                if let Some(term) = TERMS.into_iter().find(|term| *term == word) {
+                    if !negated {
+                        focus = Some(Focus::Decision(term));
+                    } else if focus.is_none() || focus == Some(Focus::Decision(term)) {
+                        focus = Some(Focus::Clarify);
+                    }
+                    // A rejected option can be followed by more rejected options.
+                    if negated && words.next_if_eq(&"or").is_some() {
+                        continue;
+                    }
+                }
+                negated = false;
+            }
+        }
+    }
+    focus
 }
 
 impl LiveInterview {
@@ -138,6 +173,18 @@ impl LiveInterview {
         &self.recent
     }
 
+    fn recent_focus(&self) -> Focus {
+        self.recent
+            .iter()
+            .rev()
+            .find_map(|answer| focus_in(answer))
+            .unwrap_or(Focus::Decision("that decision"))
+    }
+
+    fn clarify_choice(&self) -> String {
+        format!("For {}, which approach did you choose?", self.brief)
+    }
+
     pub fn revision(&self) -> Revision {
         self.revision
     }
@@ -173,10 +220,12 @@ impl LiveInterview {
         let words = text.trim().to_ascii_lowercase();
         let answer = if words.contains("does that make sense") || words.contains("ask me a follow")
         {
-            let focus = focus_in(text)
-                .or_else(|| self.recent.iter().rev().find_map(|line| focus_in(line)))
-                .unwrap_or("that decision");
-            self.question = format!("How does {focus} help meet your goal of {}?", self.brief);
+            self.question = match focus_in(text).unwrap_or_else(|| self.recent_focus()) {
+                Focus::Decision(focus) => {
+                    format!("How does {focus} help meet your goal of {}?", self.brief)
+                }
+                Focus::Clarify => self.clarify_choice(),
+            };
             self.question.clone()
         } else if words.starts_with("could you repeat") || words.starts_with("can you repeat") {
             self.question.clone()
@@ -231,8 +280,10 @@ impl LiveInterview {
             return None;
         }
         self.pending = false;
-        let decision = self.recent.iter().rev().find_map(|answer| focus_in(answer));
-        let focus = decision.unwrap_or("that decision");
+        let Focus::Decision(focus) = self.recent_focus() else {
+            self.question = self.clarify_choice();
+            return Some(self.question.clone());
+        };
         let brief = &self.brief;
         let probe = match choice.trim() {
             "alternatives" => {
@@ -293,6 +344,60 @@ mod tests {
         live.human_started(2, true);
         let corrected = live.partial(2, "Ask me a follow up").unwrap();
         assert!(corrected.contains("rollout") && !corrected.contains("rollback"));
+    }
+
+    #[test]
+    fn spoken_corrections_focus_on_the_chosen_option() {
+        for answer in [
+            "I chose migration, not rollback",
+            "I chose a migration instead of a rollback",
+            "I chose MIGRATION rather than the rollback",
+            "I chose migration. I didn't choose rollback",
+            "Not rollback but migration",
+        ] {
+            let mut live = LiveInterview::new("recovery");
+            live.human_started(1, false);
+            let cue = live
+                .partial(1, &format!("{answer}, does that make sense?"))
+                .unwrap();
+            assert!(
+                cue.contains("migration") && !cue.contains("rollback"),
+                "{answer} -> {cue}"
+            );
+            assert!(live.finish(1, answer).is_none());
+
+            live.human_started(2, false);
+            let request = live.finish(2, "I checked the graphs").unwrap();
+            let probe = live.follow_up(request.revision, "risk").unwrap();
+            assert!(
+                probe.contains("migration") && !probe.contains("rollback"),
+                "{answer} -> {probe}"
+            );
+        }
+    }
+
+    #[test]
+    fn withdrawing_a_decision_blocks_stale_focus_until_a_new_choice() {
+        let mut live = LiveInterview::new("recovery");
+        live.human_started(1, false);
+        live.finish(1, "I chose rollback");
+        live.human_started(2, true);
+        let correction = live
+            .finish(2, "Actually, not a rollback or a rollout")
+            .unwrap();
+        let question = live.follow_up(correction.revision, "ownership").unwrap();
+        assert_eq!(question, "For recovery, which approach did you choose?");
+        live.human_started(3, false);
+        let cue = live.final_cue(3, "Ask me a follow up").unwrap();
+        assert_eq!(cue, question);
+        live.finish(3, "Ask me a follow up");
+        live.human_started(4, false);
+        let choice = live.finish(4, "We picked caching").unwrap();
+        assert!(
+            live.follow_up(choice.revision, "impact")
+                .unwrap()
+                .contains("caching")
+        );
     }
 
     #[test]
