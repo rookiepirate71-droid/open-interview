@@ -171,6 +171,7 @@ pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
     let vram = hw.gpu.vram_total_mib;
     let ram = hw.ram_total_mib;
     let cores = hw.cpu_cores;
+    let duplex_candidate = ram > 12 * 1024 && hw.gpu.present && vram >= 12_000;
 
     let mut rationale = Vec::new();
     let mut warnings = Vec::new();
@@ -182,7 +183,7 @@ pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
         ));
     }
 
-    if hw.gpu.present && !hw.gpu.unified_memory && vram >= 40_000 {
+    if duplex_candidate && !hw.gpu.unified_memory && vram >= 40_000 {
         rationale.push(format!(
             "Detected {} ({} MiB VRAM): exceeds 15 GiB NF4 cap and 19.54 GiB BF16 peak.",
             hw.gpu.name, vram
@@ -217,7 +218,7 @@ pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
                 ollama_allowed_without_vram: true,
             },
         }
-    } else if hw.gpu.present && vram >= 12_000 {
+    } else if duplex_candidate {
         let max_streams = if vram >= 22_000 && !hw.gpu.unified_memory {
             2
         } else {
@@ -268,7 +269,7 @@ pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
         }
     } else if ram >= 15_000 || (hw.gpu.present && vram >= 6_000) {
         rationale.push(format!(
-            "Detected {} MiB RAM and {} CPU cores without >=12 GiB duplex GPU: optimal for zero-Electron local sequential voice + optional BYOK realtime.",
+            "Detected {} MiB RAM and {} CPU cores: recommending local turn-based voice.",
             ram, cores
         ));
         rationale.push(
@@ -276,7 +277,7 @@ pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
                 .to_string(),
         );
         warnings.push(
-            "Local DuetaSpan-7B NF4 full-duplex requires >=12 GiB GPU VRAM; use consented BYOK Realtime for sub-100 ms duplex on this machine."
+            "Local duplex requires more than 12 GiB of system RAM and a suitable GPU. VRAM alone does not establish readiness."
                 .to_string(),
         );
         ModelRecommendation {
@@ -625,6 +626,26 @@ mod tests {
                 voice_server_reachable: false,
                 ollama_server_reachable: false,
             },
+        }
+    }
+
+    #[test]
+    fn high_vram_cannot_enable_duplex_through_12_gib_system_ram() {
+        for ram_mib in [12_288, 8_192, 4_096, 0] {
+            for (gpu, vram_mib) in [("NVIDIA L4", 24_576), ("NVIDIA A100", 81_920)] {
+                let rec = recommend_config(&synthetic_hw(ram_mib, 8, vram_mib, gpu));
+                assert_eq!(
+                    rec.admission.max_concurrent_duplex_streams, 0,
+                    "{gpu} with {ram_mib} MiB system RAM"
+                );
+                assert!(!rec.supports_local_full_duplex);
+                assert!(rec.primary_voice_engine.starts_with("Local"));
+                assert!(
+                    !rec.install_asset_ids
+                        .iter()
+                        .any(|id| id == "duetaspan-7b-nf4")
+                );
+            }
         }
     }
 
