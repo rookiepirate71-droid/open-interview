@@ -75,7 +75,10 @@ try {
     }
     git -C $pages add -- index.html src/studio.css
     if (git -C $pages diff --cached --name-only) {
-        git -C $pages commit -m 'Connect the practice dashboard to Neon Auth and per-account statistics'
+        # The temporary clone cannot inherit repository-local author settings.
+        $authorName = git -C $pages config --default 'Open Interview Pages' --get user.name
+        $authorEmail = git -C $pages config --default 'pages@open-interview.invalid' --get user.email
+        git -C $pages -c "user.name=$authorName" -c "user.email=$authorEmail" commit -m 'Connect the practice dashboard to Neon Auth and per-account statistics'
         git -C $pages push origin HEAD:gh-pages
     }
     $revision = git -C $pages rev-parse HEAD

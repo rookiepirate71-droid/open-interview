@@ -8,6 +8,8 @@ pwsh -File ./dashboard/deploy.ps1 -CreateIfMissing -Publish
 
 The command installs the locked dependencies, deploys the `oistats` Neon Function to the configured branch, checks the signed-out response and builds the public files. With `-Publish`, it requires the default Neon branch and write access to the GitHub repository. It pushes the three dashboard files and a navigation link to `gh-pages`. It leaves the custom domain and desktop downloads in place. Omit `-Publish` to deploy the backend and build locally without updating GitHub Pages.
 
+Publishing uses your configured Git identity. Missing author fields fall back to `Open Interview Pages` and `pages@open-interview.invalid` for the deployment commit only. The script leaves your Git configuration unchanged.
+
 Before a public launch, configure a verified sender in Neon Auth. Check email delivery and sign in at [the dashboard](https://voice-voice.online/dashboard/). The first verified email code creates an account. Sign out and confirm that a second account cannot see the first account's history.
 
 ## Desktop sync
