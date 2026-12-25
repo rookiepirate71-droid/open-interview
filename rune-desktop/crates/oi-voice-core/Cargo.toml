@@ -14,3 +14,7 @@ ureq.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "live_policy"
+harness = false
