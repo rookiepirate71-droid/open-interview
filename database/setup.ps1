@@ -26,8 +26,17 @@ function Invoke-AuthChange([string[]]$Arguments) {
 
 if (!$ProjectId) {
     $list = Invoke-NeonJson @('projects', 'list')
-    if ($null -eq $list.projects) { throw 'Cannot identify owned Neon projects. Specify -ProjectId.' }
-    $candidates = @($list.projects + $list.shared_with_you | Where-Object { $_.name -match '^(open[-_ ]?interview|voice-voice(\.online)?)$' })
+    # With an organization selected, Neon returns just the owned projects array.
+    if ($list -is [array]) { $list = @{ projects = $list; shared_with_you = @() } }
+    $shared = $list.shared_with_you ?? @()
+    if ($list.projects -isnot [array] -or $shared -isnot [array]) {
+        throw 'Unexpected response from neon projects list. No project was created.'
+    }
+    $projects = $list.projects + $shared
+    foreach ($item in $projects) {
+        if (!$item.id -or !$item.name) { throw 'Incomplete Neon project list. No project was created.' }
+    }
+    $candidates = @($projects | Where-Object { $_.name -match '^(open[-_ ]?interview|voice-voice(\.online)?)$' })
     if ($candidates.Count -gt 1) { throw 'Multiple matching Neon projects. Specify -ProjectId.' }
     if ($candidates.Count -eq 1 -and $candidates[0].id -notin $list.projects.id) {
         throw 'The matching project is shared. Specify -ProjectId to target it explicitly.'
