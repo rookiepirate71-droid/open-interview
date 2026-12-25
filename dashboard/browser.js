@@ -11,6 +11,7 @@ const duration = s => s >= 3600
 
 let account
 let busy = false
+let recheck = false
 const incoming = location.hash.startsWith('#ended=')
 let pending = readSummary(incoming ? location.hash : history.state?.summary || '')
 if (incoming) history.replaceState(pending ? { summary: location.hash } : null, '', location.pathname)
@@ -27,12 +28,18 @@ function message(text = '', error = false) {
   $('#status').classList.toggle('error', error)
 }
 
-function signInScreen() {
-  account = null
+function hideHistory() {
+  $('#review').hidden = true
+  $('#summary').textContent = ''
   $('#history').hidden = $('#logout').hidden = $('#results').hidden = true
   $('#account').textContent = ''
   $('tbody').replaceChildren()
   for (const el of document.querySelectorAll('dd')) el.textContent = ''
+}
+
+function signInScreen() {
+  account = null
+  hideHistory()
   $('#login').hidden = $('#docs').hidden = $('#email-form').hidden = false
   $('#code-form').hidden = true
   $('#code').value = ''
@@ -66,6 +73,10 @@ async function run(task) {
   } finally {
     busy = false
     controls.forEach(el => { el.disabled = false })
+    if (recheck) {
+      recheck = false
+      await run(loadAccount)
+    }
   }
 }
 
@@ -124,13 +135,17 @@ function showStats(stats) {
 }
 
 async function loadAccount() {
-  const { data, error } = await auth.getSession()
+  hideHistory()
+  // Neon Auth caches getSession across calls. Revalidate the cookie before showing private data.
+  const { data, error } = await auth.getSession({ fetchOptions: { headers: { 'X-Force-Fetch': '1' } } })
+  if (recheck) return
   if (error) throw error
   if (!data?.user) {
     signInScreen()
     return
   }
   account = data.user
+  $('#email').value = ''
   $('#login').hidden = $('#docs').hidden = $('#results').hidden = true
   $('#logout').hidden = $('#history').hidden = false
   $('#account').textContent = account.email
@@ -200,17 +215,20 @@ $('#logout').onclick = () => run(async () => {
 })
 
 $('#refresh').onclick = $('#retry').onclick = () => run(loadAccount)
+function recheckAccount() {
+  if (busy) {
+    hideHistory()
+    recheck = true
+  } else run(loadAccount)
+}
 window.addEventListener('pageshow', event => {
-  if (event.persisted) {
-    signInScreen()
-    run(loadAccount)
-  }
+  if (event.persisted) recheckAccount()
 })
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#ended=')) location.reload()
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && account) run(loadAccount)
+  if (document.visibilityState === 'visible' && account) recheckAccount()
 })
 run(async () => {
   await loadAccount()
