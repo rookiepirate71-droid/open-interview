@@ -8,6 +8,8 @@ use oi_vault::{AuthorizationDecision, ByokVault, ProviderId, redact_for_cloud_pr
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
+pub mod live;
+
 /// Default monotonic frame TTL for injected context spans (100 frames = 8.0 s at 80 ms/frame).
 pub const DEFAULT_CONTEXT_SPAN_TTL_FRAMES: u64 = 100;
 

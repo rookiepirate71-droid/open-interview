@@ -38,7 +38,7 @@ pub enum Action {
     Remove(String),
 }
 
-fn client(timeout: u64) -> ureq::Agent {
+pub(super) fn client(timeout: u64) -> ureq::Agent {
     ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)

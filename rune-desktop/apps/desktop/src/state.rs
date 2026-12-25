@@ -414,6 +414,17 @@ impl AppState {
     }
 
     pub fn toggle_session(&mut self) {
+        self.run_session(false);
+    }
+
+    #[cfg(windows)]
+    pub fn start_live_interview(&mut self) {
+        if !self.session.session_active && self.session.mode == VoiceMode::Interview {
+            self.run_session(true);
+        }
+    }
+
+    fn run_session(&mut self, _live: bool) {
         if self.session.session_active {
             #[cfg(windows)]
             {
@@ -443,7 +454,7 @@ impl AppState {
                         self.session.mode.title()
                     );
                     #[cfg(windows)]
-                    if let Err(e) = self.start_practice() {
+                    if let Err(e) = self.start_practice(_live) {
                         self.practice.status = format!("Error: {e}");
                         self.session.stop_session();
                         self.status_toast = e;
