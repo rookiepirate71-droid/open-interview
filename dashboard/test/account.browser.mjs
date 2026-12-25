@@ -68,3 +68,21 @@ test('a session recheck during refresh supersedes the old response', { timeout: 
   await page.locator('#email').waitFor()
   assert.equal(await page.locator('tbody tr').count(), 0)
 })
+
+test('an unsaved review survives its owner reloading but never follows an account change', async t => {
+  const page = await open(t, '#' + new URLSearchParams(summary))
+  await page.locator('#review').waitFor()
+  await page.reload()
+  await page.locator('#review').waitFor()
+  await page.route('**/auth/get-session*', route => route.fulfill({
+    json: { ...session, user: { ...session.user, id: 'b', email: 'b@example.test' } }
+  }))
+  await recheck(page)
+  await page.getByText('b@example.test').waitFor()
+  assert.equal(await page.locator('#review').isVisible(), false)
+  assert.equal(await page.locator('#summary').textContent(), '')
+  assert.equal(await page.evaluate(() => history.state?.summary), undefined)
+  await page.reload()
+  await page.getByText('b@example.test').waitFor()
+  assert.equal(await page.locator('#review').isVisible(), false)
+})
