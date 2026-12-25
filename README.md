@@ -1,59 +1,105 @@
 # Open Interview
 
-**Windows x64 preview** — [Download the portable Rune ZIP](https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.1-windows.4/open-interview-rune-0.2.1-windows.4-x64.zip) · [Setup and limitations](rune-desktop/WINDOWS.md). [Documentation](https://rookiepirate71-droid.github.io/open-interview/docs/). Preview 4 includes a skippable opening, a voice-reactive studio, a collapsible sidebar, local profiles, model management and timed API checks. Full-duplex scoring is disabled.
+[![Open Interview particle poster](site/public/readme-posters/rune-particle-poster.png)](site/public/readme-posters/rune-particle-motion.gif)
 
-Practice answering interview questions aloud on your own device. The Windows preview uses local English (US) speech recognition and synthesis. It offers rule-based practice, not competency grades. The optional Ollama coach receives recognized text only when requested. See the [integration handoff](HANDOFF.md) for the difference between released builds and branch work.
+*The cover is a deterministic particle render. Open it to view the looped motion poster.*
 
-- **Default Desktop App:** Native Rust **Rune Desktop** (`rune-desktop/`, zero Electron, Vulkan/wgpu UI, `#![forbid(unsafe_code)]`)
-- **Interactive Preview & Website:** `site/` (Studio Obsidian & Editorial Parchment archival themes, Blender 3D feature mockups, ordered-dither previews)
-- **YouTube Demo:** [youtu.be/aJ4vMHBx7dk](https://youtu.be/aJ4vMHBx7dk)
-- **Pitch Deck:** [`submission/open-interview-scaler-round-2-pitch.pdf`](submission/open-interview-scaler-round-2-pitch.pdf)
+[Windows x64 preview](https://github.com/rookiepirate71-droid/open-interview/releases/download/v0.2.1-windows.4/open-interview-rune-0.2.1-windows.4-x64.zip) · [Windows setup](rune-desktop/WINDOWS.md) · [Documentation](https://rookiepirate71-droid.github.io/open-interview/docs/) · [Demo](https://youtu.be/aJ4vMHBx7dk)
 
-## Run the default desktop app (Native Rust Rune)
+Open Interview is a local-first voice practice app built with Rust and Rune. Use it to rehearse interviews, languages, social conversation, study recall, and speaking structure. The current Windows preview uses local English (US) speech. A session follows a listen, answer, pause rhythm. The live, interruptible conversation engine remains experimental work.
 
-Open Interview ships **Rune Desktop** (`rune-desktop/`, pinned to `anomalyco/rune` rev `cd14bcba`) as its default desktop application, replacing the legacy Electron shell.
+## Current preview
 
-Requirements: Rust toolchain (`rustup` / `cargo`) and Node.js 24+ (for monorepo scripts).
+- Six practice modes are available in Studio: Interview, Language, Social Skills, Study, Speech Practice, and Free Conversation.
+- Windows Speech handles English (US) recognition and synthesis locally. Normal practice does not save microphone audio. Transcripts stay in session memory.
+- The optional Ollama coach receives recognized text only when the user enables it. It returns written tips and does not power the speech loop.
+- The local coach preset is `qwen2.5:3b-instruct-q4_K_M`. The model library also offers the smaller `qwen2.5:0.5b` option.
+- Provider keys are stored in the encrypted Rune vault. Cloud requests require explicit consent and do not silently replace local speech.
+- The preview does not provide full-duplex voice or candidate competency grades. Scoring stays disabled until the exact question heard can be verified.
 
-```bash
-pnpm dev             # Build and launch native Open Interview Rune desktop
-pnpm build           # Compile release binary (open-interview-rune)
-pnpm start           # Launch compiled native desktop binary
-pnpm test:rune       # Run the Rust workspace unit, security, and headless UI tests
-pnpm clippy:rune     # Strict zero-warning clippy lints under forbid(unsafe_code)
-pnpm package         # Package platform release tarball + SHA-256 + latest.json manifest
-pnpm verify:rune-update  # Run E2E local HTTP self-update + tamper rejection + .bak rollback
+## Architecture
+
+The diagram separates the shipped Windows path from proposed research and live-conversation work.
+
+```mermaid
+flowchart LR
+  Human["Learner"] --> Rune["Rune Desktop<br/>Rust UI"]
+  Rune --> Core["oi-voice-core<br/>six mode contracts<br/>bounded session context"]
+  Core <--> Speech["Windows Speech worker<br/>local English (US) STT and TTS<br/>turn-based preview"]
+  Core -.-> Ollama["Local Ollama coach<br/>opt-in transcript text<br/>written feedback"]
+  Rune --> Vault["oi-vault<br/>encrypted provider keys<br/>consent and budget gates"]
+  Vault --> APIs["Optional cloud APIs<br/>explicit user consent"]
+  Rune --> Hardware["oi-hardware<br/>local device probe"]
+  Rune --> Installer["oi-installer<br/>verified downloads"]
+  Rune --> Updater["oi-updater<br/>hash check and rollback"]
+
+  subgraph proposed["Proposed work, not in the Windows preview"]
+    Exa["Exa<br/>public-source discovery"] --> Pack["Cited research snapshot"]
+    Firecrawl["Firecrawl<br/>page extraction"] --> Pack
+    Pack -. safe-boundary update .-> Core
+    Live["Streaming conversation<br/>interruptions and live follow-ups"] -.-> Core
+    Memory["Longer-lived, user-controlled memory"] -.-> Core
+    Groups["Bounded multi-agent sessions"] -.-> Core
+  end
 ```
 
-### Native Rune Desktop Highlights
+### Rust workspace
 
-- **Zero-Electron Memory Safety:** Six decoupled Rust crates (`oi-theme`, `oi-hardware`, `oi-vault`, `oi-installer`, `oi-updater`, `oi-voice-core`) plus `open-interview-rune` UI shell under workspace-wide `unsafe_code = "forbid"`.
-- **Phase 1 Security Hardening:** `oi-vault` uses audited **ChaCha20-Poly1305 AEAD** with **HKDF-SHA256**, random 96-bit OS CSPRNG nonces, provider AAD binding, `0600` atomic persistence, and `zeroize` wiping; `oi-installer` enforces fail-closed 64-hex SHA-256 checksums and HTTPS-only downloads; `oi-voice-core` enforces explicit `Idle / Active / Draining / Closed` session lifecycles with monotonic frame-TTL context-span pruning.
-- **Archival Dual Themes:** Built-in **Editorial Parchment** (light) and **Studio Obsidian** (dark) high-contrast palettes rendered natively via Vulkan/wgpu.
-- **Verified Self-Updater:** Downloads versioned `.tar.gz` archives + `latest.json`, rejects tampered hashes before swap, and preserves `.bak` rollback on launch failure.
-- **Local-First & Privacy-Preserving:** Loopback execution by default; optional cloud providers require explicit per-session consent and pattern redaction; zero emotion, personality, or accent scoring.
+| Layer | Implementation | Role |
+| --- | --- | --- |
+| Desktop | Rust 2024, Rune UI, `wgpu` | Native Rune desktop shell and views |
+| Voice policy | `oi-voice-core` | Mode contracts, session state, bounded context, and question-verification guards |
+| Speech | Windows Speech worker | Local English (US) recognition and synthesis in the current preview |
+| Local coaching | Ollama over loopback | Optional text-only feedback using a small local model |
+| Provider vault | `oi-vault` | ChaCha20-Poly1305 and HKDF-SHA256 key encryption, consent checks, budgets, and redaction |
+| Hardware | `oi-hardware` | Local host probe and advisory resource recommendations |
+| Installer | `oi-installer` | HTTPS downloads, SHA-256 validation, staged install, and rollback |
+| Updates | `oi-updater` | Versioned release metadata, hash verification, and rollback on launch failure |
+| Web preview | `site/` | Separate product preview with Rune feature mockups and procedural visual work |
 
-## Legacy Electron Desktop (Deprecated Fallback)
+The Rune dependency is pinned to upstream revision `cd14bcba7d5c1778177d0c47c832605f2da0db1e`. Workspace Rust code forbids `unsafe`.
 
-The original Electron desktop application (`apps/desktop/`, sequential `Ollama + whisper.cpp + Piper` pipeline) is preserved for backwards compatibility and regression testing, but is no longer the default launcher:
+## Poster set
+
+These three posters use the same procedural particle system and palette. The cover above has a separate looping animation. No AI-generated artwork is used.
+
+<p align="center">
+  <img src="site/public/readme-posters/poster-local-voice.png" width="31%" alt="Procedural particle poster for local English speech in Rune" />
+  <img src="site/public/readme-posters/poster-six-modes.png" width="31%" alt="Procedural particle poster showing Rune's six practice modes" />
+  <img src="site/public/readme-posters/poster-study-mode.png" width="31%" alt="Procedural particle poster for source-grounded Study mode" />
+</p>
+
+Regenerate the posters with `python3 site/scripts/render_readme_posters.py`. The optional art script requires Pillow.
+
+## Build and test
+
+Install Rust with `rustup`, then run the app directly from the Rust workspace.
 
 ```bash
-pnpm dev:electron-legacy
-pnpm build:electron-legacy
-pnpm start:electron-legacy
-pnpm package:electron-legacy
+cd rune-desktop
+cargo run -p open-interview-rune
 ```
 
-To run the legacy Electron stack inside Docker + RDP (`127.0.0.1:3390`, session `Xorg`, user `interview`, password `openinterview`):
+Run the Rust checks from `rune-desktop`.
 
 ```bash
-docker compose up --build
+cargo clippy --workspace --all-targets
+cargo test --workspace
 ```
 
-## Verification & Monorepo Suites
+Root `pnpm` scripts wrap the Rust tasks and run the separate website and repository suites. They require Node.js 24 and pnpm. Windows packaging and speech setup details are in the [Windows guide](rune-desktop/WINDOWS.md). Workspace layout and headless Rune snapshots are in the [Rune README](rune-desktop/README.md).
 
-```bash
-pnpm test            # Vitest suites across packages/, apps/, and site/
-pnpm test:rune       # Rust workspace security, updater, and headless Rune UI tests
-pnpm verify:seo      # Verify Open Interview website metadata and structure
-```
+## In progress and research
+
+- Live interruption, follow-ups that respond to unfinished speech, user-controlled topic changes, and longer-lived memory are product goals. The Windows release remains turn-based while the audio and memory paths are validated.
+- Group sessions are planned with one active speaker at a time and a hard response budget per human contribution.
+- The [Exa and Firecrawl report](docs/reports/exa-firecrawl-rune-integration-pitch.md) proposes opt-in public-source research with provenance and bounded context. The connectors are not part of the current runtime.
+- Rust remains Rune's production language. Blood is a separate language experiment. Blood v0.0.22 includes a Windows x86-64 compiler archive, while Windows remains experimental and its current guide notes that UI and full-suite tests were not rerun after the store rewrite. [Blood v0.0.22 release](https://github.com/anomalyco/blood/releases/tag/v0.0.22) · [Blood Windows guide](https://github.com/anomalyco/blood/blob/dev/docs/windows-bootstrap.md)
+
+## Further reading
+
+- [Windows installation, speech behavior, and limitations](rune-desktop/WINDOWS.md)
+- [Rune workspace, crate layout, and headless UI tests](rune-desktop/README.md)
+- [Integration handoff](HANDOFF.md)
+- [Product documentation](https://rookiepirate71-droid.github.io/open-interview/docs/)
+- [Pitch deck](submission/open-interview-scaler-round-2-pitch.pdf)
