@@ -86,3 +86,23 @@ test('an unsaved review survives its owner reloading but never follows an accoun
   await page.getByText('b@example.test').waitFor()
   assert.equal(await page.locator('#review').isVisible(), false)
 })
+
+test('a committed save is acknowledged even when refreshing history fails', async t => {
+  const page = await open(t, '#' + new URLSearchParams(summary))
+  let posts = 0
+  await page.route('**/stats', route => {
+    if (route.request().method() === 'POST') {
+      posts++
+      return route.fulfill({ status: 201, json: { saved: true } })
+    }
+    return route.fulfill({ status: 503, json: { error: 'Unavailable' } })
+  })
+  await page.click('#save')
+  await page.locator('#retry').waitFor()
+  assert.match(await page.locator('#status').textContent(), /Session saved/)
+  assert.equal(await page.locator('#review').isVisible(), false)
+  await page.unroute('**/stats')
+  await page.click('#retry')
+  await page.locator('tbody tr').waitFor()
+  assert.equal(posts, 1)
+})
