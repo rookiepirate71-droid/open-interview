@@ -1,15 +1,34 @@
 # Experimental developer duplex preview
 
-This is a developer-only preview, not a completed interview mode. The existing Whisper–Ollama–Piper interview remains the default and cannot run concurrently with the preview. Packaged builds always disable the preview. There is no supplied real streaming ASR plugin, no reliable interviewer transcript, no scoring, and no saved report. The model's rolling text is not proof of what was actually spoken. The session rejects every final answer rather than scoring it against an unverified question.
+This is a developer-only preview, not a completed interview mode. The existing Whisper–Ollama–Piper interview remains the default and cannot run concurrently with the preview. Packaged builds always disable the preview. The optional Tiny worker transcribes local speech. The preview has no verified interviewer transcript, scoring or saved report. The model's rolling text is not proof of what was actually spoken. The session rejects every final answer rather than scoring it against an unverified question.
 
 ## Running the preview
 
 1. Run the parent workspace's experimental server on `127.0.0.1:8081` using a real compatible model and its required dependencies. Model inference, latency and hardware have not been validated by these changes.
-2. Provide a **trusted** local ASR plugin as an absolute path to an ES module. This repository supplies no real ASR plugin; the test fixture is not an ASR implementation. The plugin is arbitrary code running in the main process and can access local files and the network. Review and restrict it yourself. The app cannot enforce that it remains local.
+2. Provide a **trusted** local ASR plugin as an absolute path to an ES module. Use the optional Tiny worker below or your own implementation. The original experimental-duplex-asr.mjs fixture still returns empty results. The plugin is arbitrary code running in the main process and can access local files and the network. Review and restrict it yourself. The app cannot enforce that it remains local.
 3. In an unpackaged development run only, set `OPEN_INTERVIEW_DEV_DUPLEX=1` and `OPEN_INTERVIEW_DEV_DUPLEX_ASR` to the absolute plugin path before starting Electron. Create and approve a rubric, open Home, read the developer-preview warning, check the per-run consent box and start the preview.
 4. Use Interrupt to clear queued output while keeping input live; Resume advances to a new context version. Stop, focus loss, window destruction, device error, server failure or ASR failure tears the preview down. The negotiated sample rate must be supported by the audio device; no implicit resampling is done. Stopping during microphone or AudioWorklet setup cancels the preview without waiting for setup to finish. A native microphone permission prompt may remain open; if it later grants access, the preview stops the returned tracks before continuing setup. The cancellation checks were verified with fake devices, not real permission prompts or hardware.
 
 The loopback server is **unauthenticated** and accessible to other local processes. Do not use private interview data. Private rubric anchors, red flags and source text are not intentionally sent, but the approved question text must also be checked for private material: the adapter cannot detect secrets embedded in public text. Neither the ASR plugin nor local server provides a production security boundary. Audio already handed to the operating system or already heard cannot be retracted.
+
+### Optional local speech worker
+
+For development only, set `OPEN_INTERVIEW_DEV_DUPLEX_ASR` to the absolute path of
+`test-fixtures/local-tiny-asr.mjs`. Use a Python environment on PATH with
+`faster-whisper==1.2.1` and the Systran faster-whisper-tiny model already
+cached. The worker runs in offline mode and never downloads weights. It accepts
+mono float32 frames at 16, 24 or 48 kHz on little-endian machines.
+
+Silero VAD checks 320 ms blocks while a single CPU INT8 Tiny recognizer handles
+completed English speech. Results arrive on a subsequent frame after a pause or
+a 12.16-second segment limit. These are chunk transcripts, not live captions.
+Stopping discards unfinished speech. Missing dependencies, a slow startup or
+recognition backlog stop the preview. The packaged Windows app still uses
+Windows Speech.
+
+Run `node --test apps/desktop/main/localTinyAsr.test.mjs` from the repository
+root. Set `OI_TEST_TINY_ASR=1` to include real offline recognition with FFmpeg's
+flite source. The check uses synthetic audio without opening a microphone.
 
 ### ASR plugin contract
 
