@@ -1,0 +1,27 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -14,7 +14,7 @@
+ <a class="skip" href="#content">Skip to content</a>
+ <header><div class="wrap bar">
+ <a class="brand" href="#top"><img src="public/mark.svg" width="36" height="36" alt="">Open Interview</a>
+-<nav aria-label="Main"><a href="#features">Features</a><a href="#demo">Demo</a><a href="#posters">Prints</a><a href="docs/">Docs</a><a href="https://github.com/rookiepirate71-droid/open-interview">GitHub ↗</a></nav>
++<nav aria-label="Main"><a href="#features">Features</a><a href="#demo">Demo</a><a href="#posters">Prints</a><a href="docs/">Docs</a><a href="dashboard/">Dashboard</a><a href="https://github.com/rookiepirate71-droid/open-interview">GitHub ↗</a></nav>
+ <a class="pill" href="#install">Download <span>↓</span></a>
+ <button class="menu" aria-expanded="false" aria-label="Menu">☰</button>
+ </div></header>
+diff --git a/src/studio.css b/src/studio.css
+--- a/src/studio.css
++++ b/src/studio.css
+@@ -126,6 +126,11 @@
+ .example{grid-template-columns:42% 54%}
+ .result{display:block}
+ }
++@media(min-width:761px) and (max-width:1060px){
++.bar,nav{gap:1.6vw}
++.brand{font-size:clamp(18px,2.15vw,23px)}
++header .pill{padding:0 14px}
++}
+ @media(max-width:760px){
+ .wrap{width:89%}
+ .bar{height:70px;gap:13px}

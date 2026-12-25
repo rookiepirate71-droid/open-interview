@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src PUBLIC_ORIGINS">
+  <title>Practice history · Open Interview</title>
+  <link rel="icon" href="../public/mark.svg">
+  <link rel="stylesheet" href="../src/studio.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <script type="module" src="dashboard.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header><div class="wrap bar">
+    <a class="brand" href="../"><img src="../public/mark.svg" alt="" width="36" height="36">Open Interview</a>
+    <a class="under" id="docs" href="../docs/">Docs ↗</a>
+    <button class="under" id="logout" hidden>Sign out</button>
+  </div></header>
+  <main id="content" class="wrap">
+    <noscript>Enable JavaScript to sign in and view your practice history.</noscript>
+    <div class="notice">
+      <p id="status" role="status" aria-live="polite">Checking your session…</p>
+      <button class="under" id="retry" hidden>Try again</button>
+    </div>
+    <section id="login" hidden>
+      <div class="intro">
+        <small><i></i> Practice dashboard</small>
+        <h1>Your practice<br><em>history.</em></h1>
+        <p id="explain">Sign in to see the sessions you’ve saved from Rune.</p>
+        <form id="email-form">
+          <label for="email">Email address</label>
+          <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+          <button class="pill">Send sign-in code <span aria-hidden="true">→</span></button>
+          <p class="hint">New here? Verifying your email creates your account.</p>
+        </form>
+        <form id="code-form" hidden>
+          <label for="code">Email code</label>
+          <input id="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" placeholder="6 digits" required maxlength="6">
+          <div class="buttons">
+            <button class="pill">Sign in <span aria-hidden="true">→</span></button>
+            <button class="under" type="button" id="change-email">Use another email</button>
+          </div>
+        </form>
+      </div>
+      <img class="print-art" src="../public/art/voice.webp" alt="">
+    </section>
+    <section id="history" hidden>
+      <small><i></i> Practice dashboard</small>
+      <div class="heading">
+        <h1 tabindex="-1">Practice <em>history.</em></h1>
+        <p id="account"></p>
+      </div>
+      <section id="review" hidden aria-labelledby="review-title">
+        <div>
+          <h2 id="review-title">Save this session?</h2>
+          <p id="summary"></p>
+          <p class="hint">Only these statistics will be saved to your account. Audio and transcripts stay on your device.</p>
+        </div>
+        <div class="buttons">
+          <button class="pill" id="save">Save session</button>
+          <button class="under" id="dismiss">Discard</button>
+        </div>
+      </section>
+      <section id="results" hidden>
+        <dl>
+          <div><dt>Sessions</dt><dd id="sessions"></dd></div>
+          <div><dt>Practice time</dt><dd id="seconds"></dd></div>
+          <div><dt>Answers</dt><dd id="answers"></dd></div>
+          <div><dt>Words</dt><dd id="words"></dd></div>
+        </dl>
+        <div class="heading">
+          <h2>Recent sessions</h2>
+          <button class="under" id="refresh">Refresh</button>
+        </div>
+        <p id="empty" hidden>Finish both turns in Rune, then choose <strong>Sync statistics</strong> in Session review to save your first session.</p>
+        <table hidden>
+          <caption>Up to 10 recent sessions, newest first</caption>
+          <thead><tr><th scope="col">Practice</th><th scope="col">Duration</th><th scope="col">Answers</th><th scope="col">Words</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
