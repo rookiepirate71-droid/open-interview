@@ -3,7 +3,7 @@
  * Builds open-interview/site into open-interview/site/dist with SHA-256 asset manifest.
  */
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,25 +18,10 @@ for (const entry of ["index.html", "desktop.html", "demo.html", "src", "public"]
   cpSync(path.join(siteRoot, entry), path.join(distDir, entry), { recursive: true });
 }
 
-const assets = [
-  "public/3d/card-01-rune-desktop.png",
-  "public/3d/card-02-duplex-voice.png",
-  "public/3d/card-03-evidence-rubric.png",
-  "public/3d/card-04-vault-privacy.png",
-  "public/3d/card-05-six-modes.png",
-  "public/3d/card-06-ivy-vision.png",
-  "public/3d/turntable-01-rune-desktop.webp",
-  "public/3d/turntable-02-duplex-voice.webp",
-  "public/3d/turntable-03-evidence-rubric.webp",
-  "public/3d/turntable-04-vault-privacy.webp",
-  "public/3d/turntable-05-six-modes.webp",
-  "public/3d/turntable-06-ivy-vision.webp",
-  "public/rune-ui-obsidian.png",
-  "public/rune-ui-parchment.png",
-  "public/posters/poster-01-still-honest.png",
-  "public/posters/poster-02-duplex-orb.png",
-  "public/posters/poster-03-verbatim-cut.png",
-];
+const assets = readdirSync(distDir, { recursive: true, withFileTypes: true })
+  .filter(entry => entry.isFile())
+  .map(entry => path.relative(distDir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+  .sort();
 
 const manifest = {
   version: "0.2.0",
@@ -59,4 +44,4 @@ for (const rel of assets) {
 }
 
 writeFileSync(path.join(distDir, "build-manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-console.log(`Built open-interview/site/dist (${assets.length} verified image assets).`);
+console.log(`Built open-interview/site/dist (${assets.length} verified files).`);
