@@ -1,0 +1,15 @@
+{
+  "systemPrompt": "For Open Interview voice or privacy changes, see docs/replicas.md. From rune-desktop, rerun cargo test --locked -p oi-voice-core -p oi-vault after edits. Use synthetic inputs. Report Windows speech and device checks separately from Linux test results.",
+  "warmHook": {
+    "timeout": 1800000,
+    "commands": [
+      "cd rune-desktop && cargo test --locked -p oi-voice-core -p oi-vault --no-run"
+    ]
+  },
+  "startHook": {
+    "timeout": 600000,
+    "commands": [
+      "cd rune-desktop && cargo test --locked -p oi-voice-core -p oi-vault"
+    ]
+  }
+}

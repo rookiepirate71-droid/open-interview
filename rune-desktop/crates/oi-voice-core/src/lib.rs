@@ -1011,7 +1011,10 @@ mod tests {
         assert!(w.drape > w.moon);
 
         // Agent audio output -> Speaking
-        assert_eq!(sess.record_agent_speaking().unwrap(), AgentMindState::Speaking);
+        assert_eq!(
+            sess.record_agent_speaking().unwrap(),
+            AgentMindState::Speaking
+        );
 
         // Interruption -> BargeIn
         assert_eq!(sess.record_barge_in().unwrap(), AgentMindState::BargeIn);

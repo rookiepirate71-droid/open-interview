@@ -71,10 +71,21 @@ A production integration needs an authenticated transport and plugin isolation, 
 
 ## Focused checks
 
-From `open-interview`, with a Node version supporting `--experimental-transform-types` and the parent project's Python dependencies installed:
+From `open-interview`, use Node with `--experimental-transform-types` and a Python environment with NumPy and aiohttp. For example, on Linux:
 
 ```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install numpy aiohttp
 node --experimental-transform-types --test apps/desktop/main/experimentalDuplex*.test.mjs apps/desktop/renderer/duplex*.test.mjs
 ```
 
-The session and transport integration tests use the real local server with a fake engine. The Vitest IPC integration uses fake Electron, ASR, socket and audio devices. These tests do not validate a real model, ASR, microphone, speakers, packaged app or actual latency. Run the server fixture from the `open-interview` directory because it imports the parent workspace's `interview_server.py`.
+The session and transport tests connect to a loopback WebSocket with a fake engine. In a standalone checkout the fixture implements the external handshake, state changes, context injection and frame exchange. If `../interview_server.py` exists, the tests use that server instead and require its Python dependencies. Import errors there fail the tests. The standalone checks cannot verify compatibility with changes in that external server.
+
+To also exercise local transcription, install `faster-whisper`, cache the Systran faster-whisper Tiny model locally, and use FFmpeg with the flite filter:
+
+```sh
+OI_TEST_TINY_ASR=1 node --experimental-transform-types --test apps/desktop/main/localTinyAsr.test.mjs
+```
+
+The Vitest IPC integration uses fake Electron, ASR, socket and audio devices. These checks do not exercise a real duplex model, microphone, speakers, packaged app or actual latency.
