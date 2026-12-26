@@ -213,7 +213,10 @@ def verify_ci(
         "Refusing CI run from a fork",
     )
     require(run.get("path") == CI_PATH, f"Expected CI workflow {CI_PATH}")
-    require(run.get("name") == CI_NAME, f"Expected CI workflow name {CI_NAME!r}")
+    require(
+        run.get("name") in (CI_NAME, f"{CI_NAME} ({sha})"),
+        f"Expected CI workflow name {CI_NAME!r} or its exact SHA-qualified run name",
+    )
     require(run.get("head_branch") == BRANCH, f"Expected CI run on {BRANCH}")
     require(run.get("status") == "completed", "CI run has not completed")
     require(run.get("conclusion") == "success", "CI run did not succeed")
