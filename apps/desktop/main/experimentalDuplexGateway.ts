@@ -225,7 +225,10 @@ export function createExperimentalDuplexGateway(options: Options) {
         session!.interrupt(sessionId);
         id.version += 1;
         return await ack;
-      } catch { fail(); throw new Error("Duplex interruption failed"); }
+      } catch {
+        if (identity === id) fail();
+        throw new Error("Duplex interruption failed");
+      }
     },
     async resume(candidate: object, sessionId: string) {
       const id = requireOwner(candidate, sessionId);
@@ -236,7 +239,10 @@ export function createExperimentalDuplexGateway(options: Options) {
         session!.resume(sessionId);
         id.version += 1;
         return await ack;
-      } catch { fail(); throw new Error("Duplex resume failed"); }
+      } catch {
+        if (identity === id) fail();
+        throw new Error("Duplex resume failed");
+      }
     },
     close(candidate: object, sessionId?: string) {
       if (candidate !== owner || (sessionId !== undefined && identity?.sessionId !== sessionId)) return false;
