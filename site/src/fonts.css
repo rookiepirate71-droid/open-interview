@@ -1,0 +1,28 @@
+/* Hallmark · theme: custom (by request) · font declarations for Serotiva display voice (personal use; Yukita Creative) */
+
+@font-face {
+  font-family: "Serotiva";
+  src: url("https://db.onlinewebfonts.com/t/43beae99a140952ad84b13d8a8a4275c.woff2") format("woff2"),
+       url("https://db.onlinewebfonts.com/t/43beae99a140952ad84b13d8a8a4275c.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Serotiva";
+  src: url("https://db.onlinewebfonts.com/t/78daa01e41d4cb525ef68e4ce02451d4.woff2") format("woff2"),
+       url("https://db.onlinewebfonts.com/t/78daa01e41d4cb525ef68e4ce02451d4.woff") format("woff");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Serotiva";
+  src: url("https://db.onlinewebfonts.com/t/fec89d7e96e85d3ab45f7b49ec31eb61.woff2") format("woff2"),
+       url("https://db.onlinewebfonts.com/t/fec89d7e96e85d3ab45f7b49ec31eb61.woff") format("woff");
+  font-weight: 800 900;
+  font-style: normal;
+  font-display: swap;
+}
