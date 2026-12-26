@@ -17,7 +17,7 @@ async function eventually(check) {
 }
 
 test('approved session runs against server with fake engine and does not score', { timeout: 12000 }, async () => {
-  const server = spawn('python', ['-u', 'test-fixtures/experimental-duplex-server.py'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const server = spawn(process.platform === 'win32' ? 'python' : 'python3', ['-u', 'test-fixtures/experimental-duplex-server.py'], { stdio: ['ignore', 'pipe', 'inherit'] });
   let session;
   try {
     const [port] = await Promise.race([
