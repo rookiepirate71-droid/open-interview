@@ -134,6 +134,9 @@ jobs:
           OI_TEST_TINY_ASR: '1'
         # Node discovers the site and voice suites as they land in the stack.
         run: node --experimental-transform-types --test '**/*.test.mjs'
+      - name: Verify release gates and first-parent numbering
+        if: github.event_name != 'workflow_dispatch' || hashFiles('.github/integration-release/test_publish.py') != ''
+        run: python .github/integration-release/test_publish.py
 
   web:
     runs-on: ubuntu-24.04
