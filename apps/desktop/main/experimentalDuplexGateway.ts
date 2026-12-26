@@ -8,7 +8,7 @@ export type DuplexAsr = {
   onFrame(frame: Float32Array, signal: AbortSignal): Promise<DuplexAsrObservation[]>;
   close(): void | Promise<void>;
 };
-export type DuplexAsrFactory = (format: { sampleRateHz: number; frameSize: number }) => DuplexAsr | Promise<DuplexAsr>;
+export type DuplexAsrFactory = (format: { sampleRateHz: number; frameSize: number }, signal?: AbortSignal) => DuplexAsr | Promise<DuplexAsr>;
 type Session = ReturnType<typeof createExperimentalDuplexSession>;
 type SessionOptions = Parameters<typeof createExperimentalDuplexSession>[0];
 type Identity = { sessionId: string; turnId: number; version: number };
@@ -169,7 +169,7 @@ export function createExperimentalDuplexGateway(options: Options) {
         if (run !== generation) throw new Error("Duplex preview cancelled");
         identity = { sessionId: started.sessionId, turnId: started.turnId, version: started.version };
         frameSize = started.frameSize;
-        const initializing = Promise.resolve().then(() => makeAsr({ sampleRateHz: started.sampleRateHz, frameSize }));
+        const initializing = Promise.resolve().then(() => makeAsr({ sampleRateHz: started.sampleRateHz, frameSize }, signal));
         void initializing.then((late) => {
           if (run !== generation && late && typeof late.close === "function") Promise.resolve().then(() => late.close()).catch(() => {});
         }, () => {});

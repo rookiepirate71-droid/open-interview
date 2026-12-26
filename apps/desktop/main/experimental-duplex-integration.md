@@ -30,9 +30,27 @@ Run `node --test apps/desktop/main/localTinyAsr.test.mjs` from the repository
 root. Set `OI_TEST_TINY_ASR=1` to include real offline recognition with FFmpeg's
 flite source. The check uses synthetic audio without opening a microphone.
 
+### Replay real speech recognition in Studio
+
+Build the Windows console agent described in `rune-desktop/HEADLESS.md` first.
+With the same local dependencies, run this from the repository root.
+Use a trusted local binary. Tested with Node 24.22.
+
+```powershell
+$env:OI_AGENT_EXE = (Resolve-Path .\rune-desktop\target\debug\examples\oi-agent.exe).Path
+node test-fixtures/agent-audio.mjs 24000
+```
+
+Choose 16000, 24000 or 48000 Hz. The fixture generates speech with FFmpeg,
+feeds 20 ms frames through the Tiny worker, then replays its actual final text
+in a new headless interview. It checks the follow-up, disabled scoring and
+the transcript rendered in Session review. The JSON result includes the
+number of speech frames, excluding leading and trailing silence. The agent
+uses a 16 GiB admission fixture. No model loads in Studio and no audio is saved.
+
 ### ASR plugin contract
 
-The ES module exports `createAsr({sampleRateHz, frameSize})`, returning an object, or a promise for an object, with:
+The ES module exports `createAsr({sampleRateHz, frameSize}, signal)`. The optional second argument is the same abort signal passed to each frame. Listen during initialization to release a worker if the session closes before capture starts. Return an object, or a promise for an object, with:
 
 - `onFrame(frame, signal)`: an asynchronous function accepting a mono `Float32Array` of exactly `frameSize` samples and an `AbortSignal`, returning a promise of an array of up to 16 `{kind: "partial" | "final", text: string}` observations. Text is limited to 8,000 characters. The plugin must honor abort, avoid blocking the main event loop, and keep audio and text local. The gateway bounds the backlog and stops the preview on invalid output, overflow or failure.
 - `close()`: releases plugin resources. It is called during teardown; plugin code must cooperate with cancellation.
