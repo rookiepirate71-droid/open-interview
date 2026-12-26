@@ -21,6 +21,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('liquid cards render, reveal, switch themes and retain story navigation', async ({ page }) => {
+  // Two WebGL screenshots plus theme and layout changes can exceed 30s on SwiftShader.
+  test.slow();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://cards.test/');
