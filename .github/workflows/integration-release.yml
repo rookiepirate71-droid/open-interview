@@ -33,7 +33,7 @@ permissions: {}
 
 concurrency:
   group: integration-release
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   publish:
