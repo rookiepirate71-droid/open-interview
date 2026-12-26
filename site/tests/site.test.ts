@@ -24,6 +24,8 @@ describe("Open Interview website (DR 09-A/B, Agent Orb, dither waves, Blender 3D
       "index.html", "desktop.html", "demo.html", "src/voice/studio.js", "src/voice/studio.css",
       "src/voice/duplex.js", "public/voice/particles.wasm", "public/voice/crystal.webp",
       "public/voice/signal.mp4", "public/voice/sans.woff2", "public/voice/mark.svg",
+      "public/voice/choir.mp4", "public/voice/pitch.mp4", "public/voice/pitch.jpg",
+      "public/voice/room-01.jpg", "public/voice/room-02.jpg", "public/voice/room-03.jpg",
     ]) {
       const file = readFileSync(path.join(siteRoot, rel));
       expect(manifest.assets[rel]).toEqual({
