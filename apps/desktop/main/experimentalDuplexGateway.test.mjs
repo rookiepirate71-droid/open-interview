@@ -67,6 +67,26 @@ test('startup cancellation cannot start an obsolete owner', async () => {
   assert.equal(f.opens(), 0);
 });
 
+test('closing while ASR starts signals cancellation before the first audio frame', async () => {
+  const entered = Promise.withResolvers();
+  const owner = {};
+  const f = gateway({
+    createSession: () => ({
+      start: async () => ({ sessionId: 's', turnId: 0, version: 0, sampleRateHz: 16000, frameSize: 320 }),
+      close() {},
+    }),
+    loadAsrFactory: async () => (_format, signal) => {
+      entered.resolve(signal);
+      return new Promise(() => {});
+    },
+  });
+  const start = f.value.start(owner, 'r1', true, () => {});
+  const signal = await entered.promise;
+  f.value.close(owner);
+  await assert.rejects(start, /cancelled/);
+  assert.equal(signal?.aborted, true);
+});
+
 test('late ASR initialization is closed after startup timeout', async () => {
   let release;
   const closed = [];
