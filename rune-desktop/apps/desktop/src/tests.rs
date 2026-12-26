@@ -289,3 +289,27 @@ fn opening_dismisses_without_starting_a_session() {
         assert!(!rt.state.session.session_active);
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn live_interview_respects_the_memory_floor_at_render_and_launch() {
+    let mut state = test_state("live_memory");
+    for ram in [0, 8 * 1024, 12 * 1024] {
+        state.detected_ram_mib = ram;
+        state.apply_demo_l4_hardware();
+        state.start_live_interview();
+        assert!(!state.session.session_active, "live started at {ram} MiB");
+    }
+    let mut rt = Runtime::new(state, root_view, (1160.0, 760.0), Env::new(false, 1.0));
+    rt.frame(0.);
+    assert!(rt.find("start-live").is_none());
+    click(&mut rt, "toggle-session");
+    assert!(rt.state.session.session_active);
+
+    let mut ready = test_state("live_ready");
+    ready.detected_ram_mib = 12 * 1024 + 1;
+    let mut rt = Runtime::new(ready, root_view, (1160.0, 760.0), Env::new(false, 1.0));
+    rt.frame(0.);
+    click(&mut rt, "start-live");
+    assert!(rt.state.session.session_active);
+}

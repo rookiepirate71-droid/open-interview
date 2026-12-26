@@ -90,6 +90,8 @@ pub struct AppState {
     pub screen: Screen,
     pub dark_mode: bool,
     pub hardware: HardwareProfile,
+    // The L4 preview changes the displayed hardware, never the physical launch limit.
+    pub(crate) detected_ram_mib: u64,
     pub recommendation: ModelRecommendation,
     pub install_plan: InstallPlan,
     pub installer_running: bool,
@@ -139,6 +141,7 @@ impl AppState {
             screen: Screen::Studio,
             dark_mode: account.saved.dark,
             orb:Default::default(),
+            detected_ram_mib: hardware.ram_total_mib,
             hardware,
             recommendation,
             install_plan,
@@ -165,6 +168,7 @@ impl AppState {
     pub fn refresh_hardware_sync(&mut self) {
         let root = self.install_plan.install_root.clone();
         self.hardware = probe_local_hardware(&root);
+        self.detected_ram_mib = self.hardware.ram_total_mib;
         self.recommendation = recommend_config(&self.hardware);
         self.install_plan = build_install_plan(&self.hardware, &self.recommendation, root);
         self.status_toast = format!(
@@ -185,6 +189,7 @@ impl AppState {
             let rec = recommend_config(&hw);
             let plan = build_install_plan(&hw, &rec, root);
             handle.update(move |s, _| {
+                s.detected_ram_mib = hw.ram_total_mib;
                 s.hardware = hw;
                 s.recommendation = rec;
                 s.install_plan = plan;
@@ -417,9 +422,16 @@ impl AppState {
         self.run_session(false);
     }
 
+    pub fn can_start_live_interview(&self) -> bool {
+        cfg!(windows)
+            && !self.session.session_active
+            && self.session.mode == VoiceMode::Interview
+            && self.detected_ram_mib > oi_hardware::TURN_BASED_MAX_RAM_MIB
+    }
+
     #[cfg(windows)]
     pub fn start_live_interview(&mut self) {
-        if !self.session.session_active && self.session.mode == VoiceMode::Interview {
+        if self.can_start_live_interview() {
             self.run_session(true);
         }
     }

@@ -31,14 +31,18 @@ impl LivePractice {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Self {
+        Ok(Self::with_commands(account, commands))
+    }
+
+    pub(crate) fn with_commands(account: &Account, commands: SyncSender<String>) -> Self {
+        Self {
             engine: LiveInterview::new(&account.profile().goal),
             commands,
             valid: Arc::new(()),
             model: account.saved.model.clone(),
             port: account.saved.port,
             selecting: false,
-        })
+        }
     }
 }
 

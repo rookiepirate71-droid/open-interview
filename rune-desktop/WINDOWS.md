@@ -49,7 +49,11 @@ The diagnostic command `--voice-check <folder>` reads two existing short, mono 1
 
 ## Experimental live interview
 
-On the live engine branch, use headphones, select Interview in Studio, and choose
+Windows offers live interviews when it detects more than 12 GiB of system RAM.
+If the memory probe fails or reports 12 GiB or less, two-turn practice stays
+available. The simulated L4 profile does not change this limit.
+
+Use headphones, select Interview in Studio, and choose
 **Start live interview (experimental)**. The microphone remains active during
 playback. Speech detection preempts the current prompt. Try saying “can you
 clarify,” “can you repeat,” or “does that make sense” to invite an immediate

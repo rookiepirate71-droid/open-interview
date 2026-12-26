@@ -116,6 +116,8 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
         );
     let hint = if active {
         "Pause after each answer. Press Escape to stop."
+    } else if cfg!(windows) && mode == VoiceMode::Interview && !s.can_start_live_interview() {
+        "Two turns in English (US). Live interviews require more than 12 GiB of detected RAM."
     } else if cfg!(windows) {
         "Two turns    /    English (US)    /    Audio stays on this device"
     } else {
@@ -129,7 +131,7 @@ pub fn view(s: &AppState, p: OiPalette, hair: f32, height: f32) -> El {
     let live = s.practice.live.is_some();
     #[cfg(not(windows))]
     let live = false;
-    let offer_live = cfg!(windows) && mode == VoiceMode::Interview && !active && !reviewing;
+    let offer_live = s.can_start_live_interview() && !reviewing;
     let diameter = if reviewing {
         (height - 614.).clamp(84., 206.)
     } else if live || offer_live {
