@@ -1,4 +1,4 @@
-"""Private pipe from local-tiny-asr.mjs. No audio files, remote services or scoring."""
+"""Private local captions for the agent and desktop preview. No audio files or remote services."""
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
