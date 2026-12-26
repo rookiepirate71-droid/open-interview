@@ -109,10 +109,11 @@ fn focus_in(text: &str) -> Option<Focus> {
         // Keep negation local to common spoken corrections, even when
         // recognition omits punctuation ("migration not a rollback").
         match word {
-            "not" | "no" | "never" | "didn't" | "didn’t" | "without" => negated = true,
+            "not" | "no" | "never" | "without" => negated = true,
+            word if word.ends_with("n't") || word.ends_with("n’t") => negated = true,
             "instead" if words.next_if_eq(&"of").is_some() => negated = true,
             "rather" if words.next_if_eq(&"than").is_some() => negated = true,
-            "a" | "an" | "the" | "choose" | "use" | "pick" | "do" => {}
+            "a" | "an" | "the" | "choose" | "use" | "using" | "pick" | "do" | "actually" => {}
             _ => {
                 if let Some(term) = TERMS.into_iter().find(|term| *term == word) {
                     if !negated {
@@ -354,6 +355,11 @@ mod tests {
             "I chose MIGRATION rather than the rollback",
             "I chose migration. I didn't choose rollback",
             "Not rollback but migration",
+            "It was a migration. It wasn't a rollback.",
+            "We did a migration, this isn’t a rollback",
+            "We are using migration, we aren't using rollback",
+            "I didn't use rollback. I chose migration.",
+            "I chose migration. We didn't actually use a rollback",
         ] {
             let mut live = LiveInterview::new("recovery");
             live.human_started(1, false);
@@ -397,6 +403,19 @@ mod tests {
             live.follow_up(choice.revision, "impact")
                 .unwrap()
                 .contains("caching")
+        );
+    }
+
+    #[test]
+    fn a_contracted_retraction_does_not_revive_the_last_choice() {
+        let mut live = LiveInterview::new("latency");
+        live.human_started(1, false);
+        live.finish(1, "I chose caching");
+        live.human_started(2, false);
+        let update = live.finish(2, "Actually it wasn’t caching").unwrap();
+        assert_eq!(
+            live.follow_up(update.revision, "risk").as_deref(),
+            Some("For latency, which approach did you choose?")
         );
     }
 
