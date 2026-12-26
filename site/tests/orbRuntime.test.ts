@@ -7,7 +7,7 @@ const siteRoot = path.resolve(import.meta.dirname, "..");
 
 describe("AgentOrbController runtime event binding vs honest static preview", () => {
   it("identifies the illustration as a preview and has no manual state controls", () => {
-    const html = readFileSync(path.join(siteRoot, "index.html"), "utf8");
+    const html = readFileSync(path.join(siteRoot, "desktop.html"), "utf8");
     expect(html).toContain("Illustrated preview of interview states");
     expect(html).not.toContain("orb-state-pills");
     expect(html).not.toContain("Live cycle");

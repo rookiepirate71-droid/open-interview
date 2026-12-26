@@ -75,3 +75,67 @@ executable. On Bookworm, ten alternating warm-cache runs after warm-up gave medi
 and link times of 690 ms (GCC) and 19 ms (FTLC). Hashing 32 MiB took 42.5 and 41.0 ms respectively.
 These figures exclude SIMD and cannot predict Rune performance. The script verifies the archive
 against Cargo.lock, checks outputs, and reports raw wall times without a speed threshold.
+
+## The voice studio's C++ component
+
+The component worth testing is [the particle solver](../site/scripts/particles.cpp).
+It advances 1,440 particles in 1/120-second steps. The [WebGL renderer](../site/src/voice/particles.js)
+reads five floats per particle from one WebAssembly memory. JavaScript handles the rooms and the
+audio worklet. A C++ compiler can change how the solver builds. It cannot replace the browser UI,
+audio scheduler, Node server or Rust compiler.
+
+[FTLC 0.4.25](https://github.com/rysana-os/ftlc/releases/tag/0.4.25)
+drew [attention for compilation speed](https://news.ycombinator.com/item?id=51056627).
+Its [target matrix](https://github.com/rysana-os/ftlc/blob/0.4.25/docs/targets.md)
+requires separate, experimental source builds for Windows and WebAssembly.
+The [driver](https://github.com/rysana-os/ftlc/blob/0.4.25/src/driver/main.cpp)
+rejects `-nostdlib`, which [our Clang command](../site/scripts/build-particles.mjs) requires.
+The [WASI target](https://github.com/rysana-os/ftlc/blob/0.4.25/docs/targets/wasm.md)
+also has different runtime assumptions. A reactor build would need an independent check
+for startup requirements and imports. No runtime or WASI shim is justified in the voice page.
+
+On Windows x64, Clang 24.0.0git (LLVM `83ee0779`) produced the same 1,736 bytes
+on a warm-up and ten successive builds. Median compile plus link time was 224 ms
+(range 202–300 ms). The deterministic physics test passed. This is a baseline.
+No FTLC Windows or WASM binary was timed here. On the same host, three measured
+MinGW GCC 15.2 control builds took a median 1,174 ms, with 56 ms for the 32 MiB input.
+The standalone Windows reader sets binary mode so Ctrl-Z in the fixture cannot truncate input.
+
+### A safe component trial
+
+With Node 24, run the same test against the shipped module and a trusted local build.
+The second command reads the candidate without replacing the checked-in file.
+
+```sh
+node --test site/tests/voice-particles.test.mjs
+OI_PARTICLE_CANDIDATE=/path/to/candidate.wasm node --test site/tests/voice-particles.test.mjs
+```
+
+The module may import only `math.sin`.
+It must export `memory`, `reset()` and `step(dt, level, x, y)` with no extra startup call.
+Require deterministic reset, finite bounded positions, a response to volume and stable memory.
+Use the same frame trace, warm-up and alternating order for compile time, output bytes,
+p95 frame time and audio dropouts. Check Chrome and a low-end device with audio running.
+Keep Clang unless the complete trial improves a measured bottleneck without a regression.
+A failed trial needs no deployment or rollback because the browser still loads the shipped module.
+
+## Node, packaging and release impact
+
+The application dependencies are React and React DOM. The locked development tools
+include `node-gyp` through Electron rebuild and `node-pre-gyp` through Electronegativity.
+No first-party Node add-on or binding.gyp is built by the voice path.
+Do not override CC or CXX globally for these tools. The default launcher selects Cargo for
+builds and a platform script for packaging. Verify the selection without building an installer.
+
+```sh
+node scripts/run-rune-desktop.mjs build --dry-run
+node scripts/run-rune-desktop.mjs package --dry-run
+cd rune-desktop
+cargo test --locked --workspace
+```
+
+The dry runs selected Cargo and the Windows PowerShell packaging script. The Windows GNU
+workspace and headless replay passed with the existing compiler. GitHub's Linux voice job
+covers the voice and vault crates. The full Linux workspace, installers, physical devices and
+cross-platform FTLC releases still need separate qualification before a switch. Keep release
+toolchains unchanged.

@@ -72,12 +72,22 @@ def main():
         work = unpack(Path(tmp))
         data = work / "input"
         data.write_bytes((bytes(range(251)) * 134000)[:32 * 1024 * 1024])
+        # MinGW otherwise treats byte 0x1a in the binary fixture as end of input.
+        sources = SOURCES
+        if os.name == "nt":
+            (work / "binary.c").write_text(
+                '#include <io.h>\n#include <fcntl.h>\n#define main example_main\n'
+                '#include "example.c"\n#undef main\n'
+                'int main(void) { return _setmode(0, _O_BINARY) == -1 ? 1 : example_main(); }\n'
+            )
+            sources = ["binary.c", *SOURCES[1:]]
+        binaries = {label: work / (label + (".exe" if os.name == "nt" else "")) for label in compilers}
 
         def build(label):
-            exe = work / label
+            exe = binaries[label]
             exe.unlink(missing_ok=True)
             start = time.perf_counter()
-            subprocess.run([compilers[label], *FLAGS, *SOURCES, "-o", label], cwd=work, check=True)
+            subprocess.run([compilers[label], *FLAGS, *sources, "-o", exe], cwd=work, check=True)
             elapsed = time.perf_counter() - start
             for payload, digest in CASES:
                 if subprocess.check_output([exe], input=payload).strip() != digest.encode():
@@ -87,7 +97,7 @@ def main():
         def runtime(label):
             with data.open("rb") as stream:
                 start = time.perf_counter()
-                output = subprocess.check_output([work / label], stdin=stream)
+                output = subprocess.check_output([binaries[label]], stdin=stream)
                 elapsed = time.perf_counter() - start
             if output.strip() != LARGE.encode():
                 raise SystemExit(f"{label} produced an incorrect 32 MiB digest")
