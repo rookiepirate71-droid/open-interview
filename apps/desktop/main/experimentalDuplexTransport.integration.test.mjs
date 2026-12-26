@@ -16,7 +16,7 @@ async function eventually(check) {
 }
 
 test('external protocol over Node WebSocket and fake engine server', { timeout: 12000 }, async () => {
-  const server = spawn('python', ['-u', 'test-fixtures/experimental-duplex-server.py'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const server = spawn(process.platform === 'win32' ? 'python' : 'python3', ['-u', 'test-fixtures/experimental-duplex-server.py'], { stdio: ['ignore', 'pipe', 'inherit'] });
   let transport;
   try {
     const lines = createInterface({ input: server.stdout });
