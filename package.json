@@ -7,6 +7,7 @@
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
+    "voice": "node voice/serve.mjs",
     "voice:agent": "node voice/agent.mjs",
     "test:voice": "node --test \"site/tests/voice-*.test.mjs\" \"voice/*.test.mjs\"",
     "test": "vitest run",
