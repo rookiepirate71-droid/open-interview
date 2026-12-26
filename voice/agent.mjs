@@ -8,6 +8,7 @@ import { Room, decode } from "../site/src/voice/room.js";
 import { FRAME, RATE } from "../site/src/voice/timing.js";
 import { issueKey } from "./token.mjs";
 import { captions } from "./captions.mjs";
+import { connector } from "./context.mjs";
 
 export function storage(name, directory = join(homedir(), ".open-interview", "voices")) {
   if (!/^[a-z][a-z0-9_-]{0,30}$/.test(name) || /^(con|prn|aux|nul|com\d|lpt\d)$/.test(name))
@@ -37,8 +38,8 @@ export function storage(name, directory = join(homedir(), ".open-interview", "vo
   };
 }
 
-export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket}={}) {
-  let config = configure(), room, worker, controller;
+export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,context}={}) {
+  let config = configure(), room, worker, controller, preview;
   let device = store?.data ?? {}, session = {};
   function profile() {
     if (config.learning === "session") return session;
@@ -65,8 +66,20 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket}=
     if (op === "catalog") return {modes,bots,models,styles,voices,rate:RATE,frame:FRAME};
     if (op === "status") return describe();
     if (op === "stop") {
+      preview = undefined;
       room?.close();
       return {stopped:true};
+    }
+    if (op === "disconnect") {
+      context?.close();
+      context = preview = undefined;
+      return {disconnected:true};
+    }
+    if (op === "lookup") {
+      if (room || !context || command.confirm !== true) throw Error("Enable --context and approve one lookup before starting");
+      preview = undefined;
+      preview = await context.lookup({url:command.url,query:command.query});
+      return preview;
     }
     if (op === "profile") return readProfile(profile());
     if (op === "rate") {
@@ -90,9 +103,12 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket}=
     }
     if (op === "start") {
       if (command.consent !== true) throw Error("Confirm audio sharing and provider charges");
+      if (command.attach === true && !preview) throw Error("Review the lookup first");
       controller = new AbortController();
       if (tiny) worker = await captions(controller.signal,emit);
-      room = new Room(config,event,{profile:device,socket,onInput:worker?.input});
+      const brief = command.attach === true ? preview : null;
+      preview = undefined;
+      room = new Room(config,event,{profile:device,socket,onInput:worker?.input,brief});
       if (config.learning === "session") session = room.profile;
       void room.start(key,true);
       return {connecting:true};
@@ -123,15 +139,16 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket}=
 }
 
 export async function run(args, input = process.stdin, output = process.stdout) {
-  let tiny=false, store;
+  let tiny=false, store, context;
   while (args.length) {
     const option = args.shift();
     if (option === "--tiny") tiny = true;
+    else if (option === "--context") context = connector(process.env.CONTEXT_DEV_API_KEY);
     else if (option === "--profile" && args.length) store = storage(args.shift());
-    else throw Error("Usage: node voice/agent.mjs [--profile NAME] [--tiny]");
+    else throw Error("Usage: node voice/agent.mjs [--profile NAME] [--tiny] [--context]");
   }
   const emit = e => output.write(JSON.stringify(e)+"\n");
-  const dispatch = agent(emit,{store,tiny});
+  const dispatch = agent(emit,{store,tiny,context});
   const lines = createInterface({input,crlfDelay:Infinity,terminal:false});
   let n=0;
   try {
@@ -145,7 +162,7 @@ export async function run(args, input = process.stdin, output = process.stdout) 
       try { emit({n,ok:true,result:await dispatch(command)}); }
       catch (e) { emit({n,ok:false,error:e.message}); }
     }
-  } finally { await dispatch({op:"stop"}); }
+  } finally { await dispatch({op:"stop"}); context?.close(); }
 }
 
 if (import.meta.main) run(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=1;});
