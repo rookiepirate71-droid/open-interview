@@ -73,6 +73,8 @@ Regenerate the posters with `python3 site/scripts/render_readme_posters.py`. The
 
 ## Build and test
 
+See [native compiler decisions and checks](docs/native-builds.md) before changing a build toolchain.
+
 Install Rust with `rustup`, then run the app directly from the Rust workspace.
 
 ```bash
