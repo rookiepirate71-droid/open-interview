@@ -11,6 +11,7 @@ const duration = s => s >= 3600
 
 let account
 let busy = false
+let recheck = false
 const incoming = location.hash.startsWith('#ended=')
 let pending = readSummary(incoming ? location.hash : history.state?.summary || '')
 if (incoming) history.replaceState(pending ? { summary: location.hash } : null, '', location.pathname)
@@ -27,12 +28,18 @@ function message(text = '', error = false) {
   $('#status').classList.toggle('error', error)
 }
 
-function signInScreen() {
-  account = null
+function hideHistory() {
+  $('#review').hidden = true
+  $('#summary').textContent = ''
   $('#history').hidden = $('#logout').hidden = $('#results').hidden = true
   $('#account').textContent = ''
   $('tbody').replaceChildren()
   for (const el of document.querySelectorAll('dd')) el.textContent = ''
+}
+
+function signInScreen() {
+  account = null
+  hideHistory()
   $('#login').hidden = $('#docs').hidden = $('#email-form').hidden = false
   $('#code-form').hidden = true
   $('#code').value = ''
@@ -66,6 +73,10 @@ async function run(task) {
   } finally {
     busy = false
     controls.forEach(el => { el.disabled = false })
+    if (recheck) {
+      recheck = false
+      await run(loadAccount)
+    }
   }
 }
 
@@ -124,18 +135,29 @@ function showStats(stats) {
 }
 
 async function loadAccount() {
-  const { data, error } = await auth.getSession()
+  hideHistory()
+  // Neon Auth caches getSession across calls. Revalidate the cookie before showing private data.
+  const { data, error } = await auth.getSession({ fetchOptions: { headers: { 'X-Force-Fetch': '1' } } })
+  if (recheck) return
   if (error) throw error
   if (!data?.user) {
     signInScreen()
     return
   }
   account = data.user
+  $('#email').value = ''
   $('#login').hidden = $('#docs').hidden = $('#results').hidden = true
   $('#logout').hidden = $('#history').hidden = false
   $('#account').textContent = account.email
+  if (pending && history.state?.reviewer && history.state.reviewer !== account.id) {
+    clearPending()
+    message('Account changed. Reopen the session from Rune to review it again.')
+  }
   $('#review').hidden = !pending
   if (pending) {
+    if (!history.state?.reviewer) {
+      history.replaceState({ ...history.state, reviewer: account.id }, '', location.pathname)
+    }
     const p = pending
     $('#summary').textContent = [modes[p.mode], date.format(p.ended), duration(p.seconds),
       amount(p.answers) + ' answers', amount(p.words) + ' words'].join(' · ')
@@ -180,11 +202,18 @@ $('#save').onclick = () => run(async () => {
   const result = await request(pending)
   if (!result) return
   clearPending()
-  const stats = await request()
-  if (stats) {
-    showStats(stats)
-    message(result.saved ? 'Session saved.' : 'This session is already in your history.')
+  const confirmation = result.saved ? 'Session saved.' : 'This session is already in your history.'
+  message(confirmation)
+  let stats
+  try {
+    stats = await request()
+  } catch {
+    message(confirmation + ' Could not refresh your history. Try again.', true)
+    $('#retry').hidden = false
+    return
   }
+  if (stats) showStats(stats)
+  else message(confirmation + ' ' + $('#status').textContent, true)
 })
 $('#dismiss').onclick = () => {
   clearPending()
@@ -200,17 +229,20 @@ $('#logout').onclick = () => run(async () => {
 })
 
 $('#refresh').onclick = $('#retry').onclick = () => run(loadAccount)
+function recheckAccount() {
+  if (busy) {
+    hideHistory()
+    recheck = true
+  } else run(loadAccount)
+}
 window.addEventListener('pageshow', event => {
-  if (event.persisted) {
-    signInScreen()
-    run(loadAccount)
-  }
+  if (event.persisted) recheckAccount()
 })
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#ended=')) location.reload()
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && account) run(loadAccount)
+  if (document.visibilityState === 'visible' && account) recheckAccount()
 })
 run(async () => {
   await loadAccount()
