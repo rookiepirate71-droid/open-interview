@@ -76,7 +76,7 @@ describe("Open Interview website (DR 09-A/B, Agent Orb, dither waves, Blender 3D
     expect(wave).toContain("initClickDitherWaves");
     expect(wave).toContain("DotScreenLoop");
 
-    const html = readFileSync(path.join(siteRoot, "index.html"), "utf8");
+    const html = readFileSync(path.join(siteRoot, "desktop.html"), "utf8");
     expect(html).toContain("9.84 GiB");
     expect(html).toContain("59.38 ms");
     expect(html).toContain("34 / 34");

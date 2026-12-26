@@ -14,7 +14,7 @@ const distDir = path.join(siteRoot, "dist");
 rmSync(distDir, { recursive: true, force: true });
 mkdirSync(distDir, { recursive: true });
 
-for (const entry of ["index.html", "demo.html", "src", "public"]) {
+for (const entry of ["index.html", "desktop.html", "demo.html", "src", "public"]) {
   cpSync(path.join(siteRoot, entry), path.join(distDir, entry), { recursive: true });
 }
 
