@@ -1,12 +1,14 @@
 {
   "name": "local-voice-interview-core",
   "version": "0.2.0",
-  "description": "Local-first native Rust (Rune) voice interviewer that builds a rubric from your own job posting and never records.",
+  "description": "Voice rooms for browser and CLI, with local-first practice on the Rune desktop.",
   "author": "Open Interview",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
+    "voice:agent": "node voice/agent.mjs",
+    "test:voice": "node --test \"site/tests/voice-*.test.mjs\" \"voice/*.test.mjs\"",
     "test": "vitest run",
     "test:tear": "tear test apps/desktop/renderer/duplexPreview.tear.ts --runs 200 --seed 11",
     "test:cards": "playwright test -c site/playwright.liquid.config.mjs",
