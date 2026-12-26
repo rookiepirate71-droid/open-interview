@@ -27,3 +27,51 @@ Check `ldd -r src/.libs/libpipewire-module-xrdp.so` for unresolved symbols.
 Expose the staged module alongside the system modules in a private PipeWire session,
 run the load command from `instfiles/load_pw_modules.sh`, and check `pw-cli ls Node`.
 Registration alone does not verify audio through an RDP client.
+
+## Rune desktop and Rust dependencies
+
+The [root launcher](../scripts/run-rune-desktop.mjs#L51-L56) invokes Cargo. Keep rustc, its
+platform linker and the existing native toolchain. In the [locked graph](../rune-desktop/Cargo.lock)
+on x86-64 Linux, macOS (x64 and arm64) and Windows MSVC x64, `cc` reaches these dependencies.
+
+| Path | Decision and check |
+| --- | --- |
+| Desktop and ureq → rustls → aws-lc-rs → aws-lc-sys 0.47.0 | Keep the native builder. FTLC rejected the assembly prefix header flag (`--include=…`) in the Linux workspace test build. Forcing CMake also failed on `RNDGETENTCNT`. Test provider setup, downloads, voice requests and update staging before changing TLS builds. |
+| Rune and rune-image → blake3 1.8.9 | Keep target-specific assembly/intrinsics. FTLC failed on x64 SIMD assembly. Check image caching and headless scenes. ARM64 uses a NEON C path and still needs native objects. |
+| Rune layout → rune-taffy → stacker → psm 0.1.32 | Keep the target assembler. FTLC produced an archive but the Linux Rust consumer lacked `rust_psm_stack_pointer`. Exercise nested layouts. Stacker also builds C on Windows. |
+| Linux wayland-backend | The current graph excludes its `log` feature, so the C logging shims do not build. Recheck when features change. |
+
+Run from `rune-desktop` on x86-64 Linux. Fetch before disconnecting the test environment.
+Repeat each experiment in a fresh target directory. Run blocks separately so an expected failure
+does not hide another result.
+
+```sh
+cargo fetch --locked
+cargo tree --locked -i cc --depth 2
+cargo tree --locked -e features -i wayland-backend
+# Repeat the first tree with --target aarch64-apple-darwin, x86_64-apple-darwin
+# and x86_64-pc-windows-msvc to audit the release matrix.
+
+# Default benchmark requires only Python 3.11+, GCC and the cached locked crate.
+python3 scripts/benchmark-native.py
+# Only after verifying the candidate in an isolated environment
+python3 scripts/benchmark-native.py --candidate "$compiler"
+
+# Start a disposable shell for EACH compiler, then run the following there.
+export CARGO_TARGET_DIR="$(mktemp -d)"
+export CC_x86_64_unknown_linux_gnu="$compiler"
+cargo build --locked --offline -p blake3
+cargo build --locked --offline -p aws-lc-sys
+AWS_LC_SYS_CMAKE_BUILDER=1 cargo build --locked --offline -p aws-lc-sys
+cargo build --locked --offline -p psm
+echo 'fn main() { assert!(!psm::stack_pointer().is_null()); }' > "$CARGO_TARGET_DIR/check.rs"
+rustc "$CARGO_TARGET_DIR/check.rs" --extern psm="$CARGO_TARGET_DIR/debug/libpsm.rlib" \
+  -o "$CARGO_TARGET_DIR/check" && "$CARGO_TARGET_DIR/check"
+cargo test --locked --offline --workspace
+```
+
+The portable C example in the crate is a **control**. Neither Cargo nor packaging builds that
+executable. On Bookworm, ten alternating warm-cache runs after warm-up gave median compile
+and link times of 690 ms (GCC) and 19 ms (FTLC). Hashing 32 MiB took 42.5 and 41.0 ms respectively.
+These figures exclude SIMD and cannot predict Rune performance. The script verifies the archive
+against Cargo.lock, checks outputs, and reports raw wall times without a speed threshold.
