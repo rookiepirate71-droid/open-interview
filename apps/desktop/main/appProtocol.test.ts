@@ -1,31 +1,32 @@
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveAppAsset } from "./appProtocol";
 
-const root = "C:\\app\\out\\renderer";
+const root = resolve("app", "out", "renderer");
 
 describe("resolveAppAsset", () => {
   it("maps the document and assets inside the renderer directory", () => {
     expect(resolveAppAsset(root, "app://bundle/index.html")).toBe(
-      "C:\\app\\out\\renderer\\index.html",
+      join(root, "index.html"),
     );
     expect(resolveAppAsset(root, "app://bundle/")).toBe(
-      "C:\\app\\out\\renderer\\index.html",
+      join(root, "index.html"),
     );
     expect(resolveAppAsset(root, "app://bundle/assets/index.js")).toBe(
-      "C:\\app\\out\\renderer\\assets\\index.js",
+      join(root, "assets", "index.js"),
     );
   });
 
   it("decodes a percent-encoded path before checking containment", () => {
     expect(resolveAppAsset(root, "app://bundle/assets/a%20b.js")).toBe(
-      "C:\\app\\out\\renderer\\assets\\a b.js",
+      join(root, "assets", "a b.js"),
     );
   });
 
   it("rejects traversal, including encoded separators", () => {
     // The URL parser removes literal dot segments, so this stays inside.
     expect(resolveAppAsset(root, "app://bundle/../secret.txt")).toBe(
-      "C:\\app\\out\\renderer\\secret.txt",
+      join(root, "secret.txt"),
     );
     // An encoded slash survives parsing and becomes a separator afterwards.
     expect(resolveAppAsset(root, "app://bundle/..%2fsecret.txt")).toBeNull();
