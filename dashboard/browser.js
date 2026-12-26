@@ -202,11 +202,18 @@ $('#save').onclick = () => run(async () => {
   const result = await request(pending)
   if (!result) return
   clearPending()
-  const stats = await request()
-  if (stats) {
-    showStats(stats)
-    message(result.saved ? 'Session saved.' : 'This session is already in your history.')
+  const confirmation = result.saved ? 'Session saved.' : 'This session is already in your history.'
+  message(confirmation)
+  let stats
+  try {
+    stats = await request()
+  } catch {
+    message(confirmation + ' Could not refresh your history. Try again.', true)
+    $('#retry').hidden = false
+    return
   }
+  if (stats) showStats(stats)
+  else message(confirmation + ' ' + $('#status').textContent, true)
 })
 $('#dismiss').onclick = () => {
   clearPending()
