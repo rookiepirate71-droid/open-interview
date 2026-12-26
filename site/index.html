@@ -39,6 +39,7 @@
     <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="38" height="38" alt="Five blue waveform strokes">Open Interview</a>
     <nav aria-label="Sections">
       <a href="#studio">Studio</a>
+      <a href="#demo">Film</a>
       <a href="#features">How it works</a>
       <a href="#install">Desktop</a>
       <a href="https://voice-voice.online/docs/">Docs <span aria-hidden="true">↗</span></a>
@@ -110,6 +111,37 @@
       </div>
     </section>
 
+    <section class="section shell" id="demo" aria-labelledby="film-title">
+      <div class="section-head">
+        <h2 id="film-title">A lamp <em>for rain.</em></h2>
+        <span class="kicker">Pitch room · 27s · Silent</span>
+      </div>
+      <div class="screening">
+        <video width="1280" height="720" controls playsinline preload="none" poster="./public/voice/pitch.jpg" aria-labelledby="film-title" aria-describedby="film-about">
+          <source src="./public/voice/pitch.mp4" type="video/mp4">
+          <a href="./public/voice/pitch.mp4">Download the film</a>
+        </video>
+        <div class="questions">
+          <p id="film-about">A founder rehearses a pitch. Sol asks the awkward question. Mira catches the line worth keeping. Watch the second take in this illustrated conversation.</p>
+          <details>
+            <summary>Read the scene</summary>
+            <p><strong>You</strong> · I built a lamp that turns blue before it rains.</p>
+            <p><strong>Sol</strong> · Why a lamp? My phone already tells me that.</p>
+            <p><strong>You</strong> · The moment I check my phone, I lose ten minutes.</p>
+            <p><strong>Mira</strong> · There. That’s your opening line.</p>
+            <p><strong>You</strong> · I lose ten minutes every time I check the weather. So I built a lamp.</p>
+          </details>
+          <details>
+            <summary>Behind the scenes</summary>
+            <p>We grew the crystal ring in <a href="https://www.blender.org/">Blender</a> and animated the surrounding particles with C++ and WebAssembly. The studio draws them in WebGL.</p>
+            <a href="./public/voice/choir.mp4">Watch the crystal loop · 7s</a>
+            <p>Two voices meet in a waveform drawn in <a href="https://github.com/anomalyco/blood">Blood Language</a> and rendered in <a href="https://github.com/anomalyco/bloodshot">Bloodshot Studio</a>.</p>
+            <a href="./public/voice/signal.mp4">Watch the crossing voices · 2.5s</a>
+          </details>
+          <a class="link" href="#posters">Download the posters ↓</a>
+        </div>
+      </div>
+    </section>
     <section class="section shell information" id="features">
       <h2>Before you <em>talk.</em></h2>
       <div class="questions">
@@ -117,6 +149,17 @@
         <details><summary>How do groups work?</summary><p>Pick two or three AI partners. They respond in turn, hear each other and take turns going first. Each partner uses its own billed session. Speak over a reply or press Interrupt to bring the whole room back to you.</p></details>
         <details><summary>Can I control the pace?</summary><p>Yes. Adjust speed, waiting time and how easily the room hears quiet speech. Turn off automatic interruptions or choose manual turns to decide exactly when your microphone is live.</p></details>
         <details><summary>What does the room remember?</summary><p>Learning starts off. Choose one session or this browser to adapt pause timing and suggest partners from thumbs up or down. Pause learning or delete local counters in Voice settings. Anyone using the same browser profile can see those preferences.</p></details>
+      </div>
+    </section>
+    <section class="section shell" id="posters" aria-labelledby="print-title">
+      <div class="section-head">
+        <h2 id="print-title">Room <em>posters.</em></h2>
+        <span class="kicker">1800 × 2400 · JPG</span>
+      </div>
+      <div class="prints">
+        <a download href="./public/voice/room-01.jpg"><img loading="lazy" src="./public/voice/room-01.jpg" width="1800" height="2400" alt="Cobalt crystals on a pale background. Rehearse out loud with Mira."><span>Talk it through. <span aria-hidden="true">↓</span></span></a>
+        <a download href="./public/voice/room-02.jpg"><img loading="lazy" src="./public/voice/room-02.jpg" width="1800" height="2400" alt="Close-up of the crystal chain against blue. Let Sol question your pitch."><span>A second take. <span aria-hidden="true">↓</span></span></a>
+        <a download href="./public/voice/room-03.jpg"><img loading="lazy" src="./public/voice/room-03.jpg" width="1800" height="2400" alt="Three overlapping circles on lime. Invite two partners into one room."><span>One idea. Three voices. <span aria-hidden="true">↓</span></span></a>
       </div>
     </section>
     <section class="section shell information" id="install">
