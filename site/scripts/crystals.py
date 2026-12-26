@@ -2,7 +2,8 @@
 
 blender -b -t 3 --python-exit-code 1 -P site/scripts/crystals.py -- hero --size 3200 --samples 42
 ffmpeg -i hero/frame-0001.png -vf scale=1800:-1:flags=lanczos -c:v libwebp -quality 90 -compression_level 5 site/public/voice/crystal.webp
-Pass --frames 168 --save to write a seven-second loop and editable Blender scene.
+blender -b -t 3 --python-exit-code 1 -P site/scripts/crystals.py -- choir --size 1440 --samples 14 --frames 168 --save
+ffmpeg -framerate 24 -start_number 1 -i choir/frame-%04d.png -filter_complex "color=c=0xf4f5fc:s=1440x1440:r=24,format=rgb24[base];[base][0:v]overlay=shortest=1:format=rgb,scale=1080:1080:flags=lanczos,format=yuv420p" -frames:v 168 -c:v libx264 -threads 3 -crf 20 -preset medium -movflags +faststart -an site/public/voice/choir.mp4
 """
 import argparse
 import math
@@ -238,5 +239,7 @@ for frame in range(1,scene.frame_end+1):
         cam.data.keyframe_insert("lens",frame=frame)
 scene.render.filepath = str(args.output.resolve() / "frame-")
 if args.save:
-    bpy.ops.wm.save_as_mainfile(filepath=str(args.output.resolve() / (args.shot+".blend")),compress=True)
+    scene.frame_set(1)
+    scene.render.filepath = "//frame-"
+    bpy.ops.wm.save_as_mainfile(filepath=str(args.output.resolve() / (args.shot+".blend")),compress=True,relative_remap=False)
 bpy.ops.render.render(animation=True)
