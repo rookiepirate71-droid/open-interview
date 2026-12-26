@@ -8,7 +8,7 @@ export function syntheticSpeech(sampleRateHz) {
   if (![16000, 24000, 48000].includes(sampleRateHz)) throw new Error('Unsupported sample rate');
   const { status, stdout } = spawnSync('ffmpeg', [
     '-v', 'error', '-f', 'lavfi', '-i',
-    "flite=text='The quick brown fox jumps over the lazy dog. I saved my team two hours every week.':voice=slt",
+    "flite=text='The brown fox jumps over the lazy dog. I saved my team two hours every week.':voice=slt",
     '-f', 'f32le', '-ar', String(sampleRateHz), '-ac', '1', 'pipe:1',
   ], { windowsHide: true, timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
   assert.equal(status, 0, 'FFmpeg with flite is required');
