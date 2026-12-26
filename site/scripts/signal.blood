@@ -1,0 +1,80 @@
+/// Open Interview. Two pulses cross, exchange colour and settle on a single breath.
+namespace bloodshot.signal
+
+priv const BLUE: ui.Color = ui.Color.srgb(41u8, 51u8, 238u8, 1.0)
+priv const PEARL: ui.Color = ui.Color.srgb(245u8, 246u8, 255u8, 1.0)
+priv const LIME: ui.Color = ui.Color.srgb(220u8, 255u8, 94u8, 1.0)
+priv const LILAC: ui.Color = ui.Color.srgb(159u8, 183u8, 251u8, 1.0)
+
+priv fn wave(a: f32) -> f32 { std.f64.sin(a.to_f64()).to_f32() }
+
+priv fn pulse(d: f32) -> f32 {
+    let k = ui.clamp01(1.0 - d * d * 14.0)
+    k * k
+}
+
+priv fn stroke(mut v: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, w: f32, h: f32, c: ui.Color) {
+    let rect = ui.Rect.new(x - w * 0.5, y - h * 0.5, w, h)
+    let _ = bloodshot.draw_panel_spec(mut v, key, rect, bloodshot.PanelSpec { radius: 0.5 * w, fill: c })
+}
+
+@derive(Copy)
+pub struct Signal { pub span: f32 }
+
+impl bloodshot.Painter for Signal {
+    fn draw(s: Signal, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = bloodshot.ramp(sample.t_ns, 0u64, bloodshot.ms(2500))
+        let meet = pulse((t - 0.5) * 1.3)
+        let root = v.style(ui.Style { bg: .Some(BLUE) })
+        v.stack("blue", ui.Box { style: root, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            let left = 1.36 * t - 0.18
+            for i in 0..97 {
+                let u = i.to_f32() / 96.0
+                let x = 480.0 + s.span * (u - 0.5)
+                let a = pulse(u - left)
+                let b = pulse(1.0 - u - left)
+                let z = 0.5 + 0.5 * wave(92.0 * u - 2.0 * t)
+                let h = 4.0 + 138.0 * a * (0.18 + 0.82 * z) + 111.0 * b * (1.0 - 0.76 * z)
+                let centre = 270.0 + 10.0 * (a - b)
+                let tint = bloodshot.mix_color(PEARL, LIME, b)
+                stroke(mut v, "voice$i", x, centre, 4.0, h, tint)
+                let air = 17.0 + 22.0 * (a + b)
+                stroke(mut v, "treble$i", x, centre - h * 0.5 - air, 2.0, 2.0, LILAC)
+                stroke(mut v, "bass$i", x, centre + h * 0.5 + air, 2.0, 2.0, LILAC)
+                let radius = 150.0 + 31.0 * wave(18.84956 * u + 3.14159 * t)
+                let angle = 6.283185 * (u + 0.23 * t)
+                let orbit = radius + 20.0 * meet
+                let diameter = 1.4 + 1.8 * z
+                stroke(mut v, "ring$i", 480.0 + orbit * wave(angle), 270.0 + orbit * wave(angle + 1.5708),
+                       diameter, diameter, bloodshot.mix_color(LILAC, PEARL, meet))
+            }
+            let label = bloodshot.TextSpec { y: 464.0, size_pt: 16.0, face: ui.FACE_MEDIUM, ink: PEARL }
+            bloodshot.draw_text_spec(mut v, mut stage, "human", "You", bloodshot.TextSpec { x: 72.0, ..label })
+            bloodshot.draw_text_spec(mut v, mut stage, "bot", "Sol + Mira", bloodshot.TextSpec { x: 807.0, ..label })
+        }
+    }
+}
+
+priv fn exchange() -> bloodshot.Scene<Signal> fails { bloodshot.Error } {
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Speak")
+    seq.seek(bloodshot.ms(1250))
+    let _ = seq.beat("Cross")
+    seq.seek(bloodshot.ms(2500))
+    bloodshot.Scene<Signal> {
+        title: "Open Interview", duration_ns: bloodshot.ms(2500), tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec {
+            fps: bloodshot.Fps(48u32), shutter_samples: bloodshot.SubSamples(4u8),
+            ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        rig: Signal { span: 816.0 }, audio: []
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(exchange()?) } catch {
+            e => { std.sys.Stdio.eprintln("Signal ${e.detail}"); 1u8 }
+        }
+    }
+}
