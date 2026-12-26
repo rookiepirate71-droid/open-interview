@@ -27,7 +27,7 @@ test("hero renders on paper, cycles independently and respects reduced motion", 
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.hostname !== "hero.test") return route.abort();
-      const file = path.resolve(site, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
+      const file = path.resolve(site, "." + (url.pathname === "/" ? "/desktop.html" : url.pathname));
       if (!file.startsWith(site)) return route.abort();
       try {
         await route.fulfill({ body: await readFile(file), contentType: mime[path.extname(file)] || "application/octet-stream" });

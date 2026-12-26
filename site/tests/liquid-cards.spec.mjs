@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'cards.test') return route.abort();
-    const file = path.resolve(site, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    const file = path.resolve(site, '.' + (url.pathname === '/' ? '/desktop.html' : url.pathname));
     if (!file.startsWith(site + path.sep)) return route.abort();
     try {
       await route.fulfill({ body: await readFile(file), contentType: types[path.extname(file)] || 'application/octet-stream' });
