@@ -30,11 +30,13 @@ class Duplex extends AudioWorkletProcessor {
   clear() {
     this.parts=[];
     this.total=this.response=null;
-    this.offset=this.sent=this.last=0;
+    this.offset=this.sent=this.last=this.sum=0;
   }
   report() {
+    const level=Math.min(1,Math.sqrt(this.sum/Math.max(1,this.sent-this.last))*5);
+    this.sum=0;
     this.last=this.sent;
-    this.port.postMessage({op:"played",response:this.response,samples:this.sent});
+    this.port.postMessage({op:"played",response:this.response,samples:this.sent,level});
     if (this.sent===this.total) this.clear();
   }
   process(inputs,outputs) {
@@ -55,6 +57,7 @@ class Duplex extends AudioWorkletProcessor {
       while (i<out.length && this.offset<head.length) out[i++]=head[this.offset++]/32768;
       if (this.offset===head.length) { this.offset=0; this.parts.shift(); }
     }
+    for (let j=0;j<i;j++) this.sum+=out[j]*out[j];
     this.sent+=i;
     if (i && (this.sent-this.last>=FRAME || !this.parts.length)) this.report();
     return true;

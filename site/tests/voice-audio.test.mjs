@@ -42,7 +42,8 @@ test("playback crosses packet boundaries, reports rendered positions and discard
   const out=node.tick();
   assert.ok(out.slice(0,32).every(v=>v===.5) && out.slice(32).every(v=>v===0));
   node.send({op:"drain",response:1,samples:160});
-  assert.deepEqual(node.events.at(-1),{op:"played",response:1,samples:160});
+  assert.deepEqual(node.events.at(-1),{op:"played",response:1,samples:160,level:0});
+  assert.equal(node.events[0].level,1);
   queue(2,600);
   node.send({op:"drain",response:2,samples:600});
   for(let i=0;i<4;i++) node.tick();

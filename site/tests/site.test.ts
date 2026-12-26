@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,12 +16,21 @@ describe("Open Interview website (DR 09-A/B, Agent Orb, dither waves, Blender 3D
     const buildOut = execFileSync("node", [path.join(siteRoot, "scripts", "build-site.mjs")], {
       encoding: "utf8",
     });
-    expect(buildOut).toContain("17 verified image assets");
-
     const manifestPath = path.join(siteRoot, "dist", "build-manifest.json");
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    expect(Object.keys(manifest.assets)).toHaveLength(17);
+    expect(buildOut).toContain(`${Object.keys(manifest.assets).length} verified files`);
+    for (const rel of [
+      "index.html", "desktop.html", "demo.html", "src/voice/studio.js", "src/voice/studio.css",
+      "src/voice/duplex.js", "public/voice/particles.wasm", "public/voice/crystal.webp",
+      "public/voice/signal.mp4", "public/voice/sans.woff2", "public/voice/mark.svg",
+    ]) {
+      const file = readFileSync(path.join(siteRoot, rel));
+      expect(manifest.assets[rel]).toEqual({
+        bytes: file.length,
+        sha256: createHash("sha256").update(file).digest("hex"),
+      });
+    }
   });
 
   it("ships all 6 headless Blender 3D stills, 6 360-degree turntables, 2 Rune UI themes, and 3 fofr archival posters", () => {
