@@ -2,7 +2,7 @@
 use crate::state::AppState;
 use oi_voice_core::VoiceMode;
 mod live;
-use live::LivePractice;
+pub(crate) use live::LivePractice;
 use std::{
     io::{BufRead, BufReader},
     os::windows::process::CommandExt,
@@ -133,7 +133,7 @@ impl AppState {
         Ok(())
     }
 
-    fn receive_speech(&mut self, line: &str) {
+    pub(crate) fn receive_speech(&mut self, line: &str) {
         if self.practice.live.is_some() && self.receive_live(line) {
             return;
         }

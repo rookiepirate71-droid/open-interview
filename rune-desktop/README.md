@@ -4,6 +4,8 @@ A zero-Electron, native GPU-rendered Rust desktop client for **Open Interview**,
 
 > **Existing sequential desktop path preserved:** `open-interview/apps/desktop` (Electron/Whisper–Ollama–Piper) remains untouched and regression-tested alongside this native Rune desktop workspace.
 
+For interactive Windows UI tests, speech replay, screenshots and CI assertions, see the [headless agent guide](HEADLESS.md).
+
 ## Workspace Layout
 
 ```
