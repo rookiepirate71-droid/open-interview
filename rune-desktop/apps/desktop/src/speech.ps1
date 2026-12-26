@@ -47,17 +47,21 @@ function Listen([int]$turn) {
 }
 
 try {
+    $setup = 'Windows Speech could not load. Check the English (US) speech pack.'
     Add-Type -AssemblyName System.Speech
     Add-Type -ReferencedAssemblies ([System.Speech.Recognition.SpeechRecognitionEngine].Assembly.Location) -TypeDefinition @'
 METER_SOURCE
 '@
+    $setup = 'Speech output could not start. Check your default playback device and installed voice.'
     $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
     $voice.Rate = [int]$env:OI_RATE
+    $setup = 'Speech recognition could not start. Check the English (US) speech pack.'
     $reader = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]'en-US')
     $reader.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
     $reader.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(850)
     $reader.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1200)
     [Meter]::Attach($reader)
+    $setup = $null
     $prompts = switch ($env:OI_MODE) {
         interview { 'Tell me about a problem you solved for a team. What did you do?'; 'What changed as a result, and how did you measure it?' }
         language { 'In English, describe a place you like to visit.'; 'How would you invite a friend to visit that place with you?' }
@@ -91,7 +95,12 @@ METER_SOURCE
     Speak feedback $feedback
     Publish 'Complete' $feedback
 } catch {
-    Publish 'Error' ($_.Exception.GetBaseException().Message -replace '[\r\n]+',' ')
+    $message = $_.Exception.GetBaseException().Message -replace '[\r\n]+',' '
+    if ($setup) {
+        [Console]::Error.WriteLine($message)
+        $message = $setup
+    }
+    Publish 'Error' $message
     exit 1
 } finally {
     if ($reader) { $reader.Dispose() }

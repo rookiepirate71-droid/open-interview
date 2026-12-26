@@ -4,9 +4,9 @@ $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $BinaryPath).Path
 $folder = Join-Path ([IO.Path]::GetTempPath()) ("Open Interview " + [guid]::NewGuid())
 New-Item -Type Directory -Path $folder | Out-Null
-Add-Type -AssemblyName System.Speech
-$voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
 try {
+    Add-Type -AssemblyName System.Speech
+    $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
     $turn = 0
     foreach ($answer in @('I saved my team two hours every week.', 'I checked the numbers every day.')) {
         $turn++
@@ -14,7 +14,9 @@ try {
         $voice.Speak($answer)
         $voice.SetOutputToNull()
     }
-} finally { $voice.Dispose() }
+} catch {
+    throw "Could not synthesize the test answers. Check the default playback device and Windows voice. $($_.Exception.GetBaseException().Message)"
+} finally { if ($voice) { $voice.Dispose() } }
 $log = Join-Path $folder 'events.txt'
 $process = Start-Process -FilePath $exe -ArgumentList '--voice-check', ('"' + $folder + '"') -RedirectStandardOutput $log -RedirectStandardError (Join-Path $folder 'errors.txt') -WindowStyle Hidden -PassThru
 $null = $process.Handle
