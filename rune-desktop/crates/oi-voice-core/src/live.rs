@@ -203,6 +203,10 @@ impl LiveInterview {
         true
     }
 
+    pub fn is_capturing(&self, epoch: u64) -> bool {
+        self.capturing && self.revision.epoch == epoch
+    }
+
     /// Hypotheses replace one another. Never append them to durable conversation
     /// history or repeatedly speak the same cue as the hypothesis grows.
     pub fn partial(&mut self, epoch: u64, text: &str) -> Option<String> {
@@ -215,7 +219,7 @@ impl LiveInterview {
     }
 
     fn react(&mut self, epoch: u64, text: &str, partial: bool) -> Option<String> {
-        if !self.capturing || epoch != self.revision.epoch || self.answered_inline {
+        if !self.is_capturing(epoch) || self.answered_inline {
             return None;
         }
         let words = text.trim().to_ascii_lowercase();
@@ -249,7 +253,7 @@ impl LiveInterview {
     }
 
     pub fn finish(&mut self, epoch: u64, text: &str) -> Option<Selection> {
-        if !self.capturing || self.revision.epoch != epoch {
+        if !self.is_capturing(epoch) {
             return None;
         }
         self.capturing = false;

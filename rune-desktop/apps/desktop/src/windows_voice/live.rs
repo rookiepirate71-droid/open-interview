@@ -172,14 +172,14 @@ impl AppState {
                 self.practice.prompt.clear();
                 self.practice.status = "Listening: Microphone active".into();
             }
-            "Partial" if epoch == live.engine.revision().epoch => {
+            "Partial" if live.engine.is_capturing(epoch) => {
                 self.practice.status =
                     format!("Listening: {}", text.chars().take(160).collect::<String>());
                 if let Some(reaction) = live.engine.partial(epoch, text) {
                     self.live_command(format!("{epoch}|{reaction}"));
                 }
             }
-            "Final" if epoch == live.engine.revision().epoch => {
+            "Final" if live.engine.is_capturing(epoch) => {
                 let cue = live.engine.final_cue(epoch, text);
                 let request = live.engine.finish(epoch, text);
                 self.practice.answers = live.engine.recent().iter().cloned().collect();
@@ -244,6 +244,12 @@ mod tests {
                 && outbound.contains("17 minutes")
                 && outbound.contains("rollback")
         );
+        state.receive_speech("Speaking|What was the impact?");
+        for late in ["Partial|2|Late hypothesis", "Final|2|Late result"] {
+            state.receive_speech(late);
+            assert_eq!(state.practice.status, "Speaking: What was the impact?");
+            assert!(audio.try_recv().is_err());
+        }
         assert_eq!(state.practice.answers.len(), 2);
         assert!(state.session.verification.can_score_final_answer().is_err());
         state.toggle_session();
