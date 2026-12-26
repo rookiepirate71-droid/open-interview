@@ -149,8 +149,15 @@ async function loadAccount() {
   $('#login').hidden = $('#docs').hidden = $('#results').hidden = true
   $('#logout').hidden = $('#history').hidden = false
   $('#account').textContent = account.email
+  if (pending && history.state?.reviewer && history.state.reviewer !== account.id) {
+    clearPending()
+    message('Account changed. Reopen the session from Rune to review it again.')
+  }
   $('#review').hidden = !pending
   if (pending) {
+    if (!history.state?.reviewer) {
+      history.replaceState({ ...history.state, reviewer: account.id }, '', location.pathname)
+    }
     const p = pending
     $('#summary').textContent = [modes[p.mode], date.format(p.ended), duration(p.seconds),
       amount(p.answers) + ' answers', amount(p.words) + ' words'].join(' · ')
@@ -195,11 +202,18 @@ $('#save').onclick = () => run(async () => {
   const result = await request(pending)
   if (!result) return
   clearPending()
-  const stats = await request()
-  if (stats) {
-    showStats(stats)
-    message(result.saved ? 'Session saved.' : 'This session is already in your history.')
+  const confirmation = result.saved ? 'Session saved.' : 'This session is already in your history.'
+  message(confirmation)
+  let stats
+  try {
+    stats = await request()
+  } catch {
+    message(confirmation + ' Could not refresh your history. Try again.', true)
+    $('#retry').hidden = false
+    return
   }
+  if (stats) showStats(stats)
+  else message(confirmation + ' ' + $('#status').textContent, true)
 })
 $('#dismiss').onclick = () => {
   clearPending()
