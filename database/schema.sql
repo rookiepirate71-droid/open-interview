@@ -17,6 +17,25 @@ CREATE TABLE IF NOT EXISTS open_interview.practice (
 -- A conflicting pre-existing table should roll back the migration.
 SELECT owner_id, ended, mode, seconds, answers, words FROM open_interview.practice LIMIT 0;
 
+-- A pre-existing table must support the API's ON CONFLICT (owner_id, ended).
+DO $$
+BEGIN
+    IF (
+        SELECT bool_and(indimmediate)
+        FROM pg_index
+        WHERE indrelid = 'open_interview.practice'::regclass
+          AND indisunique AND indisvalid AND indpred IS NULL AND indnkeyatts = 2
+          AND ARRAY(
+              SELECT attname FROM pg_attribute
+              WHERE attrelid = indrelid AND attnum IN (indkey[0], indkey[1])
+              ORDER BY attname
+          ) = ARRAY['ended', 'owner_id']::name[]
+    ) IS NOT TRUE THEN
+        RAISE EXCEPTION 'Expected a non-deferrable unique key on practice (owner_id, ended)';
+    END IF;
+END
+$$;
+
 -- Only the server-side table owner accesses this schema. Other roles get no policies.
 ALTER TABLE open_interview.practice ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON open_interview.practice FROM PUBLIC;
