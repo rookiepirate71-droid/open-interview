@@ -1,0 +1,277 @@
+import { bots, configure, instructions } from "./catalog.js";
+import { FRAME, RATE, Timing } from "./timing.js";
+
+export function encode(bytes) {
+  let raw = "";
+  for (let i=0; i<bytes.length; i+=16384) raw += String.fromCharCode(...bytes.subarray(i,i+16384));
+  return btoa(raw);
+}
+
+export function decode(s, max = RATE * 2) {
+  if (typeof s !== "string" || !s.length || s.length > 4*Math.ceil(max/3) || s.length%4 ||
+      !/^[a-zA-Z0-9+/]+={0,2}$/.test(s)) throw Error("Expected base64 PCM16");
+  const raw = atob(s);
+  if (raw.length % 2 || raw.length > max) throw Error("Invalid PCM16 size");
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+export function sessionConfig(c, id) {
+  const format = {type:"audio/pcm", rate:RATE};
+  return {
+    type:"realtime", output_modalities:["audio"], max_output_tokens:512,
+    audio: {
+      input: {format, turn_detection:null},
+      output: {format, voice:c.voices[id] ?? bots[id].voice, speed:c.speed},
+    },
+    instructions: instructions(c,id,null,[]),
+  };
+}
+
+export function connect(model, token) {
+  if (typeof token !== "string" || !/^ek_[\w.-]+$/.test(token)) throw Error("A short-lived Realtime key is required");
+  return new WebSocket("wss://api.openai.com/v1/realtime?model=" + encodeURIComponent(model),
+    ["realtime", "openai-insecure-api-key." + token]);
+}
+
+// The player acknowledges what was actually heard. The next bot never speaks over buffered audio.
+export class Room {
+  constructor(config, emit, { profile = {}, brief = null, socket = connect, onInput } = {}) {
+    this.c = configure(config);
+    this.emit = emit;
+    this.socket = socket;
+    this.profile = ["device", "paused"].includes(this.c.learning) ? profile : {};
+    this.onInput = onInput;
+    this.brief = brief;
+    this.timing = new Timing(this.c,this.profile[this.c.mode]?.timing);
+    this.peers = new Map();
+    this.queue = [];
+    this.phase = "idle";
+    this.muted = false;
+    this.serial = this.turn = this.samples = 0;
+  }
+  state() {
+    return {phase:this.phase, speaker:this.reply?.id ?? null, response:this.reply?.n ?? null,
+      turn:this.turn, muted:this.muted, waitMs:this.timing.pause, threshold:Math.round(this.timing.cutoff)};
+  }
+  transition(phase) {
+    this.phase = phase;
+    this.emit({event:"state", ...this.state()});
+  }
+  async start(key, consent) {
+    if (consent !== true) throw Error("Approve sending audio and the selected brief to OpenAI first");
+    if (this.phase !== "idle") throw Error("Start a new room");
+    this.abort = new AbortController();
+    this.watch(18000, "Timed out connecting to Realtime");
+    this.transition("connecting");
+    try {
+      await Promise.all(this.c.bots.map(async id => {
+        const token = await key(this.c.model,id,this.abort.signal);
+        if (this.phase !== "connecting") return;
+        const ws = this.socket(this.c.model,token);
+        this.peers.set(id,{ws,ready:false});
+        ws.onmessage = e => {
+          if (this.phase === "closed") return;
+          try {
+            if (typeof e.data !== "string" || e.data.length > 2_000_000) throw Error();
+            this.receive(id,JSON.parse(e.data));
+          } catch { this.close("Invalid or excessive audio from Realtime"); }
+        };
+        ws.onclose = ws.onerror = () => this.close("Realtime disconnected. Check model access and the connection.");
+      }));
+    } catch {
+      this.close("Could not open Realtime. Check your local key, model access and quota.");
+    }
+  }
+  watch(ms, message) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.close(message),ms);
+  }
+  close(error) {
+    if (this.phase === "closed") return;
+    this.phase = "closed";
+    clearTimeout(this.timer);
+    clearTimeout(this.limit);
+    this.abort?.abort();
+    for (const {ws} of this.peers.values()) {
+      ws.onmessage = ws.onclose = ws.onerror = null;
+      ws.close();
+    }
+    this.peers.clear();
+    this.timing.clear();
+    this.queue.length = 0;
+    this.brief = this.reply = null;
+    this.emit({event:"closed", ...(error ? {error} : {})});
+  }
+  send(id, message) {
+    const ws = this.peers.get(id)?.ws;
+    if (ws?.readyState !== 1 || ws.bufferedAmount > 2_000_000) {
+      this.close("Realtime connection stalled");
+      throw Error("Audio transport unavailable");
+    }
+    try { ws.send(JSON.stringify(message)); }
+    catch { this.close("Realtime connection lost"); throw Error("Audio transport unavailable"); }
+  }
+  all(message) {
+    for (const id of this.c.bots) this.send(id,message);
+  }
+  receive(id,e) {
+    const peer = this.peers.get(id);
+    if (e.type === "error") {
+      if (e.error?.code === "response_cancel_not_active") return;
+      this.close("Realtime rejected a request. Check voice, access and quota.");
+      return;
+    }
+    if (e.type === "session.created") {
+      this.send(id,{type:"session.update",session:sessionConfig(this.c,id)});
+      return;
+    }
+    if (e.type === "session.updated" && this.phase === "connecting") {
+      if (e.session?.audio?.input?.turn_detection !== null) return this.close("Provider turn control mismatch");
+      peer.ready = true;
+      if (this.c.bots.every(k => this.peers.get(k)?.ready)) {
+        clearTimeout(this.timer);
+        this.limit = setTimeout(() => this.close("Room time limit reached"), 15*60*1000);
+        this.transition("listening");
+      }
+      return;
+    }
+    const r = this.reply;
+    if (e.type === "response.created") {
+      if (!r || r.id !== id || e.response.metadata?.turn !== String(r.n)) {
+        this.send(id,{type:"response.cancel",response_id:e.response.id});
+        return;
+      }
+      r.remote = e.response.id;
+      return;
+    }
+    if (!r || r.done || r.id !== id || !r.remote || (e.response_id ?? e.response?.id) !== r.remote) return;
+    if (e.type === "response.output_audio.delta") {
+      const bytes = decode(e.delta, RATE*10);
+      if (r.size + bytes.length > RATE*2*40 || !e.item_id || (r.item && r.item !== e.item_id)) throw Error();
+      r.item = e.item_id;
+      r.size += bytes.length;
+      if (this.c.bots.length > 1) r.audio.push(bytes);
+      if (this.phase !== "speaking") this.transition("speaking");
+      this.emit({event:"audio",bot:id,response:r.n,pcm:e.delta});
+    } else if (e.type === "response.output_audio_transcript.done" && this.c.captions) {
+      this.emit({event:"caption",bot:id,response:r.n,text:e.transcript.slice(0,3000)});
+    } else if (e.type === "response.done") {
+      if (e.response.status !== "completed" || !r.size) return this.close("The model did not complete a spoken reply");
+      r.done = true;
+      this.watch(45000,"Playback did not finish");
+      this.emit({event:"drain",response:r.n,samples:r.size/2});
+    }
+  }
+  next() {
+    if (!this.queue.length) {
+      clearTimeout(this.timer);
+      this.transition("listening");
+      return;
+    }
+    const id = this.queue.shift();
+    this.reply = {id, n:++this.serial, size:0, heard:0, audio:[]};
+    this.transition("thinking");
+    this.watch(45000,"The voice model stopped responding");
+    this.send(id,{type:"response.create",response:{
+      output_modalities:["audio"], metadata:{turn:String(this.serial)},
+      instructions:instructions(this.c,id,this.brief,this.spoken),
+    }});
+  }
+  played(n,samples) {
+    const r = this.reply;
+    if (!r || r.n !== n) return;
+    if (!Number.isInteger(samples) || samples<r.heard || samples>r.size/2) throw Error("Invalid playback position");
+    r.heard = samples;
+    if (r.done && r.heard === r.size/2) {
+      this.share(r);
+      this.spoken.push(bots[r.id].name);
+      this.reply = null;
+      this.next();
+    }
+  }
+  share(r) {
+    if (!r.heard || this.c.bots.length === 1) return;
+    const data = new Uint8Array(r.heard*2);
+    let offset = 0;
+    for (const chunk of r.audio) {
+      const piece = chunk.subarray(0, data.length-offset);
+      data.set(piece,offset);
+      offset += piece.length;
+      if (offset === data.length) break;
+    }
+    const item = {type:"message",role:"user",content:[{type:"input_audio",audio:encode(data)}]};
+    for (const other of this.c.bots) if (other !== r.id) this.send(other,{type:"conversation.item.create",item});
+  }
+  interrupt() {
+    const r = this.reply;
+    if (!r) return;
+    this.reply = null;
+    this.queue.length = 0;
+    clearTimeout(this.timer);
+    if (r.remote && !r.done) this.send(r.id,{type:"response.cancel",response_id:r.remote});
+    if (r.item) this.send(r.id,{type:"conversation.item.truncate",item_id:r.item,content_index:0,
+      audio_end_ms:Math.floor(1000*r.heard/RATE)});
+    this.share(r);
+    this.timing.interrupted();
+    this.emit({event:"cut",response:r.n});
+    this.transition("listening");
+  }
+  mute(value) {
+    if (typeof value !== "boolean") throw Error("Mute requires a boolean");
+    this.muted = value;
+    this.timing.clear();
+    if (value && this.phase === "recording") {
+      this.samples = 0;
+      this.all({type:"input_audio_buffer.clear"});
+      this.transition("listening");
+    } else this.transition(this.phase);
+  }
+  begin() {
+    if (this.muted || !["listening","thinking","speaking"].includes(this.phase)) throw Error("Microphone unavailable");
+    if (this.reply && !this.c.bargeIn) throw Error("Wait or press interrupt");
+    this.interrupt();
+    this.samples = 0;
+    this.transition("recording");
+  }
+  frame(block) {
+    if (this.muted || this.phase === "closed" || this.phase === "connecting" || this.phase === "idle" ||
+        (this.reply && !this.c.bargeIn)) return;
+    if (this.c.turns === "manual") {
+      if (this.phase === "recording") this.append(block);
+    } else {
+      if (block.length !== FRAME) throw Error("Automatic mode needs 20 ms frames");
+      this.timing.push(block,this);
+    }
+  }
+  append(block) {
+    if (this.phase !== "recording" || this.muted || !(block instanceof Int16Array) || !block.length)
+      throw Error("No active audio input");
+    if (this.samples + block.length > RATE*30) {
+      this.mute(true);
+      throw Error("Turn exceeded 30 seconds. Unmute to try again.");
+    }
+    this.samples += block.length;
+    this.all({type:"input_audio_buffer.append",audio:encode(new Uint8Array(block.buffer,block.byteOffset,block.byteLength))});
+    this.onInput?.(block);
+  }
+  commit() {
+    if (this.phase !== "recording") throw Error("No active turn");
+    this.timing.clear();
+    if (this.samples < RATE/10) {
+      this.all({type:"input_audio_buffer.clear"});
+      this.transition("listening");
+      return;
+    }
+    this.all({type:"input_audio_buffer.commit"});
+    this.timing.finished();
+    if (this.timing.learn) {
+      const p = this.profile[this.c.mode] ??= {ratings:{}};
+      p.timing = {...this.timing.model};
+      this.emit({event:"learned",turns:p.timing.turns});
+    }
+    this.spoken = [];
+    this.queue = this.c.bots.map((_,i,a) => a[(i+this.turn)%a.length]);
+    this.turn++;
+    this.next();
+  }
+}
