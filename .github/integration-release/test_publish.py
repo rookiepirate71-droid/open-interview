@@ -396,6 +396,15 @@ class VerifyAndPublishTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Expected CI run on"):
             self._run_publish()
 
+    def test_run_name_can_include_only_the_verified_commit(self) -> None:
+        # The REST response for push run 52015973933 returned the rendered run-name.
+        self.fake.runs[RUN_ID] = make_run(name=f"{publish.CI_NAME} ({SHA_A})")
+        _, output = self._run_publish(preview=True)
+        self.assertEqual(json.loads(output)["target_commitish"], SHA_A)
+        self.fake.runs[RUN_ID] = make_run(name=f"{publish.CI_NAME} ({SHA_B})")
+        with self.assertRaisesRegex(ValueError, "Expected CI workflow name"):
+            self._run_publish(preview=True)
+
     def test_rejects_missing_or_failed_job(self) -> None:
         self.fake.jobs = make_jobs(["rust", "voice"])
         with self.assertRaisesRegex(ValueError, "missing required jobs"):
