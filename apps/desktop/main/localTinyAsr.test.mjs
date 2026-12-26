@@ -13,6 +13,12 @@ test('reject unsupported audio before starting a local worker', async () => {
   await assert.rejects(create({ sampleRateHz: 16000, frameSize: 0 }), /format/);
 });
 
+test('a cancelled startup never loads Tiny', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(create({ sampleRateHz: 16000, frameSize: 320 }, controller.signal), { name: 'AbortError' });
+});
+
 test('local Tiny recognizes synthetic speech and releases the worker on abort', {
   skip: !process.env.OI_TEST_TINY_ASR && 'Requires locally cached Tiny, faster-whisper and FFmpeg with flite',
   timeout: 45000,
@@ -25,9 +31,9 @@ test('local Tiny recognizes synthetic speech and releases the worker on abort', 
     '-f', 'f32le', '-ar', String(sampleRateHz), '-ac', '1', 'pipe:1',
   ]);
   assert.equal(status, 0);
-  const asr = await create({ sampleRateHz, frameSize });
-  t.after(() => asr.close());
   const controller = new AbortController();
+  const asr = await create({ sampleRateHz, frameSize }, controller.signal);
+  t.after(() => asr.close());
   const quiet = new Float32Array(frameSize);
   const send = frame => asr.onFrame(frame, controller.signal);
   for (let i = 0; i < 60; i++) assert.deepEqual(await send(quiet), []);

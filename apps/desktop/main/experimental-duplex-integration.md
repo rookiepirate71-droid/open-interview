@@ -32,7 +32,7 @@ flite source. The check uses synthetic audio without opening a microphone.
 
 ### ASR plugin contract
 
-The ES module exports `createAsr({sampleRateHz, frameSize})`, returning an object, or a promise for an object, with:
+The ES module exports `createAsr({sampleRateHz, frameSize}, signal)`. The optional second argument is the same abort signal passed to each frame. Listen during initialization to release a worker if the session closes before capture starts. Return an object, or a promise for an object, with:
 
 - `onFrame(frame, signal)`: an asynchronous function accepting a mono `Float32Array` of exactly `frameSize` samples and an `AbortSignal`, returning a promise of an array of up to 16 `{kind: "partial" | "final", text: string}` observations. Text is limited to 8,000 characters. The plugin must honor abort, avoid blocking the main event loop, and keep audio and text local. The gateway bounds the backlog and stops the preview on invalid output, overflow or failure.
 - `close()`: releases plugin resources. It is called during teardown; plugin code must cooperate with cancellation.

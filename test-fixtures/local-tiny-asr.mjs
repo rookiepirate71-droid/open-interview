@@ -4,7 +4,8 @@ import { endianness } from 'node:os';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-export async function createAsr({ sampleRateHz, frameSize }) {
+export async function createAsr({ sampleRateHz, frameSize }, signal) {
+  signal?.throwIfAborted();
   if (![16000, 24000, 48000].includes(sampleRateHz) || endianness() !== 'LE' ||
       !Number.isSafeInteger(frameSize) || frameSize < 1 || frameSize > 12000) {
     throw new Error('Unsupported Tiny audio format');
@@ -20,8 +21,8 @@ export async function createAsr({ sampleRateHz, frameSize }) {
   const output = createInterface({ input: child.stdout });
   const pending = [];
   let closed = false;
-  let signal;
   const timer = setTimeout(close, 9500);
+  signal?.addEventListener('abort', close, { once: true });
   function close() {
     if (closed) return;
     closed = true;
