@@ -28,6 +28,7 @@ jobs:
           sparse-checkout: |
             pkg/ui
             pkg/abi
+            pkg/verify
           persist-credentials: false
       - name: Test, lint, compile and replay the native client
         shell: pwsh

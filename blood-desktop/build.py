@@ -14,12 +14,14 @@ packages = ("abi", "ui/authority", "ui/doc", "ui/handoff", "ui/render_plan", "ui
 
 def prepare(source, work):
     # Work on private copies. Blood's compiler maintains a store in the workspace.
-    for pkg in ("abi", "ui"):
+    # Bloodshot's runtime-only snapshot omits UI tests and their verify package.
+    extra = ("verify",) if (source / "pkg/verify/package.blood").is_file() else ()
+    for pkg in ("abi", "ui", *extra):
         folder = source / "pkg" / pkg
         if not (folder / "package.blood").is_file():
             raise SystemExit(f"Missing Blood package at {folder}")
         shutil.copytree(folder, work / "pkg" / pkg)
-    members = [f'"pkg/{pkg}"' for pkg in packages] + ['"src"']
+    members = [f'"pkg/{pkg}"' for pkg in (*packages, *extra)] + ['"src"']
     (work / "workspace.blood").write_text(
         'Workspace { toolchain: "' + version + '", members: [' + ", ".join(members) + '] }\n',
         encoding="utf-8",
