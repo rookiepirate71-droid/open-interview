@@ -3,6 +3,7 @@ on:
   push:
     branches: [security/offline-prototype-review]
     paths:
+      - scripts/security/standard-user.ps1
       - .github/workflows/windows-review.yml
       - scripts/security/*windows.py
 permissions:
@@ -17,9 +18,5 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: scripts/security
-      - name: Record preinstalled Windows runtimes
-        working-directory: scripts/security
-        run: python -B -c "from fresh_windows import inventory; inventory()"
-      - name: Exercise verification with synthetic ZIPs
-        working-directory: scripts/security
-        run: python -B -m unittest -v test_verify_windows
+      - name: Check preinstalled runtimes and synthetic ZIPs as a standard user
+        run: ./scripts/security/standard-user.ps1

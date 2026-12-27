@@ -38,6 +38,8 @@ def inventory():
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $principal = [Security.Principal.WindowsPrincipal]::new($identity)
         Write-Output "Administrator $($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
+        if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
+            ($identity.Groups.Value -contains "S-1-5-32-544")) { throw "Standard user required" }
         foreach ($dll in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll','ucrtbase.dll') {
             $path = Join-Path "$env:SystemRoot\System32" $dll
             if (Test-Path -LiteralPath $path) {
