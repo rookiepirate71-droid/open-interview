@@ -1,4 +1,4 @@
-// Run against the console example. No installed app, microphone or network needed.
+// Run against the desktop with --agent or the console example.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -8,11 +8,13 @@ import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const exe = process.env.OI_AGENT_EXE ||
+const exe = process.env.OI_DESKTOP_EXE || process.env.OI_AGENT_EXE ||
   fileURLToPath(new URL('../../../target/debug/examples/oi-agent.exe', import.meta.url));
 
 async function run(t, ram, scenario, expectedExit = 0) {
-  const child = spawn(exe, ['--fixture-ram-mib', String(ram)], {
+  const args = ['--fixture-ram-mib', String(ram)];
+  if (process.env.OI_DESKTOP_EXE) args.unshift('--agent');
+  const child = spawn(exe, args, {
     windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
   });
   t.after(() => child.kill());

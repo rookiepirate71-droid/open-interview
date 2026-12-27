@@ -1,6 +1,15 @@
 # Drive the Windows desktop without a window
 
-`oi-agent.exe` is a console example for testing the native app. It creates a fresh Rune runtime with the desktop's Studio, profiles, settings, session state and live interview engine. It starts without an app handle. No microphone, speaker, account login, model server or cloud credentials are required.
+Use `open-interview-rune.exe --agent` with redirected input and output in the Windows preview. This starts an isolated Rune runtime with the desktop's Studio, profiles, settings, session state and live interview engine. No microphone, speaker, account login, model server or cloud credentials are required.
+
+From the extracted directory, check that the Studio is idle.
+
+```powershell
+'{"op":"expect","state":{"active":false,"answers":0}}' | .\open-interview-rune.exe --agent | Out-String
+if ($LASTEXITCODE) { throw 'Desktop agent check failed' }
+```
+
+Use `--agent` as the first argument. A controller should start the executable directly with pipes. The GUI build does not open a console. All example requests below work through those pipes or the standalone `oi-agent.exe` console example.
 
 ## First run
 
@@ -65,7 +74,7 @@ Use the normal detected RAM by default. `--fixture-ram-mib 16384` simulates a ma
 
 Use synthetic data. Replies, screenshots and any captured stdout may contain the text you supply. The app uses a new temporary profile directory and removes it on normal exit. Screenshots are kept. The driver permits selected local actions and excludes provider keys, model operations, downloads, browser handoff and remote sync. Replaying recognizer output exercises the native event handlers. Test physical input, Windows Speech and actual playback separately with the Windows voice check.
 
-Run the CLI integration checks with Node from `rune-desktop`. Set `OI_AGENT_EXE` if you use a different Cargo target directory or profile.
+Run the CLI integration checks with Node from `rune-desktop`. Set `OI_DESKTOP_EXE` to the full path of the packaged application to test `--agent`. Otherwise use `OI_AGENT_EXE` for the standalone example.
 
 ```powershell
 $env:OI_AGENT_EXE = $agent

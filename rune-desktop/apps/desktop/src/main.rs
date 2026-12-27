@@ -9,6 +9,8 @@
 
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod account;
+#[cfg(windows)]
+mod agent;
 mod library;
 #[cfg(any(windows, test))]
 mod live_selector;
@@ -151,7 +153,16 @@ fn maybe_handle_headless_cli() -> bool {
     false
 }
 
-fn main() {
+fn main() -> std::io::Result<std::process::ExitCode> {
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some("--agent") {
+        return agent::run(std::env::args().skip(2).collect());
+    }
+    launch();
+    Ok(std::process::ExitCode::SUCCESS)
+}
+
+fn launch() {
     #[cfg(windows)]
     if let Some(folder) = parse_cli_flag(&std::env::args().collect::<Vec<_>>(), "--voice-check") {
         if let Err(e) = windows_voice::check(std::path::Path::new(&folder)) {
