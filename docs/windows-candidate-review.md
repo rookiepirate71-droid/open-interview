@@ -66,3 +66,18 @@ release the worker and microphone, and clear/relaunch leaves no synthetic answer
 Check fixture-only WAV writes separately in an isolated test folder. Record speech,
 physical device, GUI and agent results separately. Remove the portable folder and
 inventory remaining profile files. Withhold signoff for missing evidence or failures.
+
+### Paired Actions check
+
+On a separate fresh Windows runner, use the preinstalled Python and PowerShell.
+After authenticating the private transfer, run
+`python scripts/security/fresh_windows.py stage SOURCE_SHA BUILD_RUN_ID` with the
+full reviewed integration SHA and producing run ID. Supply the paired measurements
+and exact two ZIPs in their original stage layout. Check both printed archive and
+member digests against the producing run independently. Never upload plaintext
+candidates, private keys or decrypted evidence to a public repository.
+
+This records runner image, administrator status and installed System32 runtime
+versions before checking both ZIPs and launching --version and --agent. A hosted
+runner can mask missing dependencies. It has development tools and network access
+and does not replicate a clean consumer device. The manual checks above still apply.

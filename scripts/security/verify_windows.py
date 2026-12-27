@@ -85,6 +85,9 @@ def smoke(client, payload):
         env = {k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "USERPROFILE",
                                          "APPDATA", "LOCALAPPDATA", "WINDIR")}
         env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+        version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
+                                 capture_output=True, check=True)
+        require(version.stdout.startswith(f"open-interview-{client} ".encode()), "wrong product")
         result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
                                 input=b"".join(json.dumps(r).encode() + b"\n" for r in requests),
                                 capture_output=True, check=True)
