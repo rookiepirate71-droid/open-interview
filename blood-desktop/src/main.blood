@@ -1,0 +1,60 @@
+namespace interview
+
+priv extern service Speech {
+    fn start(mode: u64, rate: i64, fixture: [u8]) -> u64 = "oi_voice_start"
+    fn line(mut dst: [u8]) -> u64 = "oi_voice_line"
+    fn stop() -> u64 = "oi_voice_stop"
+    fn pause() -> u64 = "oi_voice_pause"
+}
+
+priv fn pump(mut s: Room, epoch: u64, diagnostic: bool) needs { Speech, std.sys.Stdio } {
+    let dst = Vec.filled<u8>(32768, 0u8)
+    for _ in 0..64u64 {
+        let n = Speech.line(mut dst.items.slice_mut(0, dst.len()))
+        if n == 0 { break }
+        if n > dst.len() { fail_session(mut s); break }
+        let line = std.text.from_utf8_slice(dst.view_of()[0..n]) ?? ""
+        if diagnostic {
+            std.sys.Stdio.write_out("$line\n") catch {
+                std.sys.IoError { .. } => { fail_session(mut s); return }
+            }
+        }
+        receive(mut s, epoch, line)
+        if !active(s) { break }
+    }
+}
+
+priv fn check_voice(folder: str) -> u8 needs { std.sys.Stdio, Speech } {
+    if folder.is_empty() || Speech.start(0, 0, folder) == 0 { return 1u8 }
+    defer { let _ = Speech.stop() }
+    let s = Room { phase: .Starting }
+    for _ in 0..8000u64 {
+        pump(mut s, 0, true)
+        if !active(s) { return if s.phase == .Complete { 0u8 } else { 1u8 } }
+        let _ = Speech.pause()
+    }
+    1u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Speech, ui.WindowHost } {
+        let args = std.os.args()
+        if args.contains("--voice-check") {
+            if args.len() != 2 || args[0] != "--voice-check" { return 2u8 }
+            return check_voice(args[1])
+        }
+        if args.len() == 1 && args[0] == "--version" {
+            std.sys.Stdio.write_out("open-interview-blood 0.1.0-preview (windows-x64)\n") catch { std.sys.IoError { .. } => return 1u8 }
+            return 0u8
+        }
+        if args.len() == 1 && args[0] == "--replay" {
+            let state = Room {}
+            replay(mut state)
+            if state.phase != .Complete || state.answers.len() != 2 { return 1u8 }
+            std.sys.Stdio.write_out("Complete|2\n") catch { std.sys.IoError { .. } => return 1u8 }
+            return 0u8
+        }
+        defer { let _ = Speech.stop() }
+        run_window(args.contains("--headless-render") || args.contains("--headless-daemon"), args.contains("--sample"))
+    }
+}

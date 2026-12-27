@@ -1,0 +1,37 @@
+name: Blood desktop
+
+on:
+  pull_request:
+    paths:
+      - 'blood-desktop/**'
+      - 'rune-desktop/apps/desktop/src/speech.ps1'
+      - 'rune-desktop/apps/desktop/src/meter.cs'
+      - '.github/workflows/blood-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Blood on Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: anomalyco/blood
+          ref: f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+          path: .blood-source
+          sparse-checkout: |
+            pkg/ui
+            pkg/abi
+          persist-credentials: false
+      - name: Test, lint, compile and replay the native client
+        shell: pwsh
+        run: ./blood-desktop/build-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/.blood-source"
+      - name: Verify two synthetic spoken answers through Windows Speech
+        shell: powershell
+        run: ./rune-desktop/apps/desktop/scripts/test-windows.ps1 -BinaryPath ./blood-desktop/target/open-interview-blood.exe
