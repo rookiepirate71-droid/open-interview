@@ -1,0 +1,5 @@
+Package {
+    name: "captions"
+    version: "0.1.0"
+    entry: "captions.main"
+}
