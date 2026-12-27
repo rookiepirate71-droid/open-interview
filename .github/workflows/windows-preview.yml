@@ -1,0 +1,72 @@
+name: Paired Windows preview
+on:
+  push:
+    branches: [rc/windows-desktops]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      SOURCE: dcde6ea74c4e4f24ee10be5d96e6faec9ae72a42
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/desktop
+          path: harness
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+          path: src
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: anomalyco/blood
+          ref: f3fc22cb0beab5bef698feaf274a7d472deb61af
+          path: compiler
+          sparse-checkout: |
+            pkg/ui
+            pkg/abi
+            pkg/verify
+          persist-credentials: false
+      - name: Build Rune and stage Windows x64
+        working-directory: src/rune-desktop
+        run: |
+          New-Item -ItemType Directory ../../stage
+          rustc -Vv
+          clang --version
+          cargo build --locked --release -p open-interview-rune
+          if ($LASTEXITCODE) { throw 'Rune build failed' }
+          ./apps/desktop/scripts/package-windows.ps1 -BinaryPath target/release/open-interview-rune.exe -OutDir ../../stage/rune -Version 0.2.1-windows.4-rc.dcde6ea
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 635795496e09835de59be4ea99ff904831c175f6
+          path: packaging
+          sparse-checkout: blood-desktop
+          persist-credentials: false
+      - name: Build, package and smoke test Blood
+        run: |
+          foreach ($file in 'package-windows.ps1','package_windows.py','preview.txt','Blood-LICENSE.txt') {
+            Copy-Item "packaging/blood-desktop/$file" src/blood-desktop/
+          }
+          ./src/blood-desktop/package-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/compiler"
+          Copy-Item src/blood-desktop/target/preview stage/blood -Recurse
+      - name: Validate archives and run paired measurements
+        run: python harness/experiments/desktop/windows.py
+      - name: Seal private evidence for the preview reviewer
+        if: always()
+        run: |
+          tar -cf evidence.tar stage
+          if ($LASTEXITCODE) { throw 'Missing evidence' }
+          openssl cms -encrypt -binary -aes-256-cbc -in evidence.tar -outform DER -out evidence.cms harness/experiments/desktop/recipient.pem
+          if ($LASTEXITCODE) { throw 'Encryption failed' }
+          Get-FileHash evidence.cms | Format-List
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: sealed-preview
+          path: evidence.cms
+          if-no-files-found: error
+          retention-days: 3
