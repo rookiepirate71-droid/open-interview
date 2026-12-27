@@ -7,6 +7,7 @@ on:
       - 'voice/**'
     paths:
       - 'blood-desktop/**'
+      - 'experiments/desktop/dictation.ps1'
       - 'rune-desktop/apps/desktop/src/speech.ps1'
       - 'rune-desktop/apps/desktop/src/meter.cs'
       - 'rune-desktop/apps/desktop/scripts/test-windows.ps1'
@@ -36,6 +37,10 @@ jobs:
           persist-credentials: false
       - name: Check archive contents and deterministic metadata
         run: python blood-desktop/test_package_windows.py
+      - name: Compare synthetic dictation with and without the preceding prompt
+        shell: powershell
+        timeout-minutes: 3
+        run: ./experiments/desktop/dictation.ps1
       - name: Build, package and verify replay, agent controls and synthetic Windows speech
         shell: pwsh
         run: ./blood-desktop/package-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/.blood-source"
