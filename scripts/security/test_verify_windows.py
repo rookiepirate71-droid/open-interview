@@ -72,3 +72,34 @@ class WindowsReview(unittest.TestCase):
     def test_duplicate_manifest(self):
         with self.assertRaises(ValueError):
             manifest(["0" * 64 + "  WINDOWS.md"] * 2)
+
+
+class PairedReview(unittest.TestCase):
+    def test_stage(self):
+        from contextlib import redirect_stdout
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from fresh_windows import inspect_stage
+
+        with TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            report = {"source": "a" * 40, "run": "123", "archives": {}}
+            for client in ("rune", "blood"):
+                files = fixture(client)
+                if client == "blood":
+                    files["README.txt"] = b"Requires VCRUNTIME140.dll"
+                archive = pack(files)
+                (root / client).mkdir()
+                (root / client / "candidate.zip").write_bytes(archive)
+                report["archives"][client] = dict(archive="candidate.zip", bytes=len(archive),
+                                                   sha256=digest(archive), payload=hashes(files))
+            (root / "measurements.json").write_text(json.dumps(report))
+            self.assertEqual(set(inspect_stage(root, "a" * 40, "123")), {"blood", "rune"})
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                inspect_stage(root, "a" * 40, "124")
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                inspect_stage(root, "b" * 40, "123")
+            (root / "blood" / "candidate.zip").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "metadata"):
+                inspect_stage(root, "a" * 40, "123")
