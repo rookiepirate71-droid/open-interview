@@ -28,3 +28,55 @@ Record OS, CPU, RAM, tool versions, source commits, fixture, build flags, run co
 Change one bottleneck at a time. Rerun the same checks against the original and the candidate. Keep a change only if it improves a measured cost without breaking the voice or privacy checks. A faster build does not establish a faster conversation. List unavailable features alongside the measurements and retain the baseline when the comparison is inconclusive.
 
 Ship parallel previews with distinct filenames, a commit reference and SHA-256 checksums. Do not redirect the stable updater. The [source prereleases](../.github/workflows/integration-release.yml) remain independent of desktop downloads.
+
+## Independent inference gates
+
+On an offline Windows x64 test account with English (US) recognition and a default
+Windows voice, run from the repository root with Python 3.10+ and both extracted
+binaries. Keep the test machine free of personal profiles and credentials. Record
+the source revisions, machine, speech pack and build options alongside the JSONL.
+
+```powershell
+python scripts/desktop_inference.py --rune .\rune\open-interview-rune.exe --blood .\blood\open-interview-blood.exe --runs 5 > inference.jsonl
+if ($LASTEXITCODE) { throw 'Inspect failed inference gates' }
+```
+
+* **replay** drives both packaged agents with injected speech. Require ordered
+  replies, an inactive session after stop, rejection of a late answer, recovery
+  from worker error, two answers, completion and clear. The deliberate rejection
+  makes exit 1 mandatory. No speech engine or model runs here.
+* **corrupt** supplies an invalid second WAV. Require one answer, an error,
+  failure exit and no completion or feedback file. **voice** then starts fresh
+  processes using identical synthesized answers. Require all words (allow 2/two,
+  case and punctuation), the verification question, matching spoken and completed
+  feedback events, and recognizable audio in all three output files. Recognition
+  of output audio checks intelligibility only at the nonempty transcript level.
+  These paths exercise Windows Speech and scripted branching. Neither runs an LLM.
+* Require every row including warmup to pass. Keep failures visible. Per-case
+  summaries exclude warmup and failed samples. Timings cover process creation
+  through exit, excluding fixture generation and output re-recognition. Rune
+  buffers speech events until worker exit. Do not use stdout arrival for turn
+  latency. Compare only equivalent passing runs. No speed threshold is assumed.
+
+The runner uses disposable directories and reports hashes, counts, timings and
+failure codes. This does not prove absence of egress, retained OS state or orphan
+workers. Verify those separately with OS tracing on the isolated machine.
+Other modes, UI interaction, physical devices and stale events during a new
+session remain separate gates. Run `python scripts/test_desktop_inference.py`
+on any platform to test the validator against synthetic replies.
+
+### Rune live selector
+
+With a trusted, offline, already loaded Ollama model on loopback port 11434,
+set `OI_QA_MODEL` to the installed tag. From `rune-desktop` run
+
+```powershell
+cargo test --locked -p open-interview-rune --bin open-interview-rune installed_model_selects_a_probe -- --ignored --nocapture
+```
+
+Require one executed test. Check the local server's loaded model and generation
+activity independently. Record model digest and hardware. The test times metadata
+and generation together, requires a valid label and one grounded follow-up, and
+rejects reuse of the turn. It cannot authenticate a server or judge whether the
+label was optimal. The ordinary selector test uses a mock HTTP listener. Blood
+has no equivalent model selector in this revision.
