@@ -167,22 +167,7 @@ with the original tools. Even GCC linking an FTLC XRDP object produced a file mi
 a pinned per-target opt-in, a tested clean fallback and repeatable whole-build savings
 on each supported host before changing any defaults.
 
-## Reproducing the decision and rolling back
-
-For Linux x64 with AVX2 and BMI2, use a disposable directory and verify the
-[upstream hashes](https://github.com/rysana-os/ftlc/blob/9100b970363dee285913c3fffadda33a41986435/checksums.txt).
-Avoid the installer’s moving latest version in CI.
-
-```sh
-curl -fsSL --proto '=https' https://rysana.com/ftlc/releases/0.4.25/ftlc-x64-linux -o ftlc &&
-echo 'e25c9f0607bf5edcc5347b7ca9f64c051edff881c563bbd8755e0c52fa835160  ftlc' | sha256sum -c - &&
-chmod +x ftlc && compiler="$PWD/ftlc"
-```
-
-Run experimental builds offline with no credentials. The [license](https://github.com/rysana-os/ftlc/blob/0.4.25/LICENSE)
-includes an MIT runtime exception. Review bundled notices before distributing the compiler.
-Keep objects private. FTLC can embed sources and absolute paths. In the XRDP test a GCC
-link of the FTLC object produced a library without the required `pipewire__module_init` symbol.
+## WebAssembly cross-compiler check
 
 For [#31](https://github.com/rookiepirate71-droid/open-interview/pull/31), the source at
 `8f0e7e89` matches the solver now in `cde2bee`. Follow the [cross build instructions](https://github.com/rysana-os/ftlc/blob/0.4.25/docs/build.md)
@@ -194,7 +179,4 @@ Without both it ignored `--no-entry` and required main. Keep Clang.
 The active voice workflow discovers the shipped physics test. Providing a candidate adds
 a second test. A malformed candidate must fail while the shipped test passes. The Rune CI
 template runs the GCC control after workspace tests, without a timing gate or FTLC download.
-It requires Python 3.11+ and the Cargo crate cache. Discard the experiment directory and
-shell, then rebuild with the normal toolchain and fresh caches. Never mix candidate objects
-with release builds. Reconsider one target at a time after repeatable clean and incremental
-end-to-end gains, consumer tests, size and runtime checks, and a tested compiler-absent path.
+It requires Python 3.11+ and the Cargo crate cache.
