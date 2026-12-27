@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [[example]]
 name = "oi-agent"
-path = "src/agent.rs"
+path = "src/agent_example.rs"
 
 [dependencies]
 serde.workspace = true

@@ -1,46 +1,13 @@
-//! Console-only Cargo example. Reuse the desktop views and speech events without a window.
-#![allow(
-    dead_code,
-    reason = "The example shares desktop modules but never starts background services."
-)]
-
-#[cfg(windows)]
-mod account;
-#[cfg(windows)]
-mod library;
-#[cfg(windows)]
-mod live_selector;
-#[cfg(windows)]
-mod opening;
-#[cfg(windows)]
-mod orb;
-#[cfg(windows)]
-mod state;
-#[cfg(windows)]
-mod views;
-#[cfg(windows)]
-mod windows_voice;
-
-#[cfg(not(windows))]
-fn main() {
-    eprintln!("oi-agent requires the Windows desktop speech adapter.");
-    std::process::exit(2)
-}
-
-#[cfg(windows)]
-const WINDOW_SIZE: (f32, f32) = (1160.0, 760.0);
-
-#[cfg(windows)]
-fn main() -> std::io::Result<std::process::ExitCode> {
+//! The packaged --agent entry point and console example share this isolated driver.
+pub fn run(args: Vec<String>) -> std::io::Result<std::process::ExitCode> {
     use std::{env, fs, process};
-    let args: Vec<_> = env::args().skip(1).collect();
     let ram = match args.as_slice() {
         [] => None,
         [flag, n] if flag == "--fixture-ram-mib" => n.parse::<u64>().ok(),
         _ => None,
     };
     if !args.is_empty() && ram.is_none() {
-        eprintln!("usage: oi-agent [--fixture-ram-mib N] < requests.jsonl");
+        eprintln!("usage: open-interview-rune --agent [--fixture-ram-mib N] < requests.jsonl");
         return Ok(process::ExitCode::from(2));
     }
     // Never open a previous run's vault, even after an interrupted test.
@@ -51,7 +18,6 @@ fn main() -> std::io::Result<std::process::ExitCode> {
     outcome
 }
 
-#[cfg(windows)]
 mod driver {
     use crate::{
         WINDOW_SIZE,
