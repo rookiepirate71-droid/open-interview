@@ -75,6 +75,8 @@ Regenerate the posters with `python3 site/scripts/render_readme_posters.py`. The
 
 For voice and privacy work in Replicas, see the [development guide](docs/replicas.md) for workspace setup, automatic Rust checks, and how to rerun a failing test.
 
+See [native compiler decisions and checks](docs/native-builds.md) before changing a build toolchain.
+
 Install Rust with `rustup`, then run the app directly from the Rust workspace.
 
 ```bash

@@ -56,6 +56,9 @@ jobs:
       - name: Run all workspace & Rune headless Runtime tests
         run: cargo test --workspace --locked
 
+      - name: Verify portable native baseline without FTLC (timings informational)
+        run: python3 scripts/benchmark-native.py --rounds 2
+
       - name: Build desktop binary & smoke headless scenes
         run: |
           cargo build -p open-interview-rune --profile release-quick --locked
