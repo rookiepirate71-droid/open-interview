@@ -2,8 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-test("deterministic particle physics remain bounded and react to volume",async()=>{
-  const binary=readFileSync(process.env.OI_PARTICLE_CANDIDATE || new URL("../public/voice/particles.wasm",import.meta.url));
+const shipped = new URL("../public/voice/particles.wasm", import.meta.url);
+const candidate = process.env.OI_PARTICLE_CANDIDATE;
+
+test("shipped particle physics remain bounded and react to volume", () => checkPhysics(shipped));
+if (candidate) {
+  test("candidate satisfies the same particle contract", () => checkPhysics(candidate));
+}
+
+async function checkPhysics(path) {
+  const binary = readFileSync(path);
   const module=await WebAssembly.compile(binary);
   assert.deepEqual(WebAssembly.Module.imports(module),[{module:"math",name:"sin",kind:"function"}]);
   const instance=await WebAssembly.instantiate(module,{math:{sin:Math.sin}});
@@ -27,4 +35,4 @@ test("deterministic particle physics remain bounded and react to volume",async()
   assert.ok(view.every(Number.isFinite));
   assert.ok(radius()<1);
   assert.equal(view.buffer,memory.buffer);
-});
+}
