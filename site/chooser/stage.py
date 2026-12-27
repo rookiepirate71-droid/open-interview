@@ -16,7 +16,7 @@ REPO = "https://github.com/rookiepirate71-droid/voice2voice"
 
 def download(name, candidate):
     if candidate is None:
-        return "New build pending verification"
+        return "Download on hold"
     url = candidate["url"]
     if candidate["verified"] is not True or not re.fullmatch(
         re.escape(REPO) + r"/releases/download/[\w-][\w.-]*/[\w-][\w.-]*\.zip", url
@@ -35,7 +35,7 @@ def measurement(row):
         type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in values
     ):
         raise ValueError("Expected two verified nonnegative measurements")
-    if not all(row[key].strip() for key in ("metric", "unit", "method", "source")):
+    if not all(row[key].strip() for key in ("metric", "unit", "method")):
         raise ValueError("Missing benchmark context")
 
     from matplotlib.figure import Figure
@@ -56,7 +56,7 @@ def measurement(row):
         f'<figure><strong>{escape(row["metric"])}</strong>'
         f'<img alt="" src="data:image/png;base64,{image}">'
         f'<figcaption>Rune {values[0]} {unit} · Blood {values[1]} {unit}</figcaption>'
-        f'<p>{escape(row["method"])} — {escape(row["source"])}</p></figure>'
+        f'<p>{escape(row["method"])}</p></figure>'
     )
 
 
@@ -69,13 +69,18 @@ def stage(root):
         raise ValueError("Pages homepage changed. Review before staging.")
     data = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
     cards = Template((HERE / "chooser.html").read_text(encoding="utf-8")).substitute(
+        evidence=f'{REPO}/actions/runs/{int(data["run"])}',
+        hashes="".join(f"<p>{name} ZIP <code>{escape(data['archives'][name])}</code></p>"
+                       for name in ("Rune", "Blood")),
         Rune=download("Rune", data["Rune"]),
         Blood=download("Blood", data["Blood"]),
         comparison="".join(map(measurement, data["measurements"])) or
         "<p>No matched results yet. A fair comparison needs both builds to run "
         "the same task on the same hardware.</p>",
     )
-    html = index.read_text(encoding="utf-8")
+    html = index.read_text(encoding="utf-8").replace(
+        "https://github.com/rookiepirate71-droid/open-interview", REPO
+    )
     start = html.index("<small", html.index('<section id="install">'))
     end = html.index('<div class="actions">', start)
     css = (HERE / "chooser.css").read_text(encoding="utf-8")

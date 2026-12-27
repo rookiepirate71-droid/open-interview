@@ -42,3 +42,23 @@
 #chooser article > div { max-width: 100% }
 #chooser > a { margin-top: .6rem }
 #chooser figcaption { text-transform: none; font-size: 1rem; letter-spacing: normal }
+#chooser .warning {
+  background: #fff1cf;
+  border-left: .3rem solid #98621a;
+  padding: 1rem 1.25rem;
+}
+#chooser .charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+#chooser figure { background: white; border-radius: 1rem; padding: 1.25rem }
+#chooser figure img { margin: .75rem 0 }
+#chooser figcaption { padding: 0; color: var(--ink); display: block }
+#install #chooser figure p { margin-bottom: 0 }
+#chooser details { margin: 1rem 0 }
+#chooser summary { cursor: pointer; padding: .75rem 0 }
+@media (max-width: 48rem) {
+  #chooser .charts { grid-template-columns: minmax(0, 1fr) }
+}

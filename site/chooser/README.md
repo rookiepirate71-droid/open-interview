@@ -12,7 +12,7 @@ From the repository root with Python 3.12, uv and Chrome installed, use a new di
 git fetch origin gh-pages
 preview=$(mktemp -d)
 git worktree add --detach "$preview" origin/gh-pages
-python3 site/chooser/stage.py "$preview"
+uv run --with matplotlib==3.11.2 python site/chooser/stage.py "$preview"
 git -C "$preview" diff --check
 git -C "$preview" diff --stat
 uv run --with matplotlib==3.11.2 --with playwright==1.66.1 python site/chooser/check.py "$preview"
@@ -29,11 +29,13 @@ without credentials, checks its SHA-256 against the approved artifact and tests 
 and launch. Then supply url (versioned repository release asset), sha256 (lowercase hex)
 and verified (true). The generator checks format and attestation, not network availability.
 
-For each matched pair in measurements supply metric, unit, numeric Rune and Blood,
-method (workload, statistic, timing boundary, sample count, hardware and OS),
-source (public evidence identifier and both build IDs) and verified (true).
-Follow [the comparison protocol](../../docs/desktop-comparison.md). Omit unmatched rows.
-Run stage.py with the same Matplotlib environment as check.py when populated.
+Reproduce the initial snapshot with `python3 site/chooser/import_run.py results.json manifest.html`
+and compare stdout with data.json. Keep both private inputs outside the tree.
+The importer checks the archive manifest, executable identities, speech failures and
+summary statistics. It excludes speech timings. The strict test failed on the second
+answer in every measured attempt for both apps. Routing success does not establish
+recognition accuracy. Review the warning, run link, hardware and build IDs in chooser.html
+when changing runs. Follow [the comparison protocol](../../docs/desktop-comparison.md).
 Charts use a zero baseline with exact values in HTML.
 
 ## Publication and rollback

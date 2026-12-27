@@ -37,6 +37,14 @@ with sync_playwright() as pw:
     page.evaluate("document.fonts.ready")
     cards = page.locator("#chooser article")
     assert cards.count() == 2
+    assert not page.locator('a[href*="rookiepirate71-droid/open-interview"]').count()
+    assert page.locator("#chooser figure img").count() == 4
+    assert "Both apps failed" in page.locator("#chooser .warning").inner_text()
+    assert page.locator("#chooser figure img").evaluate_all("imgs => imgs.every(i => i.naturalWidth > 0)")
+    page.locator("#chooser summary").focus()
+    page.keyboard.press("Enter")
+    assert page.locator("#chooser details[open] code").count() == 2
+    page.keyboard.press("Enter")
     assert page.locator('#install a[href*="/releases/download/"]').count() >= 4
     for width in (320, 390, 768, 1280):
         page.set_viewport_size({"width": width, "height": 1000})
@@ -44,7 +52,10 @@ with sync_playwright() as pw:
         aligned = cards.first.bounding_box()["y"] == cards.last.bounding_box()["y"]
         assert aligned == (width >= 768)
         if width in (390, 1280):
-            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"chooser-{width}.png")
+            page.evaluate("document.activeElement.blur()")
+            page.set_viewport_size({"width": width, "height": 3000})
+            page.locator("#chooser").evaluate("e => e.scrollIntoView({behavior: 'instant'})")
+            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"measured-{width}.png")
     page.locator('a[href="#legacy"]').focus()
     page.keyboard.press("Enter")
     assert page.locator("#legacy:focus").count()

@@ -23,7 +23,14 @@
     </article>
   </div>
   <a href="#legacy">Earlier Rune downloads ↓</a>
-  <h3>Performance comparison</h3>
-  $comparison
+  <h3>Windows test results</h3>
+  <div class="warning"><strong>Both apps failed the speech check.</strong>
+    Each missed the second answer in all five strict recognition tests. These charts measure files and background processes. They cannot tell you how quickly either app responds in a live interview.</div>
+  <div class="charts">$comparison</div>
+  <details><summary>Test setup and ZIP checksums</summary>
+    <p>Windows Server 2025 x64 runner · build 26100 · Xeon Platinum 8573C · 4 logical CPUs · 16 GiB RAM. We alternated apps after a warm-up pair and measured 20 fresh headless processes per app. Percentiles use nearest rank. The separate speech tests used synthetic audio.</p>
+    <p>Source dcde6ea · Blood packaging f7c332a · harness 7cd55e2. <a href="$evidence">Windows run 52125277196 ↗</a></p>
+    $hashes
+  </details>
 </div>
 <h3 id="legacy" tabindex="-1">Earlier Rune downloads · Windows and Linux x64</h3>
