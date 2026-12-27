@@ -20,22 +20,39 @@ priv fn render(speaker: str, text: str, start: u64, width: u64) -> str {
     output
 }
 
-priv fn interview() -> str {
-    let question = render("Interviewer", "How did you test the change?", 0, 18)
-    let answer = render("Candidate", "I checked keyboard navigation first.", 3000, 18)
+priv fn interview(width: u64) -> str {
+    let question = render("Interviewer", "How did you test the change?", 0, width)
+    let answer = render("Candidate", "I checked keyboard navigation first.", 3000, width)
     "$question$answer"
 }
 
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(interview())?
+    std.sys.Stdio.write_out(interview(18))?
+}
+
+priv fn checked_size(width: u64) -> u64 {
+    let actual = interview(width)
+    let expected = if width == 18 {
+        "Interviewer, 0 to 1600 ms. How did you test\nInterviewer, 1600 to 2400 ms. the change?\nCandidate, 3000 to 4200 ms. I checked keyboard\nCandidate, 4200 to 5000 ms. navigation first.\n"
+    } else {
+        "Interviewer, 0 to 2400 ms. How did you test the change?\nCandidate, 3000 to 4200 ms. I checked keyboard\nCandidate, 4200 to 5000 ms. navigation first.\n"
+    }
+    assert actual == expected
+    actual.len
 }
 
 pub fn bench_interview(mut b: std.perf.Bencher) -> u64 {
     let bytes: u64 = 0
+    let width: u64 = 18
     while b.step() {
-        bytes = bytes.wrapping_add(interview().len)
+        bytes = bytes.wrapping_add(checked_size(width.black_box()))
+        width = if width == 18 { 28 } else { 18 }
     }
-    bytes
+    bytes.black_box()
+}
+
+test "benchmark checks both layouts" {
+    assert checked_size(18) > checked_size(28)
 }
 
 test "wrap at word boundaries" {

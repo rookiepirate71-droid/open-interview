@@ -27,7 +27,9 @@ navigation commands only. No transcript input or storage.
 
 Press Enter to advance. Type **p** to go back, **r** to hear or read the
 current cue again, or **q** to exit, then press Enter. At either boundary
-the reader identifies the boundary and repeats the cue. EOF also exits.
+the reader explains what to do next. Invalid input also leaves the position
+unchanged. Command letters are silent in the terminal to avoid echoing
+them into the next announcement. EOF also exits.
 For quieter terminal review, use the complete output from `./captions`
 with your usual screen reader's review commands.
 
@@ -49,10 +51,13 @@ changes manually. The path-filtered GitHub workflow runs the same scripts.
 
 Run `.toolchain/blood bench --samples 15` to measure both turns together.
 On a Linux x86-64 workspace with Intel Xeon 6975P-C and Clang 19, Blood
-0.0.25 (-O3) reported **525.8 ns median, 529.2 ns p95, 2.0 MiB peak RSS**.
-Each iteration consumes the formatted byte count for 11 words in four cues.
-This measures local formatting, excluding startup, printing and assistive
-technology. Repeat on your CPU before drawing performance conclusions.
+0.0.25 (-O3) reported **549.8 ns median, 554.7 ns p95, 2.0 MiB peak RSS**.
+Each iteration alternates the width between 18 and 28 through a black box,
+formats both turns, checks every byte against the corresponding four- or
+three-cue fixture and accumulates the output length. This includes validation
+and excludes startup, terminal I/O and speech. As a negative control in a
+scratch copy, changing the wide fixture's 2400 ms to 2401 made the optimized
+benchmark fail in `checked_size`. Repeat on your CPU before comparing runs.
 
 ## Platform and accessibility evidence
 
@@ -71,8 +76,24 @@ disables AT-SPI by default. This CLI relies on the terminal's accessibility
 support. The site's [Bloodshot animation](../../site/scripts/signal.blood)
 draws panels and provides no caption or assistive technology integration.
 
-Before considering integration, test with Orca, VoiceOver and NVDA in their
-respective terminals. Verify that each step announces one complete cue,
-repeat works without changing position, and quit returns to the shell.
-Record terminal and reader versions and any missed or duplicate speech.
-No screen reader, Windows speech or device checks have been performed.
+## Linux speech log check
+
+Orca 46.1 with GTK VTE 0.76.0 on Ubuntu 24.04 was exercised in a private
+Xvfb and D-Bus session. Speech Dispatcher stalled on a blank terminal line,
+so the check used Orca's debug speech output with synthesis disabled.
+To repeat, start Orca with `--debug-file` in a disposable session, focus
+a VTE terminal, launch `./review.sh` with Enter and inspect only
+`SPEECH OUTPUT` entries. Use synthetic material. Orca debug logs may
+capture other applications and keystrokes.
+
+Send p, x, Enter, r, Enter, Enter, Enter, q (confirm each letter with Enter).
+The original reader echoed commands and replayed cues after errors. After
+the fix Orca logged first-cue help, unknown-command help, cue 2 twice
+(including the requested repeat), cues 3 and 4, last-cue help and
+“Review ended.” Orca also announced Return. No cue followed either boundary
+warning or the invalid command.
+
+This checks announcements requested by Orca using XTest keyboard events.
+Listen for interruptions, pronunciation and pacing with actual synthesis
+before integration. VoiceOver, NVDA, Windows speech and devices remain
+untested.
