@@ -1,0 +1,107 @@
+namespace interview
+
+@derive(Copy, Eq)
+priv enum Phase { Idle, Starting, Speaking, Listening, Complete, Stopped, Failed }
+
+priv struct Room {
+    phase: Phase = .Idle
+    mode: u64 = 0
+    rate: i64 = 0
+    epoch: u64 = 0
+    prompt: str = ""
+    answers: Vec<str> = []
+    level: u64 = 0
+    preview: bool = false
+}
+
+priv fn active(s: Room) -> bool {
+    s.phase == .Starting || s.phase == .Speaking || s.phase == .Listening
+}
+
+priv fn reset(mut s: Room, phase: Phase) {
+    s.epoch += 1
+    s.phase = phase
+    s.prompt = ""
+    s.answers.clear()
+    s.level = 0
+}
+
+priv fn fail_session(mut s: Room) {
+    s.phase = .Failed
+    s.level = 0
+}
+
+priv fn receive(mut s: Room, epoch: u64, line: str) {
+    if !active(s) || s.epoch != epoch { return }
+    let div = line.find("|") ?? return
+    let tag = line[0..div]
+    let value = line[div + 1..line.len]
+    if tag == "Input" || tag == "Output" {
+        let n = std.num.parse_u64(value) ?? 0u64
+        s.level = std.num.min(n, 100u64)
+        return
+    }
+    s.level = 0
+    if tag == "Speaking" {
+        s.prompt = value.clone()
+        s.phase = .Speaking
+    } else if tag == "Listening" {
+        s.phase = .Listening
+    } else if tag == "Answer" && s.phase == .Listening && value.len > 0 && s.answers.len() < 2 {
+        s.answers.push(value.clone())
+        s.phase = .Starting
+    } else if tag == "Complete" && s.answers.len() == 2 && value.len > 0 {
+        s.prompt = value.clone()
+        s.phase = .Complete
+    } else if tag == "Error" || tag == "Complete" {
+        fail_session(mut s)
+    }
+}
+
+priv fn replay(mut s: Room) {
+    reset(mut s, .Starting)
+    let epoch = s.epoch
+    for line in ["Speaking|Tell me about a problem you solved.", "Listening|1",
+                 "Answer|I saved my team two hours every week.", "Speaking|How did you verify the result?",
+                 "Listening|2", "Answer|I checked the numbers every day.",
+                 "Speaking|Check the transcript.", "Complete|Check the transcript and connect your action to the result."] {
+        receive(mut s, epoch, line)
+    }
+}
+
+test "two spoken answers complete a session" {
+    let s = Room { phase: .Starting }
+    for line in ["Speaking|First", "Listening|1", "Answer|Two hours", "Answer|Duplicate", "Speaking|Next",
+                 "Listening|2", "Answer|I checked daily", "Speaking|Summary", "Complete|Feedback"] {
+        receive(mut s, 0, line)
+    }
+    assert s.phase == .Complete && s.answers.len() == 2
+    assert s.answers[1] == "I checked daily" && s.prompt == "Feedback"
+    receive(mut s, 0, "Answer|Late")
+    assert s.answers.len() == 2
+    reset(mut s, .Idle)
+    assert s.answers.is_empty() && s.prompt.is_empty()
+}
+
+test "stop and restart discard stale speech" {
+    let s = Room { phase: .Listening }
+    reset(mut s, .Stopped)
+    receive(mut s, 0, "Speaking|Old")
+    assert s.prompt.is_empty() && !active(s)
+    reset(mut s, .Starting)
+    receive(mut s, 0, "Error|Old")
+    assert s.phase == .Starting
+    receive(mut s, 2, "Error|Microphone missing")
+    assert s.phase == .Failed && !active(s)
+}
+
+test "invalid commands and incomplete sessions" {
+    let s = Room { phase: .Starting }
+    receive(mut s, 0, "invalid")
+    receive(mut s, 0, "Output|123")
+    assert s.level == 100
+    receive(mut s, 0, "Answer|Too early")
+    assert s.answers.is_empty()
+    receive(mut s, 0, "Complete|Unexpected")
+    assert s.phase == .Failed
+}
