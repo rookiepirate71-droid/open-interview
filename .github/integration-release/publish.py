@@ -6,6 +6,7 @@ Uses only the Python standard library, git, and gh.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import os
 import re
@@ -150,6 +151,30 @@ def _workflow_runs_for_sha(sha: str) -> list[dict]:
     return [run for page in pages for run in page.get("workflow_runs", [])]
 
 
+def _other_target_replay(run: dict, sha: str, ci_run: dict) -> bool:
+    # GitHub records the dispatch ref tip as head_sha. voice.yml names the
+    # actual checkout from inputs.sha and verifies it in every job.
+    workflow_id = ci_run.get("workflow_id")
+    title = run.get("display_title")
+    if not isinstance(title, str):
+        return False
+    match = re.fullmatch(rf"{re.escape(CI_NAME)} \(({SHA_RE.pattern})\)", title)
+    return bool(
+        match and match[1] != sha
+        and type(workflow_id) is int and workflow_id > 0
+        and type(run.get("workflow_id")) is int and run["workflow_id"] == workflow_id
+        and type(run.get("id")) is int and run["id"] > 0 and run["id"] != ci_run["id"]
+        and run.get("event") == "workflow_dispatch"
+        and run.get("path") == CI_PATH
+        and run.get("name") in (CI_NAME, title)
+        and run.get("head_branch") == BRANCH
+        and run.get("head_sha") == sha
+        and (run.get("repository") or {}).get("full_name") == REPO
+        and (run.get("head_repository") or {}).get("full_name") == REPO
+        and run.get("check_suite_id") != ci_run.get("check_suite_id")
+    )
+
+
 def _verify_other_check_runs(
     sha: str,
     ci_run: dict,
@@ -166,10 +191,18 @@ def _verify_other_check_runs(
     superseded_suite_ids: set[int] = set()
     ci_event = ci_run.get("event")
     ci_run_num = int(ci_run["id"])
-    for wr in _workflow_runs_for_sha(sha):
+    runs = _workflow_runs_for_sha(sha)
+    suite_counts = Counter(run.get("check_suite_id") for run in runs)
+    replay_suites: set[int] = set()
+    for wr in runs:
         suite_id = wr.get("check_suite_id")
         if suite_id is None:
             continue
+        if (
+            type(suite_id) is int and suite_id > 0 and suite_counts[suite_id] == 1
+            and _other_target_replay(wr, sha, ci_run)
+        ):
+            replay_suites.add(suite_id)
         if wr.get("path") == SELF_PATH:
             self_suite_ids.add(int(suite_id))
         elif (
@@ -187,6 +220,11 @@ def _verify_other_check_runs(
         if app_slug == CLOUDFLARE_APP_SLUG:
             continue
         suite_id = (cr.get("check_suite") or {}).get("id")
+        if (
+            app_slug == "github-actions" and type(suite_id) is int
+            and suite_id in replay_suites and cr.get("head_sha") == sha
+        ):
+            continue
         if suite_id is not None and int(suite_id) in self_suite_ids:
             continue
         if suite_id is not None and int(suite_id) in superseded_suite_ids:
