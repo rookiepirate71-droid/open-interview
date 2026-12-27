@@ -1,5 +1,7 @@
 # Open Interview · integration handoff
 
+For compiler changes, start with the [native build guide for contributors and agents](docs/native-builds.md).
+
 ## Voice rooms · 26 December 2026
 
 The voice room stack starts at [239446c](https://github.com/rookiepirate71-droid/open-interview/commit/239446cabf5b9b7345b320849f9a40f1262c1a20) on `qualia/duplex-live-integration-20261202`. A clean checkout contains 34 commits beyond the earlier `41360c4` snapshot. The default head includes the live corrections, cancellation, hardware checks, headless driver, audio replay and Windows diagnostics from PRs #2–6, #8 and #13–20. Some arrived through nested merges.
