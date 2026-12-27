@@ -33,9 +33,42 @@ jobs:
             pkg/abi
             pkg/verify
           persist-credentials: false
-      - name: Test the native client, headless controls and replay
+      - name: Build, package and verify replay, agent controls and synthetic Windows speech
         shell: pwsh
-        run: ./blood-desktop/build-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/.blood-source"
-      - name: Verify two synthetic spoken answers through Windows Speech
-        shell: powershell
-        run: ./rune-desktop/apps/desktop/scripts/test-windows.ps1 -BinaryPath ./blood-desktop/target/open-interview-blood.exe
+        run: ./blood-desktop/package-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/.blood-source"
+      - name: Encrypt one-off review candidate
+        shell: bash
+        run: |
+          cat > recipient.pem <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEBTCCAm2gAwIBAgIURV7suxxo4EOSIZ8+vM0MR6BwX6YwDQYJKoZIhvcNAQEL
+          BQAwEjEQMA4GA1UEAwwHcHJldmlldzAeFw0yNjEyMjcxNDQxMTJaFw0yNjEyMzAx
+          NDQxMTJaMBIxEDAOBgNVBAMMB3ByZXZpZXcwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQCmJGM5Iq8GeRTJDQ6MFCgEJ/gDlt/wOyCo3xRWcZvrgPiyZDDc
+          osAgqKUjfOa1gls1D6vkvJtQFdOPAE3JTiMy7/jRx5qVQsTclQZJJCszW8rB6XLM
+          nLzfOlwpxDwUGbh4WJrkHvLE6rxKwUEWeFRD00QxfirQMmnQ9eJ/1J33DRFAkei5
+          ah9f8a0iOphGCwdQ8QDXy6QRK/llCyFFL1X4uTBk9FydCVCJaMp0QQE7+kbk5YDk
+          ip/9pndi16bvaAsDanMZFh1l93GqUqDB1AJ/ToEqgkRrucz6Fhue8cLon7reOXgh
+          EUcwii3/lGISNq/iiF6StC07S+7AYQ2LmmlxqyWqgypiWb2elWzom2hGHV6GR5ML
+          mcLg2dKnkiDgNL9xMaAMaPQvb5XHikVaXfymR5Or9thXxEsXV6iui1/AQ/yXVQIB
+          bZVcEV53YPlXPYD/L5TUc623mezMJKiHS7u4AIIJEGFDu0ZMyVcC+vmQIVYs1Ry8
+          O/j8K91101PyyzkCAwEAAaNTMFEwHQYDVR0OBBYEFNNpJRG23dFTcpE5wXKlM9Zi
+          gRD0MB8GA1UdIwQYMBaAFNNpJRG23dFTcpE5wXKlM9ZigRD0MA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBACkMNvZSJzqfGd6HBwvYXyfohnrtLwEZ
+          /hSLvvCL0quN2vO8XjdEHJL6/GHN6KQ8pJvf75x0vClxHyKt680axpg0g9TSLqoI
+          pRPW44VOniw8TTxjqU925z3PRXkgIutjkO3gmm4L1CPvzGlGK34UOi34KjQxm1+p
+          PoczOb1Eq7x9d4N303D4gMl1/rRU9FZo8N23ZBuWr8a/TFbyMEBVqyWs+n4Pwszw
+          AbBq/+03L1p8yKo2sKv2kSUhNHZRhKQfVd7ICqClaq29dyGumH+cNhgcqVTnuKAr
+          NDZXlvrIZYxQd4Krfgo+ug2xCqgLIkclXQGX/NCU8293n0rz+25W8cXp0G7MJR4v
+          CxNIm4Jbl1Zi4NDrDroMd7lkiwUvAaYvoEhYYAGm03Ms/+paD8zfuofoSMj8DRtj
+          qqcXzCZP01G3UGR7YbBUrPjyl7xqV4igxDhvTxEq29w37z53cNY6k5eSgj1pla+M
+          f4hR8W2m1rFqVF4GNdemf1siMU+4kErPeA==
+          -----END CERTIFICATE-----
+          PEM
+          openssl cms -encrypt -binary -aes-256-cbc -in blood-desktop/target/preview/open-interview-blood-windows-x64.zip -outform DER -out preview.cms recipient.pem
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-preview
+          path: preview.cms
+          retention-days: 1
+          if-no-files-found: error

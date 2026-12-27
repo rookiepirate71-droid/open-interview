@@ -1,0 +1,18 @@
+Open Interview - Blood desktop | Windows x64 | unsigned private preview
+
+Extract the ZIP before starting open-interview-blood.exe. Windows PowerShell
+5.1, System.Speech, an installed Windows voice and recognizer, audio output
+and microphone access are needed for live speech. Use synthetic answers.
+
+Offline check in PowerShell (no microphone needed)
+    .\open-interview-blood.exe --replay | Out-String
+Expected output is Complete|2.
+
+Manual device check
+Open the app, select Interview, start a session and confirm audible prompts.
+Speak two invented answers. Check the captions and completion, then clear
+the transcript. Start again and stop early. Confirm listening stops.
+
+This desktop uses Blood 0.0.23 runtime and packages from
+https://github.com/anomalyco/blood/tree/f3fc22cb0beab5bef698feaf274a7d472deb61af
+See Blood-LICENSE.txt for the upstream notice.
