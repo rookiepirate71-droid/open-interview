@@ -1,0 +1,95 @@
+namespace interview
+
+// This driver can change local state and replay worker messages. It has no Speech capability.
+@derive(std.Json)
+@std.Json(tag: "op", rename_all: "snake_case", deny_unknown_fields)
+priv enum Request {
+    State
+    Click { key: str }
+    Speech { line: str }
+}
+
+@derive(std.Json)
+priv struct Snapshot {
+    mode: str
+    rate: i64
+    active: bool
+    locked: bool
+    answers: u64
+    status: str
+    level: u64
+    prompt: str
+}
+
+@derive(std.Json)
+priv struct Reply {
+    n: u64
+    ok: bool
+    state: Snapshot
+}
+
+priv fn mode_id(i: u64) -> str {
+    match i {
+        0 => "interview"
+        1 => "language"
+        2 => "social_skills"
+        3 => "study"
+        4 => "speech_practice"
+        _ => "free_conversation"
+    }
+}
+
+priv fn click(mut s: Room, key: str) -> bool {
+    match key {
+        "toggle-session" => return update(mut s, if active(s) { Action.Stop } else { Action.Start })
+        "clear-transcript" => return update(mut s, .Clear)
+        "speed--2" => return update(mut s, .Rate(-2 - s.rate))
+        "speed-0" => return update(mut s, .Rate(0 - s.rate))
+        "speed-2" => return update(mut s, .Rate(2 - s.rate))
+        _ => {}
+    }
+    for i in 0..6u64 {
+        if key == "mode-${mode_id(i)}" { return update(mut s, .Select(i)) }
+    }
+    false
+}
+
+priv fn request(mut s: Room, line: str) -> bool {
+    let req = std.json.decode<Request>(line) ?? return false
+    match req {
+        .State => true
+        .Click { key } => click(mut s, key)
+        .Speech { line: event } => {
+            if !active(s) || event.contains("\n") || event.contains("\r") { return false }
+            let div = event.find("|") ?? return false
+            let tag = event[0..div]
+            for kind in ["Speaking", "Listening", "Answer", "Input", "Output", "Complete", "Error"] {
+                if tag == kind {
+                    receive(mut s, s.epoch, event)
+                    return true
+                }
+            }
+            false
+        }
+    }
+}
+
+priv fn agent() -> u8 needs { std.sys.Stdio } {
+    let input = std.io.StdinLineReader.new(std.io.Options { max_line_bytes: 16384u64 })
+    let s = Room {}
+    let exit = 0u8
+    loop {
+        let n = input.line()
+        let line = input.next_line() ?? return 1u8
+        let data = line ?? break
+        let ok = request(mut s, data)
+        if !ok { exit = 1u8 }
+        let state = Snapshot {
+            mode: mode_id(s.mode), rate: s.rate, active: active(s), locked: active(s) || !s.answers.is_empty()
+            answers: s.answers.len(), status: status(s), level: s.level, prompt: s.prompt.clone()
+        }
+        let out = std.json.encode(Reply { n, ok, state })
+        std.sys.Stdio.write_out("$out\n") catch { std.sys.IoError { .. } => return 1u8 }
+    }
+    exit
+}
