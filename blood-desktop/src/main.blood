@@ -8,12 +8,12 @@ priv extern service Speech {
 }
 
 priv fn pump(mut s: Room, epoch: u64, diagnostic: bool) needs { Speech, std.sys.Stdio } {
-    let dst = Vec.filled<u8>(32768, 0u8)
+    if s.read_buffer.is_empty() { s.read_buffer = Vec.filled<u8>(32768, 0u8) }
     for _ in 0..64u64 {
-        let n = Speech.line(mut dst.items.slice_mut(0, dst.len()))
+        let n = Speech.line(mut s.read_buffer.items.slice_mut(0, s.read_buffer.len()))
         if n == 0 { break }
-        if n > dst.len() { fail_session(mut s); break }
-        let line = std.text.from_utf8_slice(dst.view_of()[0..n]) ?? ""
+        if n > s.read_buffer.len() { fail_session(mut s); break }
+        let line = std.text.from_utf8_slice(s.read_buffer.view_of()[0..n]) ?? ""
         if diagnostic {
             std.sys.Stdio.write_out("$line\n") catch {
                 std.sys.IoError { .. } => { fail_session(mut s); return }
