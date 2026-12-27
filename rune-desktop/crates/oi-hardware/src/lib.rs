@@ -128,8 +128,23 @@ pub struct ModelRecommendation {
     pub admission: AdmissionLimits,
 }
 
+fn probe_tools() -> ToolAvailability {
+    ToolAvailability {
+        ollama: command_exists("ollama"),
+        python3: command_exists("python3"),
+        piper: command_exists("piper"),
+        ffmpeg: command_exists("ffmpeg"),
+        git: command_exists("git"),
+        voice_server_reachable: tcp_port_open("127.0.0.1:8765"),
+        ollama_server_reachable: tcp_port_open("127.0.0.1:11434"),
+    }
+}
+
 /// Probes the current local machine without requiring elevated privileges.
 pub fn probe_local_hardware(install_dir: &Path) -> HardwareProfile {
+    // Overlap the loopback timeouts with Windows' PowerShell capacity query.
+    #[cfg(windows)]
+    let worker = std::thread::Builder::new().spawn(probe_tools);
     let os = std::env::consts::OS.to_string();
     let arch = std::env::consts::ARCH.to_string();
     let cpu_cores = std::thread::available_parallelism()
@@ -145,15 +160,15 @@ pub fn probe_local_hardware(install_dir: &Path) -> HardwareProfile {
     let disk_free_gib = detect_disk_free_gib(install_dir);
     let gpu = detect_gpu(&os, &arch, ram_total_mib);
 
-    let tools = ToolAvailability {
-        ollama: command_exists("ollama"),
-        python3: command_exists("python3"),
-        piper: command_exists("piper"),
-        ffmpeg: command_exists("ffmpeg"),
-        git: command_exists("git"),
-        voice_server_reachable: tcp_port_open("127.0.0.1:8765"),
-        ollama_server_reachable: tcp_port_open("127.0.0.1:11434"),
+    #[cfg(windows)]
+    let tools = match worker {
+        Ok(job) => job
+            .join()
+            .unwrap_or_else(|err| std::panic::resume_unwind(err)),
+        Err(_) => probe_tools(),
     };
+    #[cfg(not(windows))]
+    let tools = probe_tools();
 
     HardwareProfile {
         os,
