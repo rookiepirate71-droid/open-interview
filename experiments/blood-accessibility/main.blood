@@ -1,0 +1,29 @@
+namespace captions
+
+priv fn render(speaker: str, text: str, start: u64, width: u64) -> str {
+    let output = ""
+    let line = ""
+    let from = start
+    let until = start
+    for word in text.split(" ") {
+        if word.len == 0 { continue }
+        if line.len > 0 && line.len + 1 + word.len > width {
+            output = "${output}$speaker, $from to $until ms. $line\n"
+            line = ""
+            from = until
+        }
+        line = if line.len == 0 { word.clone() } else { "$line $word" }
+        until += 400
+    }
+    if line.len > 0 { output = "${output}$speaker, $from to $until ms. $line\n" }
+    output
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(render("Interviewer", "How did you test the change?", 0, 18))?
+    std.sys.Stdio.write_out(render("Candidate", "I checked keyboard navigation first.", 3000, 18))?
+}
+
+test "wrap at word boundaries" {
+    assert render("A", "one two three", 0, 7) == "A, 0 to 800 ms. one two\nA, 800 to 1200 ms. three\n"
+}
