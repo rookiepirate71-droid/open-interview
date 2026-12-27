@@ -1,4 +1,4 @@
-//! Reactive application state for the Open Interview Rune desktop application.
+//! Reactive application state for the Voice2Voice Rune desktop application.
 
 use oi_hardware::{HardwareProfile, ModelRecommendation, probe_local_hardware, recommend_config};
 use oi_installer::{

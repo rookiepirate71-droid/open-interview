@@ -1,4 +1,4 @@
-//! Open Interview (Rune) — native GPU-rendered Rust desktop application.
+//! Voice2Voice (Rune) — native GPU-rendered Rust desktop application.
 //!
 //! Run interactively:
 //!   cargo run -p open-interview-rune
@@ -226,7 +226,7 @@ fn launch() {
             }),
         ],
         ..AppSpec::new(
-            "Open Interview",
+            "Voice2Voice / Rune",
             WINDOW_SIZE,
             || AppState::new(None),
             root_view,
