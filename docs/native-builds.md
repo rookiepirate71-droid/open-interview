@@ -139,3 +139,30 @@ workspace and headless replay passed with the existing compiler. GitHub's Linux 
 covers the voice and vault crates. The full Linux workspace, installers, physical devices and
 cross-platform FTLC releases still need separate qualification before a switch. Keep release
 toolchains unchanged.
+
+## Verification and rollback
+
+The Linux CI control builds the locked Rust dependency before reading its cached crate.
+It uses GCC without a candidate and checks three inputs, including binary data. Times are
+informational. The voice job exercises the shipped particle module. A candidate failure
+must stay visible. Rerun without the candidate in a clean shell to confirm the baseline.
+
+For the Linux x64 evaluation, compare the [release digest](https://github.com/rysana-os/ftlc/blob/0.4.25/checksums.txt)
+before granting execute permission in a disposable environment.
+
+```sh
+curl -fsSL --proto '=https' https://rysana.com/ftlc/releases/0.4.25/ftlc-x64-linux -o ftlc &&
+echo 'e25c9f0607bf5edcc5347b7ca9f64c051edff881c563bbd8755e0c52fa835160  ftlc' | sha256sum -c - &&
+chmod 700 ftlc && compiler="$PWD/ftlc"
+```
+
+Keep the compiler outside the checkout. Use a network-disabled sandbox without credentials
+for execution. The [MIT license and runtime exception](https://github.com/rysana-os/ftlc/blob/0.4.25/LICENSE)
+cover this evaluation. Review notices before redistributing tooling. FTLC objects can embed
+source and paths. Never upload them or share caches with normal builds.
+
+Exit the disposable shell and discard its output directories. Rebuild from clean sources
+with the original tools. Even GCC linking an FTLC XRDP object produced a file missing
+`pipewire__module_init`. Never reuse partial outputs for fallback. A future adoption needs
+a pinned per-target opt-in, a tested clean fallback and repeatable whole-build savings
+on each supported host before changing any defaults.
