@@ -10,7 +10,10 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('response',lambda r:errors.append(r.url) if r.status>=400 else None)
     assert page.goto(base).ok
-    assert page.locator('header a[href="docs/"]').count()==1
+    assert page.locator('header a[href$="/docs/"]').count()==1
+    page.wait_for_selector('#modes button')
+    assert page.locator('#modes button').count()==8
+    assert page.goto(urljoin(base,"desktop.html")).ok
     assert page.locator('#install a[href$="windows.3-x64.zip"]').count()==1
     root=urljoin(base,"docs/")
     assert page.goto(root).ok
