@@ -57,7 +57,7 @@ export async function artboard(browser, width, height, scale = 1) {
         ctx.stroke();
       });
       ctx.restore();
-      type("Open Interview", x + 48, y, 29, color, "DM", 650);
+      type("Voice2Voice", x + 48, y, 29, color, "DM", 650);
     }
     async function load(src) {
       const img = new Image();

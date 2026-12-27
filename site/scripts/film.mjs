@@ -30,7 +30,7 @@ try {
       [300, "YOU", ["The moment I", "check my phone,", "I lose ten minutes."], 75],
       [408, "MIRA   /   COACH", ["There.", "That’s your", "opening line."], 87],
       [480, "YOU   /   SECOND TAKE", ["I lose ten minutes", "every time I check", "the weather.", "So I built a lamp."], 71],
-      [588, "OPEN INTERVIEW", ["Talk it", "through."], 139],
+      [588, "VOICE2VOICE", ["Talk it", "through."], 139],
     ];
     const ease = t => 1 - Math.pow(1 - Math.max(0, Math.min(t, 1)), 3);
     function circle(x, y, r) {
