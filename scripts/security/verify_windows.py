@@ -1,0 +1,119 @@
+"""Offline x64 desktop ZIP preflight. See docs/windows-candidate-review.md."""
+
+import argparse
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tempfile
+import zipfile
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def manifest(lines):
+    files = {}
+    for line in lines:
+        match = re.fullmatch(r"([0-9a-fA-F]{64})  (\S+)", line)
+        require(match and match[2] not in files, "invalid or duplicate manifest entry")
+        files[match[2]] = match[1].lower()
+    return files
+
+
+def verify(client, archive, expected, files):
+    require(digest(archive) == expected.lower(), "archive SHA-256 mismatch")
+    exe = f"open-interview-{client}.exe"
+    if client == "rune":
+        require(set(files) == {exe, "WINDOWS.md", "MediaPipe-LICENSE.txt"}, "unexpected Rune layout")
+    else:
+        require(exe in files and set(files) <= {exe, "WINDOWS.md", "README.md", "LICENSE.txt"},
+                "unexpected Blood layout")
+
+    payload = {}
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        require(not bundle.comment, "unexpected ZIP comment")
+        for entry in bundle.infolist():
+            name = entry.orig_filename
+            require(name == entry.filename and name in files and name not in payload,
+                    "unexpected or duplicate ZIP member")
+            mode = entry.external_attr >> 16
+            require(stat.S_IFMT(mode) in (0, stat.S_IFREG) and not mode & 0o7022
+                    and not entry.external_attr & 0x410 and not entry.flag_bits & 1
+                    and not entry.comment, "unsafe ZIP attributes")
+            limit = (256 if name == exe else 2) * 1024**2
+            require(0 < entry.file_size <= limit, "unexpected member size")
+            data = bundle.read(entry)
+            require(digest(data) == files[name], "member SHA-256 mismatch")
+            if name == exe:
+                offset = int.from_bytes(data[60:64], "little")
+                require(data.startswith(b"MZ") and 64 <= offset <= len(data) - 94
+                        and data[offset:offset+6] == b"PE\0\0\x64\x86"
+                        and data[offset+24:offset+26] == b"\x0b\x02"
+                        and data[offset+92:offset+94] == b"\x02\0",
+                        "expected x64 PE32+ GUI header")
+            else:
+                require("\0" not in data.decode("utf-8"), "unexpected binary document")
+            payload[name] = data
+    require(payload.keys() == files.keys(), "missing ZIP member")
+    return payload
+
+
+def smoke(client, payload):
+    require(os.name == "nt", "launch requires a clean Windows host")
+    requests = [{"op": "state"}, {"op": "click", "key": "toggle-session"},
+                {"op": "speech", "line": "Listening|1"},
+                {"op": "speech", "line": "Answer|Synthetic response"},
+                {"op": "speech", "line": "Listening|2"},
+                {"op": "speech", "line": "Answer|Synthetic follow-up"},
+                {"op": "speech", "line": "Complete|Done"},
+                {"op": "click", "key": "clear-transcript"}]
+    with tempfile.TemporaryDirectory(prefix="Desktop review ") as folder:
+        for name, data in payload.items():
+            (Path(folder) / name).write_bytes(data)
+        exe = Path(folder) / f"open-interview-{client}.exe"
+        env = {k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "USERPROFILE",
+                                         "APPDATA", "LOCALAPPDATA", "WINDIR")}
+        env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+        result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
+                                input=b"".join(json.dumps(r).encode() + b"\n" for r in requests),
+                                capture_output=True, check=True)
+        replies = [json.loads(line) for line in result.stdout.splitlines()]
+        require(len(replies) == len(requests), "unexpected reply count")
+        for n, reply in enumerate(replies, 1):
+            require(reply["n"] == n and reply["ok"] is True, "agent rejected step")
+        states = [reply["state"] for reply in replies]
+        require(states[0]["active"] is False and states[0]["answers"] == 0
+                and states[1]["active"] is True and states[-2]["active"] is False
+                and states[-2]["answers"] == 2 and states[-1]["answers"] == 0,
+                "unexpected synthetic session state")
+        require(set(os.listdir(folder)) == payload.keys()
+                and all((Path(folder) / k).read_bytes() == v for k, v in payload.items()),
+                "installation changed during launch")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("client", choices=["rune", "blood"])
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("sha256")
+    parser.add_argument("members", type=Path)
+    parser.add_argument("--launch", action="store_true", help="execute verified agent on Windows")
+    args = parser.parse_args()
+    require(args.archive.stat().st_size <= 300 * 1024**2, "oversized ZIP")
+    hashes = manifest(args.members.read_text(encoding="utf-8-sig").splitlines())
+    contents = verify(args.client, args.archive.read_bytes(), args.sha256, hashes)
+    print(args.client, args.sha256, "static checks passed")
+    if args.launch:
+        smoke(args.client, contents)
+        print("Windows agent smoke passed")

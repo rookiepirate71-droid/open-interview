@@ -1,0 +1,68 @@
+# Private Windows x64 candidate review
+
+Review Rune and Blood separately. A new build, repackage or signature needs a new review.
+Record the exact ZIP SHA-256, commit, target, builder, timestamp and evidence links in the
+authenticated security task. Keep downloads private. Use synthetic data only.
+
+## Build evidence
+
+- Compare the clean checkout SHA with the reviewed integration commit. Review any diff,
+  packaging script and build log including post-link steps. Require a controlled build
+  without personal configuration, tokens or test output. Compare an independent rebuild
+  where possible and account for differences. Record signer and Authenticode status.
+- Rune uses the locked Cargo graph and a pinned Rune revision. Record Cargo.lock hash,
+  Rust GNU toolchain, MSYS2 inputs, profile and test results. Compare WINDOWS.md and
+  MediaPipe-LICENSE.txt with the reviewed sources, accounting for checkout line endings.
+  The packaging script accepts an arbitrary executable path. Trace it to the build.
+- Blood's build-windows.ps1 checks the 0.0.23 compiler ZIP. Separately verify the clean
+  BloodSource commit and package tree used by build.py (abi, ui and optional verify).
+  Record clang, SDK, MSVC and editbin versions and the final post-editbin executable hash.
+  Reject missing provenance. The caption CLI is outside this review.
+- Review dependency inventory, licenses and dated advisory results including native
+  imports and runtime DLLs. Inspect staged documents and binaries with a local redacting
+  secret scanner. Check for private paths, embedded credentials, recordings and user data.
+  Keep findings private. A file allowlist cannot detect secrets inside an allowed file.
+
+## Offline preflight
+
+Use Python 3.10+ from a trusted checkout. Obtain the expected archive digest and
+reviewed member hashes through authenticated task evidence independent of the download.
+Supply a UTF-8 file with one lowercase or uppercase SHA-256, two spaces and exact
+root filename per line. Never generate expectations from the ZIP under review.
+Review the Blood file list explicitly with the builder before use. Its preliminary
+profile allows the desktop executable and optional WINDOWS.md, README.md and LICENSE.txt.
+Stop on layout changes and review before updating the profile.
+
+```powershell
+python scripts/security/verify_windows.py rune $RuneZip $RuneSha $RuneMembers
+python scripts/security/verify_windows.py blood $BloodZip $BloodSha $BloodMembers
+python -B -m unittest discover -s scripts/security -p test_verify_windows.py
+```
+
+The verifier reads ZIP members in memory, checks hashes, metadata, size limits and
+basic x64 GUI header fields. It does not authenticate the builder or validate all PE
+structures. It writes and executes nothing from the archive by default.
+
+## Windows validation for each digest
+
+Use a fresh disposable standard-user Windows x64 VM per client, with networking
+disabled, no developer tools on the app PATH, no accounts or credentials and a clean
+profile. Record OS build, Defender result, signature, downloaded-file warnings and
+runtime dependencies. Stop on security warnings for review. Never bypass protection.
+
+After static review, append `--launch` to the matching command. This runs the exact
+verified executable via redirected --agent pipes from a fresh temporary folder,
+checks idle, two synthetic answers, completion, clear and installation integrity, then
+removes the folder. It does not sandbox the executable or test the GUI.
+
+Separately recheck the downloaded digest, extract normally into an empty directory
+and launch via Explorer. Confirm no elevation, unexpected child processes, network
+attempts, microphone activity before Start or writes outside expected locations.
+Inspect file and process activity during use and after exit. Rune can save profile
+names and goals in studio.json and supports optional local inference and updates.
+Blood's native worker can spawn Windows PowerShell despite the narrow Blood package
+capabilities. Both embed a speech worker. Verify denial handling, Stop and exit
+release the worker and microphone, and clear/relaunch leaves no synthetic answers.
+Check fixture-only WAV writes separately in an isolated test folder. Record speech,
+physical device, GUI and agent results separately. Remove the portable folder and
+inventory remaining profile files. Withhold signoff for missing evidence or failures.
