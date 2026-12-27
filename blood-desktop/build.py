@@ -42,7 +42,7 @@ def prepare(source, work):
 def check_agent(binary):
     # No speech service is provided to the agent, even for toggle-session.
     def run(data, status):
-        result = subprocess.run([binary, "--agent"], input=data, capture_output=True, timeout=10)
+        result = subprocess.run([binary, "--agent"], cwd=binary.parent, input=data, capture_output=True, timeout=10)
         assert result.returncode == status, (result.returncode, result.stderr[:300])
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         assert [r["n"] for r in replies] == list(range(1, len(replies) + 1))
