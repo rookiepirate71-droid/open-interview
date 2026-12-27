@@ -15,6 +15,9 @@ def fixture(client):
     files = {f"open-interview-{client}.exe": bytes(image), "WINDOWS.md": b"guide"}
     if client == "rune":
         files["MediaPipe-LICENSE.txt"] = b"license"
+    else:
+        files["README.txt"] = files.pop("WINDOWS.md")
+        files["Blood-LICENSE.txt"] = b"license"
     return files
 
 

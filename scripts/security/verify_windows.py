@@ -37,7 +37,7 @@ def verify(client, archive, expected, files):
     if client == "rune":
         require(set(files) == {exe, "WINDOWS.md", "MediaPipe-LICENSE.txt"}, "unexpected Rune layout")
     else:
-        require(exe in files and set(files) <= {exe, "WINDOWS.md", "README.md", "LICENSE.txt"},
+        require(set(files) == {exe, "README.txt", "Blood-LICENSE.txt"},
                 "unexpected Blood layout")
 
     payload = {}

@@ -30,7 +30,7 @@ reviewed member hashes through authenticated task evidence independent of the do
 Supply a UTF-8 file with one lowercase or uppercase SHA-256, two spaces and exact
 root filename per line. Never generate expectations from the ZIP under review.
 Review the Blood file list explicitly with the builder before use. Its preliminary
-profile allows the desktop executable and optional WINDOWS.md, README.md and LICENSE.txt.
+profile follows PR #58 and requires the desktop executable, README.txt and Blood-LICENSE.txt.
 Stop on layout changes and review before updating the profile.
 
 ```powershell
