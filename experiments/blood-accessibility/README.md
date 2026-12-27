@@ -63,9 +63,11 @@ benchmark fail in `checked_size`. Repeat on your CPU before comparing runs.
 
 [Upstream at v0.0.25](https://github.com/anomalyco/blood/tree/v0.0.25#get-started)
 ships Linux x86-64 and arm64, Apple Silicon macOS 15+ and experimental
-Windows 10/11 x86-64 binaries. Blood is pre-alpha. Only Linux x86-64 was
-run here. Elsewhere install the matching release and try `blood test` and
-`blood run` from this directory. The Bash scripts target Linux.
+Windows 10/11 x86-64 binaries. Blood is pre-alpha. CI uses Linux x86-64.
+On Windows x64, Blood 0.0.23 and Clang 23.1.7 passed the five native tests,
+check, lint and a release build. Git Bash ran `./review.sh` against that build
+with LF and CRLF commands. The setup script targets Linux. Elsewhere install
+the matching toolchain and run `blood test` and `blood run` from this directory.
 
 Blood's optional [UI package](https://github.com/anomalyco/blood/blob/v0.0.25/pkg/ui/a11y.blood)
 derives a semantic tree with roles, labels, values and focus. It includes

@@ -10,6 +10,7 @@ while true; do
     # Keep command echo out of the announcement. Only replay on request.
     while true; do
         IFS= read -rs key || exit 0
+        key=${key%$'\r'} # Windows pipes send CRLF.
         case "$key" in
             '') if ((i+1 < ${#cues[@]})); then i=$((i+1)); break; fi
                 echo "Last cue. Type p to go back, r to repeat or q to quit." ;;

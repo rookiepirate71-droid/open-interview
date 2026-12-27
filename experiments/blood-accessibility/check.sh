@@ -24,3 +24,5 @@ Review ended.
 EXPECTED
     ) -
 ./review.sh </dev/null | grep -F 'Cue 1 of 4.'
+printf '\r\np\r\nq\r\n' | ./review.sh | awk 'NR>1 {print $1, $2}' |
+    diff -u <(printf 'Cue 1\nCue 2\nCue 1\nReview ended.\n') -
