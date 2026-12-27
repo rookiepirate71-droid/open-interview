@@ -19,7 +19,7 @@ uv run --with matplotlib==3.11.2 --with playwright==1.66.1 python site/chooser/c
 ```
 
 The homepage hash guard stops on drift. Inspect upstream changes before updating it.
-Review the rendered #install section and both screenshots in /tmp. The browser fixture
+Review the rendered #install section and both screenshots in the system temporary directory. The browser fixture
 is synthetic and stays in memory.
 
 ## Data gates

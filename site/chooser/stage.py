@@ -11,7 +11,7 @@ from pathlib import Path
 from string import Template
 
 HERE = Path(__file__).parent
-REPO = "https://github.com/rookiepirate71-droid/open-interview"
+REPO = "https://github.com/rookiepirate71-droid/voice2voice"
 
 
 def download(name, candidate):
@@ -19,7 +19,7 @@ def download(name, candidate):
         return "New build pending verification"
     url = candidate["url"]
     if candidate["verified"] is not True or not re.fullmatch(
-        re.escape(REPO) + r"/releases/download/[\w-][\w.-]*/[\w-][\w.-]*", url
+        re.escape(REPO) + r"/releases/download/[\w-][\w.-]*/[\w-][\w.-]*\.zip", url
     ):
         raise ValueError("Expected a verified, versioned release asset")
     digest = candidate["sha256"]
@@ -67,27 +67,27 @@ def stage(root):
         "0b32ac722d37ba8c1d05e2c402b10ae5c38b8cf9e8500a693650e0afa54a35d3"
     ):
         raise ValueError("Pages homepage changed. Review before staging.")
-    data = json.loads((HERE / "data.json").read_text())
-    cards = Template((HERE / "chooser.html").read_text()).substitute(
+    data = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
+    cards = Template((HERE / "chooser.html").read_text(encoding="utf-8")).substitute(
         Rune=download("Rune", data["Rune"]),
         Blood=download("Blood", data["Blood"]),
         comparison="".join(map(measurement, data["measurements"])) or
         "<p>No matched results yet. A fair comparison needs both builds to run "
         "the same task on the same hardware.</p>",
     )
-    html = index.read_text()
+    html = index.read_text(encoding="utf-8")
     start = html.index("<small", html.index('<section id="install">'))
     end = html.index('<div class="actions">', start)
-    css = (HERE / "chooser.css").read_text()
+    css = (HERE / "chooser.css").read_text(encoding="utf-8")
     output = (html[:start] + cards + html[end:]).replace(
         "</head>", f"<style>\n{css}</style>\n</head>"
     ).encode()
-    meta = json.loads(manifest.read_text())
+    meta = json.loads(manifest.read_text(encoding="utf-8"))
     meta["assets"]["index.html"] = {
         "bytes": len(output), "sha256": hashlib.sha256(output).hexdigest()
     }
     index.write_bytes(output)
-    manifest.write_text(json.dumps(meta, indent=2) + "\n")
+    manifest.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

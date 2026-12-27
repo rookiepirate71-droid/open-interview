@@ -1,14 +1,25 @@
 """Run against a staged Pages checkout with Chrome installed."""
 import sys
+from pathlib import Path
+from tempfile import gettempdir
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from stage import download, measurement
+from stage import REPO, download, measurement
 
 assert "<a" not in download("Rune", None)
+asset = dict(verified=True, url=f"{REPO}/releases/download/v1.0.0/rune-x64.zip", sha256="a" * 64)
+assert asset["url"] in download("Rune", asset)
+for invalid in (dict(verified=False), dict(url="https://invalid.example/file.zip"),
+                dict(url=asset["url"] + ".exe"), dict(sha256="invalid")):
+    try:
+        download("Rune", asset | invalid)
+    except ValueError:
+        continue
+    raise AssertionError("Invalid download accepted")
 for invalid in (None, -1, float("nan")):
     try:
         measurement({"Rune": invalid, "Blood": 1, "verified": True})
@@ -33,7 +44,7 @@ with sync_playwright() as pw:
         aligned = cards.first.bounding_box()["y"] == cards.last.bounding_box()["y"]
         assert aligned == (width >= 768)
         if width in (390, 1280):
-            page.locator("#chooser").screenshot(path=f"/tmp/chooser-{width}.png")
+            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"chooser-{width}.png")
     page.locator('a[href="#legacy"]').focus()
     page.keyboard.press("Enter")
     assert page.locator("#legacy:focus").count()
