@@ -14,7 +14,7 @@ import subprocess
 import sys
 import unicodedata
 
-REPO = "rookiepirate71-droid/open-interview"
+REPO = "rookiepirate71-droid/voice2voice"
 BRANCH = "qualia/duplex-live-integration-20261202"
 URL = f"https://github.com/{REPO}"
 CI_PATH = ".github/workflows/voice.yml"

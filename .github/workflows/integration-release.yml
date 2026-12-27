@@ -41,7 +41,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: >-
-      github.repository == 'rookiepirate71-droid/open-interview' &&
+      github.repository_id == '1477107940' &&
+      github.repository == 'rookiepirate71-droid/voice2voice' &&
       (
         (
           github.event_name == 'workflow_run' &&

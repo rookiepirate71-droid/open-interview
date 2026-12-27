@@ -9,6 +9,7 @@ on:
       - 'blood-desktop/**'
       - 'rune-desktop/apps/desktop/src/speech.ps1'
       - 'rune-desktop/apps/desktop/src/meter.cs'
+      - 'rune-desktop/apps/desktop/scripts/test-windows.ps1'
       - '.github/workflows/blood-desktop.yml'
 
 permissions:

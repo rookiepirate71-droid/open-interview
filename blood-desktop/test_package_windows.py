@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from package_windows import exe, pack, root
 
@@ -24,10 +24,11 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(bundle.read(exe), b"synthetic")
                 self.assertEqual(bundle.read("Blood-LICENSE.txt"), (root / "Blood-LICENSE.txt").read_bytes())
                 guide = bundle.read("README.txt")
-                for item in (b"--replay", b"open-interview-blood.exe is unsigned",
+                for item in (b"Voice2Voice", b"--replay", b"open-interview-blood.exe is unsigned",
                              b"VCRUNTIME140.dll", b"https://aka.ms/vc14/vc_redist.x64.exe"):
                     self.assertIn(item, guide)
                 for entry in bundle.infolist():
+                    self.assertEqual(entry.compress_type, ZIP_DEFLATED)
                     self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
 
 

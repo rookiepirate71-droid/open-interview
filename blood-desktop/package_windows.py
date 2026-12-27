@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from build import check_agent, root, target
 
@@ -15,12 +15,12 @@ archive = "open-interview-blood-windows-x64.zip"
 def pack(destination, binary):
     files = {exe: binary, "README.txt": root / "preview.txt",
              "Blood-LICENSE.txt": root / "Blood-LICENSE.txt"}
-    # Stored entries, fixed order, DOS epoch and platform independent metadata.
+    # Fixed order, DOS epoch and platform-independent metadata.
     with ZipFile(destination, "w") as bundle:
         for name, path in files.items():
             entry = ZipInfo(name)
             entry.create_system = 0
-            bundle.writestr(entry, path.read_bytes())
+            bundle.writestr(entry, path.read_bytes(), ZIP_DEFLATED, compresslevel=9)
 
 
 def main():
@@ -40,7 +40,7 @@ def main():
         check_agent(binary)
         speech = root.parent / "rune-desktop/apps/desktop/scripts/test-windows.ps1"
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File",
-                        speech, "-BinaryPath", binary], check=True)
+                        speech, "-BinaryPath", binary], cwd=folder, check=True, timeout=180)
         digest = sha256(package.read_bytes()).hexdigest()
         checksum = archive + ".sha256"
         (folder / checksum).write_bytes(f"{digest}  {archive}\n".encode("ascii"))
