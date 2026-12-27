@@ -102,7 +102,7 @@ priv fn draw(s: Room, mut v: ui.View<Action>) {
     let body = v.style(ui.Style { color: .Some(GREY), font: ui.Font.aligned(16.0, ui.FACE_REGULAR, .Center) })
     v.row("app", ui.Box { h: .Fill, style: root }) { mut v =>
         v.col("side", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fill, style: side, gap: 8.0 }) { mut v =>
-            v.text("brand", "Open Interview", type_style(mut v, 22.0, BLUE, ui.FACE_SEMIBOLD))
+            v.text("brand", "Voice2Voice", type_style(mut v, 22.0, BLUE, ui.FACE_SEMIBOLD))
             v.text("version", "Blood preview", small)
             v.spacer("before", .Fill, .Fixed { pt: 32.0 })
             v.text("modes", if active(s) { "Mode locked during practice" } else if !s.answers.is_empty() { "Clear to change mode" } else { "Practice modes" }, small)
@@ -214,7 +214,7 @@ test "headless renders stay read-only" {
 }
 
 priv fn run_window(preview: bool, example: bool) -> u8 needs { ui.WindowHost, Speech, std.sys.Stdio } {
-    let sh = ui.Window.open(1040.0, 720.0, "Open Interview / Blood", .Light, .Standard {})
+    let sh = ui.Window.open(1040.0, 720.0, "Voice2Voice / Blood", .Light, .Standard {})
     if !sh.is_open() { return 2u8 }
     defer sh.close()
     let _ = sh.set_min_size(900.0, 650.0)
