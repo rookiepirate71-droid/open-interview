@@ -436,6 +436,67 @@ class VerifyAndPublishTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Non-Cloudflare check run did not succeed"):
             self._run_publish(current_run_id=CURRENT_RUN_ID)
 
+    def test_only_unambiguous_other_target_replay_is_separate(self) -> None:
+        self.fake.runs[RUN_ID]["workflow_id"] = 42
+        title = f"{publish.CI_NAME} ({SHA_C})"
+        replay = make_run(
+            run_id=200, event="workflow_dispatch", display_title=title,
+            name=title, conclusion="failure", check_suite_id=600,
+        )
+        replay["workflow_id"] = 42
+        check = {
+            "name": "voice", "head_sha": SHA_A, "status": "completed",
+            "conclusion": "failure", "app": {"slug": "github-actions"},
+            "check_suite": {"id": 600},
+        }
+        self.fake.sha_runs = [replay]
+        self.fake.check_runs = [check]
+        self._run_publish(preview=True)
+
+        del self.fake.runs[RUN_ID]["workflow_id"]
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self._run_publish(preview=True)
+        self.fake.runs[RUN_ID]["workflow_id"] = 42
+
+        for change in (
+            {"display_title": title + " extra", "name": publish.CI_NAME},
+            {"event": "push"}, {"path": "other.yml"}, {"head_branch": "main"},
+            {"repository": None}, {"head_repository": {"full_name": "fork/repo"}},
+            {"workflow_id": None}, {"workflow_id": 43}, {"head_sha": SHA_C},
+            {"check_suite_id": 601}, {"check_suite_id": None}, {"name": "other"},
+            {"id": int(RUN_ID)}, {"id": None},
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "did not succeed"):
+                self.fake.sha_runs = [replay | change]
+                self._run_publish(preview=True)
+
+        for target in (SHA_A, SHA_C[:7], SHA_C.upper(), SHA_C + "0", ""):
+            bad_title = f"{publish.CI_NAME} ({target})"
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, "did not succeed"):
+                self.fake.sha_runs = [dict(replay, display_title=bad_title, name=bad_title)]
+                self._run_publish(preview=True)
+
+        self.fake.sha_runs = [dict(
+            replay, display_title=f"{publish.CI_NAME} ({SHA_A})", name=publish.CI_NAME,
+        )]
+        self.fake.check_runs = [dict(check, status="in_progress", conclusion=None)]
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self._run_publish(preview=True)
+        self.fake.check_runs = [check]
+
+        self.fake.sha_runs = [replay, dict(replay, id=201, event="push")]
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self._run_publish(preview=True)
+
+        self.fake.sha_runs = [replay]
+        for change in (
+            {"app": {"slug": "other"}}, {"head_sha": SHA_C}, {"check_suite": {}},
+            {"check_suite": {"id": 700}, "status": "in_progress", "conclusion": None},
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "did not succeed"):
+                self.fake.check_runs = [check | change]
+                self._run_publish(preview=True)
+
     def test_manual_workflow_dispatch_replay_binds_exact_sha_and_supersedes_old_ci(self) -> None:
         self.fake.runs["200"] = make_run(
             run_id=200,
