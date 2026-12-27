@@ -1,5 +1,6 @@
 namespace captions
 
+/// Synthetic ASCII turns only. Preserve oversized words intact.
 priv fn render(speaker: str, text: str, start: u64, width: u64) -> str {
     let output = ""
     let line = ""
@@ -19,11 +20,37 @@ priv fn render(speaker: str, text: str, start: u64, width: u64) -> str {
     output
 }
 
+priv fn interview() -> str {
+    let question = render("Interviewer", "How did you test the change?", 0, 18)
+    let answer = render("Candidate", "I checked keyboard navigation first.", 3000, 18)
+    "$question$answer"
+}
+
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(render("Interviewer", "How did you test the change?", 0, 18))?
-    std.sys.Stdio.write_out(render("Candidate", "I checked keyboard navigation first.", 3000, 18))?
+    std.sys.Stdio.write_out(interview())?
+}
+
+pub fn bench_interview(mut b: std.perf.Bencher) -> u64 {
+    let bytes: u64 = 0
+    while b.step() {
+        bytes = bytes.wrapping_add(interview().len)
+    }
+    bytes
 }
 
 test "wrap at word boundaries" {
     assert render("A", "one two three", 0, 7) == "A, 0 to 800 ms. one two\nA, 800 to 1200 ms. three\n"
+}
+
+test "silence produces no cue" {
+    assert render("A", "", 0, 18) == ""
+    assert render("A", "   ", 0, 18) == ""
+}
+
+test "spaces do not advance time" {
+    assert render("B", "  yes   please  ", 200, 10) == "B, 200 to 1000 ms. yes please\n"
+}
+
+test "long word remains intact" {
+    assert render("A", "keyboard now", 0, 4) == "A, 0 to 400 ms. keyboard\nA, 400 to 800 ms. now\n"
 }
