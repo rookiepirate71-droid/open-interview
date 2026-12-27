@@ -9,6 +9,24 @@ class Gates(unittest.TestCase):
     def test_numeric_variant_and_meters(self):
         qa.check_events(["Input|70", *(x.replace("two", "2") for x in qa.EVENTS)])
 
+    def test_windows_dictation_tense_changes_stay_strict_failures(self):
+        events = qa.EVENTS.copy()
+        events[2] = "Answer|I save my team 2 hours every week"
+        events[5] = "Answer|I check the numbers every day"
+        row = {}
+        with self.assertRaisesRegex(qa.GateFailure, "recognition_2"):
+            qa.check_events(events, row)
+        self.assertEqual(row, dict(exact=[False, False], semantic=[True, True], routing=True))
+        events[2] = qa.EVENTS[2]
+        with self.assertRaisesRegex(qa.GateFailure, "recognition_5"):
+            qa.check_events(events, row)
+        events[2] = "Answer|I save my team 3 hours every week"
+        events[3] = "Speaking|Wrong question"
+        with self.assertRaisesRegex(qa.GateFailure, "routing"):
+            qa.check_events(events, row)
+        self.assertEqual(row["semantic"], [False, True])
+        self.assertFalse(row["routing"])
+
     def test_bad_events(self):
         for index, bad in [(2, "Answer|two hours"), (3, "Speaking|Next?"),
                            (5, qa.EVENTS[2]), (7, "Error|failed")]:

@@ -80,3 +80,20 @@ and generation together, requires a valid label and one grounded follow-up, and
 rejects reuse of the turn. It cannot authenticate a server or judge whether the
 label was optimal. The ordinary selector test uses a mock HTTP listener. Blood
 has no equivalent model selector in this revision.
+
+### Reading speech failures
+
+The fixture uses the default Windows synthesizer. The shared worker loads general
+en-US DictationGrammar, with no answer list. The runner also feeds the same WAVs
+to an independent instance of that grammar before launching either app. Compare
+the fixture hashes and control results to the desktop rows. The control is
+diagnostic and never changes the expected text or selects different audio.
+
+Each voice row reports per-answer exact and semantic flags, event routing and
+output audio separately when available. The semantic diagnostic accepts only
+the observed present-tense variants of “saved” and “checked” in these otherwise
+identical answers. It cannot establish equivalent meaning for arbitrary speech.
+A changed tense still fails strict recognition and returns a nonzero exit.
+The suffix in recognition_2 or recognition_5 is the zero-based event index.
+Summary passes count measured sessions satisfying each check. Missing evidence
+contributes no passes. Only strict successes enter latency percentiles.

@@ -33,17 +33,32 @@ def require(condition, reason):
         raise GateFailure(reason)
 
 
-def check_events(lines):
+def words(text):
+    return ["two" if w == "2" else w for w in re.findall(r"\w+", text.lower())]
+
+
+def recognition(answers):
+    # Narrow diagnostic for the two observed verb substitutions. Never grade
+    # arbitrary synonyms, dropped words or changed quantities as equivalent.
+    variants = ("I save my team two hours every week.", "I check the numbers every day.")
+    exact = [words(a) == words(e) for a, e in zip(answers, ANSWERS, strict=True)]
+    semantic = [ok or words(a) == words(v)
+                for ok, a, v in zip(exact, answers, variants, strict=True)]
+    return dict(exact=exact, semantic=semantic)
+
+
+def check_events(lines, row=None):
+    if row is None:
+        row = {}
     events = [x for x in lines if not re.fullmatch(r"(Input|Output)\|([0-9]{1,2}|100)", x)]
     require(len(events) == len(EVENTS), "event_count")
-    for i, (actual, expected) in enumerate(zip(events, EVENTS)):
-        if i in (2, 5):
-            require(actual.startswith("Answer|"), "answer_tag")
-            words = re.findall(r"\w+", actual.lower())
-            require(["two" if w == "2" else w for w in words] ==
-                    re.findall(r"\w+", expected.lower()), f"recognition_{i}")
-        else:
-            require(actual == expected, f"routing_{i}")
+    require(all(events[i].startswith("Answer|") for i in (2, 5)), "answer_tag")
+    row.update(recognition([events[i].split("|", 1)[1] for i in (2, 5)]))
+    row["routing"] = all(actual == expected for i, (actual, expected)
+                         in enumerate(zip(events, EVENTS)) if i not in (2, 5))
+    require(row["routing"], "routing")
+    for i, ok in zip((2, 5), row["exact"]):
+        require(ok, f"recognition_{i}")
 
 
 # Each tuple is a request and the expected active flag, answer count and acceptance.
@@ -86,6 +101,7 @@ def speech(folder, script):
     result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
                             cwd=folder, capture_output=True, timeout=90)
     require(result.returncode == 0, "windows_speech")
+    return result.stdout
 
 
 def fixtures(folder):
@@ -101,6 +117,26 @@ def fixtures(folder):
         }}
     }} finally {{ $s.Dispose() }}
     """)
+
+
+def dictation_control(folder):
+    # Same WAVs and general en-US grammar as speech.ps1, outside both apps.
+    output = speech(folder, """
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $r = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]'en-US')
+    try {
+        $r.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
+        $r.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(850)
+        $r.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1200)
+        foreach ($i in 1,2) {
+            $r.SetInputToWaveFile((Join-Path $PWD "answer-$i.wav"))
+            $result = $r.Recognize([TimeSpan]::FromSeconds(15))
+            [Console]::WriteLine([string]$result.Text)
+            $r.SetInputToNull()
+        }
+    } finally { $r.Dispose() }
+    """)
+    return recognition(output.decode("utf-8-sig").splitlines())
 
 
 def verify_audio(folder):
@@ -154,8 +190,15 @@ def sample(app, exe, kind, source, row):
                     and not (folder / "feedback.wav").exists(), "corrupt_handling")
         else:
             require(proc.returncode == 0, "voice_exit")
-            check_events(lines)
+            try:
+                check_events(lines, row)
+            except GateFailure as error:
+                row["failure"] = str(error)
+            row["audio"] = False
             verify_audio(folder)
+            row["audio"] = True
+            if "failure" in row:
+                raise GateFailure(row["failure"])
 
 
 def main():
@@ -179,8 +222,17 @@ def main():
         except (OSError, ValueError, subprocess.SubprocessError):
             print(json.dumps({"failure": "fixture_setup"}))
             return 1
+        control = {"fixture_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                      for p in source.glob("answer-*.wav")}}
+        try:
+            control["dictation"] = dictation_control(source)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            control["failure"] = "dictation_control"
+            failed = True
+        print(json.dumps(control), flush=True)
         for kind in ("replay", "corrupt", "voice"):
             samples = {a: [] for a in apps}
+            outcomes = {a: dict(exact=0, semantic=0, routing=0, audio=0) for a in apps}
             for i in range(args.runs + 1):
                 for app in (reversed(apps) if i % 2 else apps):
                     row = dict(app=app, kind=kind, run=i, warmup=i == 0)
@@ -192,11 +244,18 @@ def main():
                         row["failure"] = "timeout"
                     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
                         row["failure"] = str(exc) if isinstance(exc, GateFailure) else type(exc).__name__
+                    if kind == "voice" and i:
+                        for key in outcomes[app]:
+                            if key in row:
+                                value = row[key]
+                                outcomes[app][key] += int(all(value) if isinstance(value, list) else value)
                     failed |= "failure" in row
                     print(json.dumps(row), flush=True)
             for app, times in samples.items():
                 times.sort()
                 summary = dict(app=app, kind=kind, passed=len(times), failed=args.runs-len(times))
+                if kind == "voice":
+                    summary["passes"] = outcomes[app]
                 if times:
                     for p in (50, 95):
                         summary[f"p{p}_ms"] = times[math.ceil(len(times)*p/100)-1]
