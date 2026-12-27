@@ -158,32 +158,59 @@ priv fn draw(s: Room, mut v: ui.View<Action>) {
     if active(s) { v.key(ui.KeyIn.Escape, ui.Mods {}, .Stop) }
 }
 
-priv fn on(mut s: Room, move action: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<Action> needs { Speech, std.sys.Stdio } {
+priv fn update(mut s: Room, action: Action) -> bool {
+    if s.preview { return false }
     match action {
-        .Start => if !s.preview && !active(s) && s.answers.is_empty() {
+        .Start => {
+            if active(s) || !s.answers.is_empty() { return false }
             reset(mut s, .Starting)
+        }
+        .Poll(epoch) => return active(s) && epoch == s.epoch
+        .Stop => {
+            if !active(s) { return false }
+            reset(mut s, .Stopped)
+        }
+        .Clear => {
+            if active(s) { return false }
+            reset(mut s, .Idle)
+        }
+        .Select(i) => {
+            if active(s) || !s.answers.is_empty() || i >= 6 { return false }
+            reset(mut s, .Idle)
+            s.mode = i
+        }
+        .Rate(delta) => {
+            if active(s) { return false }
+            s.rate = std.num.clamp(s.rate + delta, -3, 3)
+        }
+    }
+    true
+}
+
+priv fn on(mut s: Room, move action: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<Action> needs { Speech, std.sys.Stdio } {
+    if !update(mut s, action) { return move cmds }
+    match action {
+        .Start => {
             if Speech.start(s.mode, s.rate, "") == 0 { fail_session(mut s) }
             else { cmds.after(std.time.millis(35), .Poll(s.epoch)) }
         }
-        .Poll(epoch) => if active(s) && epoch == s.epoch {
+        .Poll(epoch) => {
             pump(mut s, epoch, false)
             if active(s) { cmds.after(std.time.millis(35), .Poll(epoch)) }
             else { let _ = Speech.stop() }
         }
-        .Stop => if active(s) {
-            let _ = Speech.stop()
-            reset(mut s, .Stopped)
-        }
-        .Clear => if !active(s) { reset(mut s, .Idle) }
-        .Select(i) => if !active(s) && s.answers.is_empty() {
-            reset(mut s, .Idle)
-            s.mode = i
-        }
-        .Rate(delta) => if !active(s) {
-            s.rate = std.num.clamp(s.rate + delta, -3, 3)
-        }
+        .Stop => { let _ = Speech.stop() }
+        _ => {}
     }
     move cmds
+}
+
+test "headless renders stay read-only" {
+    let s = Room { preview: true }
+    assert !update(mut s, .Start)
+    assert !update(mut s, .Rate(-1))
+    assert !update(mut s, .Select(3))
+    assert !active(s) && s.mode == 0 && s.rate == 0
 }
 
 priv fn run_window(preview: bool, example: bool) -> u8 needs { ui.WindowHost, Speech, std.sys.Stdio } {

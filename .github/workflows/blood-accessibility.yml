@@ -1,6 +1,9 @@
 name: Blood accessibility
 on:
   pull_request:
+    branches:
+      - qualia/duplex-live-integration-20261202
+      - 'voice/**'
     paths:
       - 'experiments/blood-accessibility/**'
       - '.github/workflows/blood-accessibility.yml'

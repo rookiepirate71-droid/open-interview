@@ -1,6 +1,7 @@
 """Build the native Windows trial against the Blood 0.0.23 source tree."""
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -38,6 +39,39 @@ def prepare(source, work):
     (work / "src/worker-command.bin").write_bytes((command + "\0").encode("utf-16-le"))
 
 
+def check_agent(binary):
+    # No speech service is provided to the agent, even for toggle-session.
+    def run(data, status):
+        result = subprocess.run([binary, "--agent"], input=data, capture_output=True, timeout=10)
+        assert result.returncode == status, (result.returncode, result.stderr[:300])
+        replies = [json.loads(line) for line in result.stdout.splitlines()]
+        assert [r["n"] for r in replies] == list(range(1, len(replies) + 1))
+        return replies
+
+    clicks = ["mode-" + m for m in ("study", "language", "social_skills", "speech_practice",
+                                    "free_conversation", "interview")] + ["speed--2", "toggle-session"]
+    steps = [{"op": "click", "key": key} for key in clicks]
+    steps.extend({"op": "speech", "line": line} for line in (
+        "Speaking|Café?", "Listening|1", "Answer|Two hours", "Listening|2", "Answer|I checked", "Complete|Done"))
+    steps.append({"op": "click", "key": "clear-transcript"})
+    data = "".join(json.dumps(step, ensure_ascii=False) + "\r\n" for step in steps).encode()
+    replies = run(data, 0)
+    assert len(replies) == len(steps) and all(r["ok"] for r in replies)
+    states = [r["state"] for r in replies]
+    assert [s["mode"] for s in states[:6]] == [key[5:] for key in clicks[:6]]
+    assert states[8]["active"] and states[8]["rate"] == -2 and states[8]["prompt"] == "Café?"
+    assert states[-2]["answers"] == 2 and not states[-2]["active"]
+    assert states[-1]["answers"] == 0 and states[-1]["prompt"] == ""
+    bad = b'bad\n{"op":"state","extra":1}\n{"op":"click","key":"download"}\n{"op":"state"}\n'
+    assert [r["ok"] for r in run(bad, 1)] == [False, False, False, True]
+    stop = b'{"op":"click","key":"toggle-session"}\n'
+    refused = b'{"op":"click","key":"mode-study"}\n{"op":"speech","line":"Other|no"}\n'
+    replies = run(stop + refused + stop + b'{"op":"speech","line":"Answer|late"}\n', 1)
+    assert [r["ok"] for r in replies] == [True, False, False, True, False]
+    assert replies[-1]["state"]["answers"] == 0 and not replies[-1]["state"]["active"]
+    assert not run(b"x" * 16385 + b"\n", 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path, help="Trusted Blood v0.0.23 checkout")
@@ -56,6 +90,7 @@ def main():
         binary = work / name
         if subprocess.check_output([binary, "--replay"], timeout=10).strip() != b"Complete|2":
             raise SystemExit("Unexpected offline replay result")
+        check_agent(binary)
         binary.replace(target / name)
 
 
