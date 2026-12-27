@@ -3,7 +3,7 @@ from pathlib import Path
 from html import escape
 import json, re
 root=Path(__file__).resolve().parents[1]/"docs"
-repo="https://github.com/rookiepirate71-droid/open-interview"
+repo="https://github.com/rookiepirate71-droid/voice2voice"
 release=f"{repo}/releases/tag/v0.2.1-windows.3"
 download=f"{repo}/releases/download/v0.2.1-windows.3/open-interview-rune-0.2.1-windows.3-x64.zip"
 pages=[]
@@ -16,8 +16,14 @@ manage="Models and APIs"
 trust="Privacy and security"
 helpgroup="Reference"
 
-page(start,"","Introduction","Open Interview is a desktop studio for practising out loud. Hear a question, answer it in your own words and try a follow-up.",
-("Your first session",f"""<p><a class="cta" href="{download}">Download Windows x64 ↓</a> &nbsp; <a href="install/">Check requirements</a></p>
+page(start,"","Introduction","Voice2Voice is a voice-to-voice app. Speak with up to three AI partners in your browser, or practise locally on Windows with Rune or Blood.",
+("Open a voice room", """<p><a class="cta" href="../#studio">Set up a room</a></p>
+<p>Pick one of eight modes. Select one voice, or choose Group and add a second or third partner. Check your microphone locally before connecting. Try a debate, rehearse a pitch or use Free talk.</p>
+<p>Live rooms use OpenAI Realtime. Each partner has a separate billed session. Open <b>Connect voice</b> for setup, review the cost and give consent before joining. Use Mute to pause the microphone or Interrupt to stop a reply. End room closes all connections.</p>"""),
+("Connect from your computer",f"""<p>With Node 24 installed, open the <a href="{repo}">Voice2Voice repository</a> in your terminal. Set <code>OPENAI_API_KEY</code> in the terminal environment. Run <code>node voice/serve.mjs</code> and open the private link it prints. Keep the key and link private.</p>
+<p>Alternatively, enter one short-lived Realtime client secret per partner in the browser. Never enter a permanent API key on this site. Partner ratings and pause preferences are optional. You can erase them in Voice settings.</p>"""),
+("Desktop practice", """<p><a href="../desktop.html#install">Compare Rune and Blood</a> for local English (US) practice. The guides below cover the earlier Rune Windows Preview 3.</p>"""),
+("Earlier Rune preview",f"""<p><a class="cta" href="{download}">Download Windows x64 ↓</a> &nbsp; <a href="install/">Check requirements</a></p>
 <p>Extract the portable ZIP and open <code>open-interview-rune.exe</code>. Select Interview and press <b>Start with microphone</b>. Answer when the orb turns blue and the studio says <b>Your turn</b>.</p>
 <a href="../public/rune-ui-windows-parchment.png"><img src="../public/rune-ui-windows-parchment.png" width="1450" height="950" alt="Windows voice studio with the Interview mode pinned beside the coral avatar"></a>"""),
 ("What runs locally","Windows Preview 3 uses English (US) Windows Speech for recognition and playback. You can complete both turns without an API key or a model download. The follow-up and spoken tip use rules. The studio does not assign a grade or support interruptions."),
@@ -142,16 +148,16 @@ for i,(group,slug,title,intro,sections) in enumerate(pages):
     (path/'index.html').write_text(f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} · Open Interview Docs</title><meta name="description" content="{escape(intro)}">
+<title>{title} · Voice2Voice Docs</title><meta name="description" content="{escape(intro)}">
 <link rel="icon" href="{up}../public/mark.svg"><link rel="stylesheet" href="{up}guide.css"><script defer src="{up}guide.js"></script>
 </head><body>
 <a class="skip" href="#article">Skip to guide</a>
-<header><div class="bar"><a class="brand" href="{up}../"><img width="30" height="30" alt="" src="{up}../public/mark.svg">Open Interview</a><a class="docs" href="{up}">Docs</a>
-<button id="browse" aria-controls="guides" aria-expanded="false">Menu</button><a class="repo" href="{repo}">GitHub ↗</a><a class="get" href="{up}../#install">Download ↓</a></div></header>
+<header><div class="bar"><a class="brand" href="{up}../"><img width="30" height="30" alt="" src="{up}../public/mark.svg">Voice2Voice</a><a class="docs" href="{up}">Docs</a>
+<button id="browse" aria-controls="guides" aria-expanded="false">Menu</button><a class="repo" href="{repo}">GitHub ↗</a><a class="get" href="{up}../desktop.html#install">Download ↓</a></div></header>
 <div class="layout"><nav id="guides" aria-label="Documentation">
 <label><input id="search" type="search" autocomplete="off" placeholder="Search guides" aria-label="Search guides"><kbd>/</kbd></label>
 <div role="status"></div>{nav}</nav>
-<main id="article"><small>{group} &nbsp; / &nbsp; Windows Preview 3</small><h1>{title}</h1>
+<main id="article"><small>{group} &nbsp; / &nbsp; {"Rune Windows Preview 3" if slug else "Web and desktop"}</small><h1>{title}</h1>
 <p class="intro">{intro}</p>{article}<footer>{foot}</footer></main>
 <aside><small>On this page</small>{toc}<a class="source" href="{release}">Release notes ↗</a></aside></div>
 </body></html>""",encoding="utf8",newline="\n")

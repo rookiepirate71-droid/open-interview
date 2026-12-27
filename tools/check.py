@@ -14,7 +14,7 @@ with sync_playwright() as p:
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.on("response",lambda r:errors.append(r.url) if r.status>=400 else None)
-        page.goto(base)
+        page.goto(base+"desktop.html")
         page.evaluate("document.fonts.ready")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         if motion:
@@ -70,6 +70,6 @@ with sync_playwright() as p:
         page.wait_for_function('scrollY === 0')
         assert not errors,errors
         page.goto(base+'demo.html')
-        page.wait_for_url('**/index.html#demo')
+        page.wait_for_url('**/desktop.html#demo')
         page.close()
     browser.close()
