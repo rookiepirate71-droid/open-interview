@@ -21,12 +21,17 @@ def digest(path):
 
 def unpack(app, folder):
     archive, = (STAGE / app).glob("*.zip")
+    checksum, = (STAGE / app).glob("SHA256SUMS" if app == "rune" else "*.sha256")
+    if checksum.read_text().split() != [digest(archive), archive.name]:
+        raise ValueError("Archive digest mismatch")
     binary = f"open-interview-{app}.exe"
     with zipfile.ZipFile(archive) as package:
         names = package.namelist()
         if len(set(names)) != len(names) or any(Path(n).name != n for n in names):
             raise ValueError("Unexpected archive layout")
-        if app == "rune" and set(names) != {binary, "WINDOWS.md", "MediaPipe-LICENSE.txt"}:
+        docs = {"rune": {"WINDOWS.md", "MediaPipe-LICENSE.txt"},
+                "blood": {"README.txt", "Blood-LICENSE.txt"}}
+        if set(names) != docs[app] | {binary}:
             raise ValueError(names)
         package.extractall(folder)
     exe = folder / binary
@@ -88,6 +93,8 @@ def main():
                 else:
                     result.setdefault("warmup", {})[app] = row
                 save()
+        if not all(row["passed"] for row in result["warmup"].values()):
+            raise SystemExit("Speech warmup failed")
         if not all(row["passed"] for rows in result["voice"].values() for row in rows):
             raise SystemExit("Speech parity failed")
 
