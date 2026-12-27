@@ -7,7 +7,7 @@ $prompts = @(
 )
 $answers = @('I saved my team two hours every week.', 'I checked the numbers every day.')
 
-function Measure-Dictation([string[]]$Files, [bool]$Context) {
+function Measure-Dictation([string[]]$Files, [string]$Context) {
     $reader = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]'en-US')
     try {
         $grammar = [System.Speech.Recognition.DictationGrammar]::new()
@@ -15,7 +15,13 @@ function Measure-Dictation([string[]]$Files, [bool]$Context) {
         $reader.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(850)
         $reader.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1200)
         foreach ($i in 0,1) {
-            if ($Context) { $grammar.SetDictationContext($prompts[$i] + ' ', $null) }
+            if ($Context -eq 'last') {
+                $question = ($prompts[$i] -split '\. ')[-1]
+                $grammar.SetDictationContext($question + ' ', $null)
+            }
+            if ($Context -eq 'both' -or ($Context -eq 'followup' -and $i -eq 1)) {
+                $grammar.SetDictationContext($prompts[$i] + ' ', $null)
+            }
             $reader.SetInputToWaveFile($Files[$i])
             $result = $reader.Recognize([TimeSpan]::FromSeconds(15))
             $reader.SetInputToNull()
@@ -40,15 +46,21 @@ try {
                 $voice.Speak($answers[$i])
                 $voice.SetOutputToNull()
             }
-            $plain = @(Measure-Dictation $paths $false)
-            $context = @(Measure-Dictation $paths $true)
-            if ($plain.Count -ne 2 -or $context.Count -ne 2) { throw 'Incomplete trial' }
+            $plain = @(Measure-Dictation $paths 'none')
+            $context = @(Measure-Dictation $paths 'both')
+            $followup = @(Measure-Dictation $paths 'followup')
+            $last = @(Measure-Dictation $paths 'last')
+            if ($plain.Count -ne 2 -or $context.Count -ne 2 -or $followup.Count -ne 2 -or $last.Count -ne 2) {
+                throw 'Incomplete trial'
+            }
             [ordered]@{
                 voice = $name
                 default = $name -eq $default
                 rate = $rate
                 dictation = $plain
                 with_prompt = $context
+                followup_only = $followup
+                last_sentence = $last
             } | ConvertTo-Json -Compress
         }
     }
