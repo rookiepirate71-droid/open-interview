@@ -23,7 +23,10 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(bundle.namelist(), [exe, "README.txt", "Blood-LICENSE.txt"])
                 self.assertEqual(bundle.read(exe), b"synthetic")
                 self.assertEqual(bundle.read("Blood-LICENSE.txt"), (root / "Blood-LICENSE.txt").read_bytes())
-                self.assertIn(b"--replay", bundle.read("README.txt"))
+                guide = bundle.read("README.txt")
+                for item in (b"--replay", b"open-interview-blood.exe is unsigned",
+                             b"VCRUNTIME140.dll", b"https://aka.ms/vc14/vc_redist.x64.exe"):
+                    self.assertIn(item, guide)
                 for entry in bundle.infolist():
                     self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
 

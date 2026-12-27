@@ -1,5 +1,14 @@
 Open Interview - Blood desktop | Windows x64 | unsigned private preview
 
+open-interview-blood.exe is unsigned. Verify the ZIP SHA-256 against the
+private preview download before extracting it.
+
+Runtime prerequisite
+The executable requires VCRUNTIME140.dll from the Microsoft Visual C++
+Redistributable (x64). If missing, install the official Microsoft x64 package
+and retry launch. Do not download individual DLLs.
+https://aka.ms/vc14/vc_redist.x64.exe
+
 Extract the ZIP before starting open-interview-blood.exe. Windows PowerShell
 5.1, System.Speech, an installed Windows voice and recognizer, audio output
 and microphone access are needed for live speech. Use synthetic answers.
