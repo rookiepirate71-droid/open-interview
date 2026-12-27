@@ -3,7 +3,7 @@
   "Blood": null,
   "run": "52125277196",
   "archives": {
-    "Rune": "f410a2ab01353b9746fbde41045a3601dc7e7e25480b3b2444b3d5c00c6e41ba",
+    "Rune": "abc35664eeb0c564b78ca1fb53f1aad37edfbf55aaee59b4725120cf42dc35bb",
     "Blood": "487c9c7c32b6e903cfdd4fa8e041a377898518189273469c57033a91530ff35a"
   },
   "measurements": [
@@ -12,7 +12,7 @@
       "unit": "MiB",
       "verified": true,
       "method": "Compressed Windows x64 ZIP.",
-      "Rune": 20.19,
+      "Rune": 19.67,
       "Blood": 1.26
     },
     {

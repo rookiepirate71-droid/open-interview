@@ -55,7 +55,7 @@ with sync_playwright() as pw:
             page.evaluate("document.activeElement.blur()")
             page.set_viewport_size({"width": width, "height": 3000})
             page.locator("#chooser").evaluate("e => e.scrollIntoView({behavior: 'instant'})")
-            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"measured-{width}.png")
+            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"revised-{width}.png")
     page.locator('a[href="#legacy"]').focus()
     page.keyboard.press("Enter")
     assert page.locator("#legacy:focus").count()

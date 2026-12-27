@@ -29,9 +29,9 @@ without credentials, checks its SHA-256 against the approved artifact and tests 
 and launch. Then supply url (versioned repository release asset), sha256 (lowercase hex)
 and verified (true). The generator checks format and attestation, not network availability.
 
-Reproduce the initial snapshot with `python3 site/chooser/import_run.py results.json manifest.html`
-and compare stdout with data.json. Keep both private inputs outside the tree.
-The importer checks the archive manifest, executable identities, speech failures and
+Reproduce the revised snapshot with `python3 site/chooser/import_run.py results.json revision.json rune.html blood.html`
+and compare stdout with data.json. Keep all private inputs outside the tree.
+The importer checks the ZIP bytes and contents, executable identities, speech failures and
 summary statistics. It excludes speech timings. The strict test failed on the second
 answer in every measured attempt for both apps. Routing success does not establish
 recognition accuracy. Review the warning, run link, hardware and build IDs in chooser.html

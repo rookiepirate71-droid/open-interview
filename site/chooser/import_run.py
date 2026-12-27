@@ -1,5 +1,8 @@
-"""Reproduce the reviewed Windows snapshot from the two private inputs."""
-import html
+"""Reproduce the reviewed Windows snapshot from the original run, revised manifest and private download pages."""
+import base64
+import hashlib
+import io
+import zipfile
 import json
 import math
 import statistics
@@ -7,18 +10,28 @@ import sys
 from pathlib import Path
 
 raw = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-report = Path(sys.argv[2]).read_text(encoding="utf-8")
-manifest, _ = json.JSONDecoder().raw_decode(html.unescape(report.split("<pre>", 1)[1]))
-if raw["run"] != "52125277196" or any(
-    raw[k] != manifest[k] for k in ("archives", "source", "run", "harness", "fixtures")
+revision = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+if raw["run"] != "52125277196" or raw["archives"] != revision["original_archives"] or any(
+    raw[k] != revision[k] for k in ("agent", "source", "run", "harness", "fixtures")
 ):
-    raise ValueError("Expected the matching run and manifest")
+    raise ValueError("Expected the matching run and revision")
 
 names = ("Rune", "Blood")
 runs = raw["agent"]["runs"]
-archives = raw["archives"]
-for name, run in zip(names, runs, strict=True):
+archives = revision["archives"]
+for name, run, path in zip(names, runs, sys.argv[3:], strict=True):
     key = name.lower()
+    page = Path(path).read_text(encoding="utf-8")
+    blob = base64.b64decode(page.split("base64,", 1)[1].split('"', 1)[0], validate=True)
+    archive = archives[key]
+    if len(blob) != archive["bytes"] or hashlib.sha256(blob).hexdigest() != archive["sha256"]:
+        raise ValueError("ZIP mismatch")
+    with zipfile.ZipFile(io.BytesIO(blob)) as files:
+        payload = {f: hashlib.sha256(files.read(f)).hexdigest() for f in files.namelist()}
+        if payload != archive["payload"] or len(payload) != len(files.namelist()):
+            raise ValueError("Unexpected ZIP contents")
+        if files.getinfo(f"open-interview-{key}.exe").file_size != run["bytes"]:
+            raise ValueError("Executable size mismatch")
     digest = archives[key]["payload"][f"open-interview-{key}.exe"]
     if run["sha256"] != digest or len(run["samples"]) != 20:
         raise ValueError("Unexpected executable or sample count")
