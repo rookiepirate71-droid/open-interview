@@ -9,12 +9,13 @@ import subprocess
 from verify_windows import require, smoke, verify
 
 
-def inspect_stage(stage, source, run):
+def inspect_stage(stage, source, run, expected):
     report = json.loads((stage / "measurements.json").read_text(encoding="utf-8"))
     require(report["source"] == source and report["run"] == run, "wrong build provenance")
     results = {}
     for client in ("rune", "blood"):
         record = report["archives"][client]
+        require(record["sha256"] == expected[client].lower(), "unexpected candidate digest")
         archive, = (stage / client).glob("*.zip")
         require(archive.name == record["archive"] and archive.stat().st_size == record["bytes"]
                 and record["bytes"] <= 300 * 1024**2, "archive metadata mismatch")
@@ -51,8 +52,11 @@ if __name__ == "__main__":
     parser.add_argument("stage", type=Path)
     parser.add_argument("source")
     parser.add_argument("run")
+    parser.add_argument("--rune-sha256", required=True)
+    parser.add_argument("--blood-sha256", required=True)
     args = parser.parse_args()
+    pins = {"rune": args.rune_sha256, "blood": args.blood_sha256}
     inventory()
-    for client, payload in inspect_stage(args.stage, args.source, args.run).items():
+    for client, payload in inspect_stage(args.stage, args.source, args.run, pins).items():
         smoke(client, payload)
         print(client, "fresh folder version and synthetic agent session passed")

@@ -1,0 +1,25 @@
+name: Windows review preflight
+on:
+  push:
+    branches: [security/offline-prototype-review]
+    paths:
+      - .github/workflows/windows-review.yml
+      - scripts/security/*windows.py
+permissions:
+  contents: read
+jobs:
+  preflight:
+    name: Hosted runtime inventory and synthetic tests only
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/security
+      - name: Record preinstalled Windows runtimes
+        working-directory: scripts/security
+        run: python -B -c "from fresh_windows import inventory; inventory()"
+      - name: Exercise verification with synthetic ZIPs
+        working-directory: scripts/security
+        run: python -B -m unittest -v test_verify_windows

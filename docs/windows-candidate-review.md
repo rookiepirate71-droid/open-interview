@@ -71,8 +71,8 @@ inventory remaining profile files. Withhold signoff for missing evidence or fail
 
 On a separate fresh Windows runner, use the preinstalled Python and PowerShell.
 After authenticating the private transfer, run
-`python scripts/security/fresh_windows.py stage SOURCE_SHA BUILD_RUN_ID` with the
-full reviewed integration SHA and producing run ID. Supply the paired measurements
+`python scripts/security/fresh_windows.py stage SOURCE_SHA BUILD_RUN_ID --rune-sha256 RUNE_SHA256 --blood-sha256 BLOOD_SHA256` with the
+full reviewed integration SHA and producing run ID. Pin the two ZIP digests from authenticated build logs before launch. Supply the paired measurements
 and exact two ZIPs in their original stage layout. Check both printed archive and
 member digests against the producing run independently. Never upload plaintext
 candidates, private keys or decrypted evidence to a public repository.

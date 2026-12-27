@@ -95,11 +95,14 @@ class PairedReview(unittest.TestCase):
                 report["archives"][client] = dict(archive="candidate.zip", bytes=len(archive),
                                                    sha256=digest(archive), payload=hashes(files))
             (root / "measurements.json").write_text(json.dumps(report))
-            self.assertEqual(set(inspect_stage(root, "a" * 40, "123")), {"blood", "rune"})
+            pins = {name: item["sha256"] for name, item in report["archives"].items()}
+            with self.assertRaisesRegex(ValueError, "candidate digest"):
+                inspect_stage(root, "a" * 40, "123", {**pins, "blood": "0" * 64})
+            self.assertEqual(set(inspect_stage(root, "a" * 40, "123", pins)), {"blood", "rune"})
             with self.assertRaisesRegex(ValueError, "provenance"):
-                inspect_stage(root, "a" * 40, "124")
+                inspect_stage(root, "a" * 40, "124", pins)
             with self.assertRaisesRegex(ValueError, "provenance"):
-                inspect_stage(root, "b" * 40, "123")
+                inspect_stage(root, "b" * 40, "123", pins)
             (root / "blood" / "candidate.zip").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "metadata"):
-                inspect_stage(root, "a" * 40, "123")
+                inspect_stage(root, "a" * 40, "123", pins)
