@@ -36,7 +36,7 @@ PLATFORM_MAP = {
 }
 
 FILENAME_RE = re.compile(
-    r"^open-interview-rune-v?(?P<ver>[^-]+(?:-[a-z0-9.]+)?)-(?P<os>linux|macos|windows)-(?P<arch>x64|arm64)(?P<ext>\.tar\.gz|\.zip)$"
+    r"^voice2voice-rune-v?(?P<ver>[^-]+(?:-[a-z0-9.]+)?)-(?P<os>linux|macos|windows)-(?P<arch>x64|arm64)(?P<ext>\.tar\.gz|\.zip)$"
 )
 
 
@@ -96,12 +96,12 @@ def build_manifest(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build Open Interview Rune auto-updater manifest.")
+    parser = argparse.ArgumentParser(description="Build voice2voice Rune auto-updater manifest.")
     parser.add_argument("--artifacts-dir", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--channel", default="stable", choices=["stable", "beta", "nightly"])
     parser.add_argument("--base-url", required=True)
-    parser.add_argument("--notes", default="Automated Open Interview (Rune) release.")
+    parser.add_argument("--notes", default="Automated voice2voice (Rune) release.")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 

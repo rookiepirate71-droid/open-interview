@@ -8,8 +8,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from build import check_agent, root, target
 
-exe = "open-interview-blood.exe"
-archive = "open-interview-blood-windows-x64.zip"
+exe = "voice2voice-blood.exe"
+archive = "voice2voice-blood-windows-x64.zip"
 
 
 def pack(destination, binary):

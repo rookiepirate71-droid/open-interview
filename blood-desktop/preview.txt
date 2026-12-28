@@ -1,6 +1,6 @@
-Voice2Voice - Blood desktop | Windows x64 | unsigned preview
+voice2voice - Blood desktop | Windows x64 | unsigned preview
 
-open-interview-blood.exe is unsigned. Before extracting, use Get-FileHash
+voice2voice-blood.exe is unsigned. Before extracting, use Get-FileHash
 in PowerShell to compare the ZIP's SHA-256 with the release checksum.
 Keep the extracted files together. This preview uses local Windows Speech
 for turn-based English (US) practice. For AI voice rooms visit
@@ -12,12 +12,12 @@ Redistributable (x64). If missing, install the official Microsoft x64 package
 and retry launch. Do not download individual DLLs.
 https://aka.ms/vc14/vc_redist.x64.exe
 
-Extract the ZIP before starting open-interview-blood.exe. Windows PowerShell
+Extract the ZIP before starting voice2voice-blood.exe. Windows PowerShell
 5.1, System.Speech, an installed Windows voice and recognizer, audio output
 and microphone access are needed for live speech. Use synthetic answers.
 
 Offline check in PowerShell (no microphone needed)
-    .\open-interview-blood.exe --replay | Out-String
+    .\voice2voice-blood.exe --replay | Out-String
 Expected output is Complete|2.
 
 Manual device check

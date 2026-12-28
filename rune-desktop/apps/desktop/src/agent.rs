@@ -7,7 +7,7 @@ pub fn run(args: Vec<String>) -> std::io::Result<std::process::ExitCode> {
         _ => None,
     };
     if !args.is_empty() && ram.is_none() {
-        eprintln!("usage: open-interview-rune --agent [--fixture-ram-mib N] < requests.jsonl");
+        eprintln!("usage: voice2voice-rune --agent [--fixture-ram-mib N] < requests.jsonl");
         return Ok(process::ExitCode::from(2));
     }
     crate::state::AppState::isolated(|state| driver::run(state, ram))

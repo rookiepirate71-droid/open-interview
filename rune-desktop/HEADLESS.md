@@ -1,11 +1,11 @@
 # Drive the Windows desktop without a window
 
-Use `open-interview-rune.exe --agent` with redirected input and output in the Windows preview. This starts an isolated Rune runtime with the desktop's Studio, profiles, settings, session state and live interview engine. No microphone, speaker, account login, model server or cloud credentials are required.
+Use `voice2voice-rune.exe --agent` with redirected input and output in the Windows preview. This starts an isolated Rune runtime with the desktop's Studio, profiles, settings, session state and live interview engine. No microphone, speaker, account login, model server or cloud credentials are required.
 
 From the extracted directory, check that the Studio is idle.
 
 ```powershell
-'{"op":"expect","state":{"active":false,"answers":0}}' | .\open-interview-rune.exe --agent | Out-String
+'{"op":"expect","state":{"active":false,"answers":0}}' | .\voice2voice-rune.exe --agent | Out-String
 if ($LASTEXITCODE) { throw 'Desktop agent check failed' }
 ```
 
@@ -16,7 +16,7 @@ Use `--agent` as the first argument. A controller should start the executable di
 From `rune-desktop` on Windows, use the desktop's Rust toolchain.
 
 ```powershell
-cargo build --locked -p open-interview-rune --example oi-agent
+cargo build --locked -p voice2voice-rune --example oi-agent
 $agent = (Resolve-Path .\target\debug\examples\oi-agent.exe).Path
 @'
 {"op":"click","key":"toggle-session"}

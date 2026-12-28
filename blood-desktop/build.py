@@ -79,7 +79,7 @@ def main():
     if not subprocess.check_output(["blood", "--version"], text=True).startswith("blood " + version + " "):
         raise SystemExit("Expected Blood " + version)
     target.mkdir(exist_ok=True)
-    name = "open-interview-blood.exe"
+    name = "voice2voice-blood.exe"
     with TemporaryDirectory(dir=target) as directory:
         work = Path(directory)
         prepare(args.source.resolve(strict=True), work)

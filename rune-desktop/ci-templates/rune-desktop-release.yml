@@ -1,4 +1,4 @@
-name: Open Interview (Rune) Release & Auto-Update CD
+name: voice2voice (Rune) Release & Auto-Update CD
 
 on:
   push:
@@ -81,11 +81,11 @@ jobs:
           key: release-linux-x64
       - name: Build release binary
         working-directory: rune-desktop
-        run: cargo build -p open-interview-rune --release --locked
+        run: cargo build -p voice2voice-rune --release --locked
       - name: Package Linux release
         run: |
           bash rune-desktop/apps/desktop/scripts/package-linux.sh \
-            rune-desktop/target/release/open-interview-rune \
+            rune-desktop/target/release/voice2voice-rune \
             "${RUNNER_TEMP}/dist-linux-x64" \
             "${{ needs.resolve-meta.outputs.version }}" \
             "x64"
@@ -116,11 +116,11 @@ jobs:
           key: release-macos-${{ matrix.arch }}
       - name: Build release binary
         working-directory: rune-desktop
-        run: cargo build -p open-interview-rune --release --locked --target ${{ matrix.target }}
+        run: cargo build -p voice2voice-rune --release --locked --target ${{ matrix.target }}
       - name: Package macOS release
         run: |
           bash rune-desktop/apps/desktop/scripts/package-macos.sh \
-            "rune-desktop/target/${{ matrix.target }}/release/open-interview-rune" \
+            "rune-desktop/target/${{ matrix.target }}/release/voice2voice-rune" \
             "${RUNNER_TEMP}/dist-macos-${{ matrix.arch }}" \
             "${{ needs.resolve-meta.outputs.version }}" \
             "${{ matrix.arch }}"
@@ -143,12 +143,12 @@ jobs:
           key: release-windows-x64
       - name: Build release binary
         working-directory: rune-desktop
-        run: cargo build -p open-interview-rune --release --locked
+        run: cargo build -p voice2voice-rune --release --locked
       - name: Package Windows release
         shell: pwsh
         run: |
           ./rune-desktop/apps/desktop/scripts/package-windows.ps1 `
-            -BinaryPath "rune-desktop/target/release/open-interview-rune.exe" `
+            -BinaryPath "rune-desktop/target/release/voice2voice-rune.exe" `
             -OutDir "${{ runner.temp }}/dist-windows-x64" `
             -Version "${{ needs.resolve-meta.outputs.version }}" `
             -Arch "x64"
@@ -181,14 +181,14 @@ jobs:
             --version "${{ needs.resolve-meta.outputs.version }}" \
             --channel "${{ needs.resolve-meta.outputs.channel }}" \
             --base-url "https://github.com/${{ github.repository }}/releases/download/${{ needs.resolve-meta.outputs.tag }}" \
-            --notes "Open Interview (Rune) ${{ needs.resolve-meta.outputs.tag }} (${{ needs.resolve-meta.outputs.channel }})" \
+            --notes "voice2voice (Rune) ${{ needs.resolve-meta.outputs.tag }} (${{ needs.resolve-meta.outputs.channel }})" \
             --output "${RUNNER_TEMP}/publish/latest.json"
           cat "${RUNNER_TEMP}/publish/latest.json"
       - name: Publish GitHub Release with auto-updater latest.json
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.resolve-meta.outputs.tag }}
-          name: Open Interview (Rune) ${{ needs.resolve-meta.outputs.tag }}
+          name: voice2voice (Rune) ${{ needs.resolve-meta.outputs.tag }}
           prerelease: ${{ needs.resolve-meta.outputs.channel != 'stable' }}
           draft: ${{ inputs.draft || false }}
           generate_release_notes: true

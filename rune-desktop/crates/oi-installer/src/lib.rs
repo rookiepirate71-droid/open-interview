@@ -172,8 +172,8 @@ fn validate_relative_path(relative_path: &str) -> Result<&Path, String> {
     Ok(path)
 }
 
-/// Curated Open Interview model & asset catalog.
-/// Exact Piper ONNX URLs and SHA-256 checksums mirror `open-interview/models.json`.
+/// Curated voice2voice model & asset catalog.
+/// Exact Piper ONNX URLs and SHA-256 checksums mirror `voice2voice/models.json`.
 pub fn curated_catalog() -> Vec<ModelAssetSpec> {
     vec![
         ModelAssetSpec {
@@ -262,7 +262,17 @@ pub fn default_models_dir() -> PathBuf {
     .map(PathBuf::from)
     .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
     .unwrap_or_else(|| PathBuf::from("."));
-    base.join("open-interview-rune").join("models")
+    models_under(&base)
+}
+
+fn models_under(base: &std::path::Path) -> PathBuf {
+    let current = base.join("voice2voice-rune").join("models");
+    let previous = base.join("open-interview-rune").join("models");
+    if !current.exists() && previous.is_dir() {
+        previous
+    } else {
+        current
+    }
 }
 
 /// Builds a deterministic 1-button install plan for the hardware recommendation,
@@ -615,10 +625,7 @@ pub fn execute_install_item_with_policy<F: FnMut(u64, u64)>(
                 on_progress(spec.total_size_bytes, spec.total_size_bytes);
                 Ok("faster-whisper already installed in active Python runtime".to_string())
             } else {
-                Err(
-                    "Run `pip install faster-whisper` in your Open Interview Python venv."
-                        .to_string(),
-                )
+                Err("Run `pip install faster-whisper` in your voice2voice Python venv.".to_string())
             }
         }
         AssetKind::HfWeights => {
@@ -668,6 +675,20 @@ mod tests {
     use super::*;
     use oi_hardware::{GpuInfo, ToolAvailability, recommend_config};
 
+    #[test]
+    fn prefer_current_models_but_reuse_prior_installs() -> std::io::Result<()> {
+        let base = std::env::temp_dir().join(format!("voice2voice-models-{}", std::process::id()));
+        std::fs::create_dir(&base)?;
+        let old = base.join("open-interview-rune/models");
+        let current = base.join("voice2voice-rune/models");
+        assert_eq!(models_under(&base), current);
+        std::fs::create_dir_all(&old)?;
+        assert_eq!(models_under(&base), old);
+        std::fs::create_dir_all(&current)?;
+        assert_eq!(models_under(&base), current);
+        std::fs::remove_dir_all(base)
+    }
+
     fn test_hw() -> HardwareProfile {
         HardwareProfile {
             os: "linux".to_string(),
@@ -696,7 +717,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
-        let payload = b"open-interview-verified-model-payload";
+        let payload = b"voice2voice-verified-model-payload";
         let expected = hex_encode(&Sha256::digest(payload));
         let dest = dir.join("piper/test.onnx");
 

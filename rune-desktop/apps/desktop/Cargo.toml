@@ -1,13 +1,13 @@
 [package]
-name = "open-interview-rune"
+name = "voice2voice-rune"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Native Voice2Voice desktop app built on Anomaly's Rune framework"
+description = "Native voice2voice desktop app built on Anomaly's Rune framework"
 publish = false
 
 [[bin]]
-name = "open-interview-rune"
+name = "voice2voice-rune"
 path = "src/main.rs"
 
 [[example]]

@@ -48,7 +48,7 @@ pub fn main() -> u8 {
             return check_voice(args[1])
         }
         if args.len() == 1 && args[0] == "--version" {
-            std.sys.Stdio.write_out("open-interview-blood 0.1.0-preview (windows-x64)\n") catch { std.sys.IoError { .. } => return 1u8 }
+            std.sys.Stdio.write_out("voice2voice-blood 0.1.0-preview (windows-x64)\n") catch { std.sys.IoError { .. } => return 1u8 }
             return 0u8
         }
         if args.len() == 1 && args[0] == "--replay" {

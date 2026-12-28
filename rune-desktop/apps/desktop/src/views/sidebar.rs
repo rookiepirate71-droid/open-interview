@@ -346,7 +346,7 @@ pub fn sidebar(s: &AppState, settings: bool, height: f32) -> El {
                 .justify_between()
                 .child(
                     row().center_y().gap(10.).child(mark(27.)).child(
-                        text("Voice2Voice")
+                        text("voice2voice")
                             .font(TextStyle::new(17., 640.))
                             .color(WHITE),
                     ),

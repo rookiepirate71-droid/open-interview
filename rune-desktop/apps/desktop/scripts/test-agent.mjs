@@ -119,7 +119,7 @@ test('packaged scene capture opens a guest studio and leaves the saved profile a
 }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'voice2voice scene '));
   t.after(() => rm(root, {recursive: true, force: true}));
-  const account = join(root, 'open-interview-rune');
+  const account = join(root, 'voice2voice-rune');
   await mkdir(account);
   const settings = JSON.stringify({profiles: [
     {name: 'HiddenUser', goal: '', mode: 'Interview', tint: 0, rate: 0},
@@ -132,7 +132,7 @@ test('packaged scene capture opens a guest studio and leaves the saved profile a
   const data = await readFile(join(root, 'scene.json'), 'utf8');
   assert.doesNotMatch(data, /HiddenUser|opening-stage/);
   const texts = JSON.parse(data).elements.map(e => e.text);
-  for (const label of ['Voice2Voice', 'Guest', 'Start with microphone']) assert.ok(texts.includes(label), label);
+  for (const label of ['voice2voice', 'Guest', 'Start with microphone']) assert.ok(texts.includes(label), label);
   assert.equal(await readFile(join(account, 'studio.json'), 'utf8'), settings);
   assert.deepEqual(await readdir(account), ['studio.json']);
   assert.ok(!(await readdir(root)).some(path => path.startsWith('oi-agent-')));
