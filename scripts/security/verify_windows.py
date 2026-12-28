@@ -76,9 +76,6 @@ def verify(client, archive, expected, files):
 
 
 def smoke(client,payload):
-    if client=="blood" and Path("mode").read_text().strip() != "normal":
-        print("Blood covered by matching archive evidence")
-        return
     import time
     for variant in [Path("mode").read_text().strip()]:
         print("mode",variant,flush=True)
@@ -110,18 +107,14 @@ def trial(client, payload,variant):
         env["SystemRoot"] = env["WINDIR"] = os.environ["SystemRoot"]
         env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
         variant=Path("mode").read_text().strip()
-        if variant in ("normal","system"):
-            for key in ("PROGRAMDATA","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","COMSPEC","PATHEXT","PSMODULEPATH","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH","SYSTEMDRIVE","OS","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","PUBLIC","ALLUSERSPROFILE"):
-                if key in os.environ: env[key]=os.environ[key]
-        if variant in ("normal","profile"):
-            for key in ("USERPROFILE","APPDATA","LOCALAPPDATA"):
-                env[key]=os.environ[key]
-        if variant=="powershell":
-            import time
-            t=time.monotonic()
-            ps=Path(env["PATH"])/"WindowsPowerShell/v1.0/powershell.exe"
-            r=subprocess.run([ps,"-NoProfile","-NonInteractive","-Command","Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.Devices.ComputerInfo]::new().TotalPhysicalMemory"],cwd=folder,env=env,capture_output=True,timeout=40)
-            print("powershell",round(time.monotonic()-t,2),r.returncode,"entries",len(set(os.listdir(folder))-payload.keys()))
+        variables = {
+            "data": ("PROGRAMDATA",),
+            "common": ("ALLUSERSPROFILE",),
+            "folders": ("PROGRAMDATA","ALLUSERSPROFILE","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","SYSTEMDRIVE","PUBLIC"),
+            "modules": ("PSMODULEPATH",),
+        }
+        for key in variables[variant]:
+            if key in os.environ: env[key]=os.environ[key]
         print(client, "checking version", flush=True)
         version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
                                  capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)

@@ -22,28 +22,23 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 52261838782
       - run: python -B -m unittest discover -s scripts/security -p test_verify_windows.py -v
-      - name: Fresh account baseline
+      - name: Fresh account folders
         if: always() && !cancelled()
         env:
-          TRIAL: baseline
+          TRIAL: folders
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account normal
+      - name: Fresh account data
         if: always() && !cancelled()
         env:
-          TRIAL: normal
+          TRIAL: data
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account system
+      - name: Fresh account common
         if: always() && !cancelled()
         env:
-          TRIAL: system
+          TRIAL: common
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account profile
+      - name: Fresh account modules
         if: always() && !cancelled()
         env:
-          TRIAL: profile
-        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account powershell
-        if: always() && !cancelled()
-        env:
-          TRIAL: powershell
+          TRIAL: modules
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
