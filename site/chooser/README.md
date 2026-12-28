@@ -24,17 +24,17 @@ is synthetic and stays in memory.
 
 ## Data gates
 
-Results for dcde6ea are historical. Wait for matched post-#70 Windows archives and results before replacing this baseline.
+Only use the ebbe1ff pair from run 52192671778 for this snapshot.
 Keep each app null until a reviewer confirms the public Windows x64 ZIP, downloads it
 without credentials, checks its SHA-256 against the approved artifact and tests extraction
 and launch. Then supply url (versioned repository release asset), sha256 (lowercase hex)
 and verified (true). The generator checks format and attestation, not network availability.
 
-Reproduce the revised snapshot with `python3 site/chooser/import_run.py results.json revision.json rune.html blood.html`
+Reproduce the matched snapshot with `python3 site/chooser/import_run.py results.json inference.jsonl site.json rune.html blood.html`
 and compare stdout with data.json. Keep all private inputs outside the tree.
 The importer checks the ZIP bytes and contents, executable identities, speech failures and
-summary statistics. It excludes speech timings. The strict test failed on the second
-answer in every measured attempt for both apps. Routing success does not establish
+summary statistics. It excludes speech timings. In all five strict trials per app, the first
+answer differed from the expected wording and the second matched exactly. Routing success does not establish
 recognition accuracy. Review the warning, run link, hardware and build IDs in chooser.html
 when changing runs. Follow [the comparison protocol](../../docs/desktop-comparison.md).
 Charts use a zero baseline with exact values in HTML.

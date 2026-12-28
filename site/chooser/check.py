@@ -65,14 +65,21 @@ with sync_playwright() as pw:
     assert page.locator('#install a[href$="desktop.html#install"]').count() == 1
     page.goto(base + "desktop.html#install")
     assert page.locator("#chooser").count() == 1
-    assert "baseline · dcde6ea" in page.locator("#chooser").inner_text()
+    assert "Windows results · ebbe1ff" in page.locator("#chooser").inner_text()
     assert page.locator("#chooser article a").count() == 0
     page.evaluate("document.fonts.ready")
     cards = page.locator("#chooser article")
     assert cards.count() == 2
     assert not page.locator('a[href*="rookiepirate71-droid/open-interview"]').count()
     assert page.locator("#chooser figure img").count() == 4
-    assert "Both apps failed" in page.locator("#chooser .warning").inner_text()
+    warning = page.locator("#chooser .warning").inner_text()
+    assert "Both apps failed" in warning and "second matched exactly" in warning
+    assert page.locator('#chooser a[href$="/actions/runs/52192671778"]').count() == 1
+    data = json.loads(Path(__file__).with_name("data.json").read_text())
+    assert page.locator("#chooser details code").all_text_contents() == list(data["archives"].values())
+    for caption, row in zip(page.locator("#chooser figcaption").all_text_contents(),
+                            data["measurements"], strict=True):
+        assert caption == f'Rune {row["Rune"]} {row["unit"]} · Blood {row["Blood"]} {row["unit"]}'
     assert page.locator("#chooser figure img").evaluate_all("imgs => imgs.every(i => i.naturalWidth > 0)")
     page.locator("#chooser summary").focus()
     page.keyboard.press("Enter")
@@ -88,7 +95,7 @@ with sync_playwright() as pw:
             page.evaluate("document.activeElement.blur()")
             page.set_viewport_size({"width": width, "height": 3000})
             page.locator("#chooser").evaluate("e => e.scrollIntoView({behavior: 'instant'})")
-            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"baseline-{width}.png")
+            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"matched-{width}.png")
     page.locator('a[href="#legacy"]').focus()
     page.keyboard.press("Enter")
     assert page.locator("#legacy:focus").count()
