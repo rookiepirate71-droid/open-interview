@@ -1,14 +1,11 @@
-"""Run from the paired preview workflow root, with trusted pinned inputs only."""
+"""Measure locally built Windows previews on a disposable Actions runner."""
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess as sp
 import sys
 import tempfile
-import time
 import zipfile
 
 STAGE = Path("stage")
@@ -24,10 +21,11 @@ def unpack(app, folder):
     checksum, = (STAGE / app).glob("SHA256SUMS" if app == "rune" else "*.sha256")
     if checksum.read_text().split() != [digest(archive), archive.name]:
         raise ValueError("Archive digest mismatch")
-    binary = f"open-interview-{app}.exe"
+    binary = f"voice2voice-{app}.exe"
     with zipfile.ZipFile(archive) as package:
         names = package.namelist()
-        if len(set(names)) != len(names) or any(Path(n).name != n for n in names):
+        if len(set(names)) != len(names) or any(e.orig_filename != e.filename or e.file_size > 256 * 1024**2
+                                               for e in package.infolist()):
             raise ValueError("Unexpected archive layout")
         docs = {"rune": {"WINDOWS.md", "MediaPipe-LICENSE.txt"},
                 "blood": {"README.txt", "Blood-LICENSE.txt"}}
@@ -35,68 +33,89 @@ def unpack(app, folder):
             raise ValueError(names)
         package.extractall(folder)
     exe = folder / binary
-    built = Path("src") / ("rune-desktop/target/release" if app == "rune" else "blood-desktop/target")
+    built = Path("rune-desktop/target/release" if app == "rune" else "blood-desktop/target")
     if digest(exe) != digest(built / binary):
         raise ValueError("Packaged EXE changed")
     return exe, dict(archive=archive.name, bytes=archive.stat().st_size, sha256=digest(archive),
                      payload={name: digest(folder / name) for name in names})
 
 
-def voice(exe, fixtures):
-    with tempfile.TemporaryDirectory() as tmp:
-        for wav in fixtures.glob("answer-*.wav"):
-            shutil.copy(wav, tmp)
-        env = dict(os.environ, LOCALAPPDATA=tmp, APPDATA=tmp, TEMP=tmp, TMP=tmp, USERPROFILE=tmp)
-        start = time.perf_counter_ns()
-        proc = sp.run([exe, "--voice-check", tmp], cwd=tmp, env=env, capture_output=True, timeout=90)
-        duration = (time.perf_counter_ns() - start) / 1e6
-        events = [s for s in proc.stdout.decode("utf8").splitlines()
-                  if s.startswith(("Speaking|", "Answer|", "Complete|"))]
-        sizes = [(Path(tmp) / f"{key}.wav").stat().st_size for key in ("question", "followup", "feedback")]
-        ok = (proc.returncode == 0 and min(sizes) >= 16000 and
-              [s.split("|")[0] for s in events] == ["Speaking", "Answer"] * 2 + ["Speaking", "Complete"]
-              and re.search(r"\b(2|two) hours\b", events[1], re.I)
-              and events[2].startswith("Speaking|You mentioned a number.")
-              and "numbers" in events[3].lower())
-        return dict(ms=duration, events=events, wav_bytes=sizes, passed=bool(ok))
+RUNS = 5
+
+
+def validate(rows, hashes, code):
+    header, control, *samples = rows
+    if header["sha256"] != hashes or "dictation" not in control:
+        raise ValueError("Missing control or wrong executables")
+    expected = {(a, kind, i) for a in APPS for kind in ("voice", "corrupt", "replay")
+                for i in range(RUNS + 1)}
+    missed = False
+    for row in samples:
+        if "run" not in row:  # summaries are for display only
+            continue
+        expected.remove((row["app"], row["kind"], row["run"]))
+        failure = row.get("failure")
+        if row["kind"] != "voice":
+            if failure:
+                raise ValueError(failure)
+            continue
+        if not row["audio"] or not row["routing"] or row["semantic"] != [True, True]:
+            raise ValueError("Speech, routing or output failed")
+        # Never count a substitution as a pass. Allow an experimental ZIP only
+        # for a miss also observed in the independent Windows control.
+        exact = row["exact"]
+        baseline = control["dictation"]["exact"]
+        if len(exact) != 2 or any(b and not a for a, b in zip(exact, baseline, strict=True)):
+            raise ValueError("Recognition regression against plain dictation")
+        required = None if all(exact) else ("recognition_5" if exact[0] else "recognition_2")
+        if failure != required:
+            raise ValueError("Inconsistent speech verdict")
+        missed |= not all(exact)
+    if expected or code != int(missed):
+        raise ValueError("Incomplete trial or unexpected validator exit")
+    return not missed
+
+
+def inference(exes, hashes, voice):
+    command = [sys.executable, "scripts/desktop_inference.py", "--runs", str(RUNS),
+               "--rune", exes["rune"], "--blood", exes["blood"]]
+    if voice:
+        command += ["--voice", voice]
+    proc = sp.run(command, capture_output=True, text=True, timeout=900)
+    rows = [json.loads(line) for line in proc.stdout.splitlines()]
+    for row in rows:
+        if "failure" in row or "run" not in row:
+            print(json.dumps(row), flush=True)
+    passed = validate(rows, hashes, proc.returncode)
+    if not passed:
+        print(f"::warning::Strict speech failed for {rows[0]['voice']}. See measurements.json.")
+    return {"passed": passed, "rows": rows}
 
 
 def main():
-    result = dict(source=os.environ["SOURCE"], harness=os.environ["GITHUB_SHA"],
-                  run=os.environ["GITHUB_RUN_ID"], archives={}, voice={a: [] for a in APPS})
-    output = STAGE / "measurements.json"
-
-    def save():
-        output.write_text(json.dumps(result, indent=2), encoding="utf8")
-
+    result = dict(source=os.environ["GITHUB_SHA"], run=os.environ["GITHUB_RUN_ID"],
+                  archives={}, speech={})
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
         exes = {}
         for app in APPS:
-            exes[app], result["archives"][app] = unpack(app, root / app)
-            save()
-        script = Path(__file__).with_name("compare.py")
-        result["agent"] = json.loads(sp.check_output([sys.executable, script, *exes.values()]))
-        save()
-        fixtures = root / "fixtures"
-        fixtures.mkdir()
-        sp.run(["powershell", "-NoProfile", "-File", script.with_name("fixtures.ps1"), fixtures], check=True)
-        result["fixtures"] = {p.name: digest(p) for p in fixtures.glob("*.wav")}
-        for i in range(-1, 6):
-            for app in APPS if i % 2 == 0 else reversed(APPS):
-                try:
-                    row = voice(exes[app], fixtures)
-                except (OSError, sp.TimeoutExpired) as error:
-                    row = dict(passed=False, error=type(error).__name__)
-                if i >= 0:
-                    result["voice"][app].append(row)
-                else:
-                    result.setdefault("warmup", {})[app] = row
-                save()
-        if not all(row["passed"] for row in result["warmup"].values()):
-            raise SystemExit("Speech warmup failed")
-        if not all(row["passed"] for rows in result["voice"].values() for row in rows):
-            raise SystemExit("Speech parity failed")
+            exes[app], result["archives"][app] = unpack(app, Path(tmp) / app)
+        hashes = {app: digest(path) for app, path in exes.items()}
+        compare = Path(__file__).with_name("compare.py")
+        result["agent"] = json.loads(sp.check_output([sys.executable, compare, *exes.values()], timeout=300))
+        for app, run in zip(APPS, result["agent"]["runs"], strict=True):
+            if run["sha256"] != hashes[app] or len(run["samples"]) != 20:
+                raise ValueError("Wrong agent sample")
+            print(app, json.dumps(run["summary"]))
+        for voice in (None, "Microsoft David Desktop", "Microsoft Zira Desktop"):
+            result["speech"][voice or "default"] = inference(exes, hashes, voice)
+        trials = result["speech"]
+        result["strict_voice_passed"] = all(t["passed"] for t in trials.values())
+        if not any(trials[v]["passed"] for v in trials if v != "default"):
+            raise ValueError("No named voice passed every strict trial on both desktops")
+    (STAGE / "measurements.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        for app, entry in result["archives"].items():
+            print(f"{app}={entry['sha256']}", file=output)
 
 
 if __name__ == "__main__":

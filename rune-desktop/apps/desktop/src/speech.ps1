@@ -57,7 +57,8 @@ METER_SOURCE
     $voice.Rate = [int]$env:OI_RATE
     $setup = 'Speech recognition could not start. Check the English (US) speech pack.'
     $reader = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]'en-US')
-    $reader.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
+    $grammar = [System.Speech.Recognition.DictationGrammar]::new()
+    $reader.LoadGrammar($grammar)
     $reader.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(850)
     $reader.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1200)
     [Meter]::Attach($reader)
@@ -77,6 +78,11 @@ METER_SOURCE
     $next = $prompts[1]
     if ($env:OI_MODE -eq 'interview' -and $first -match $measure) {
         $next = 'You mentioned a number. How did you verify it, and which part was your own contribution?'
+        # Supply the spoken follow-up, never an expected answer. Keep plain dictation on older engines.
+        try { $grammar.SetDictationContext($next + ' ', $null) }
+        catch [System.Management.Automation.MethodInvocationException] {
+            [Console]::Error.WriteLine('Dictation context unavailable. Continuing with plain recognition.')
+        }
     }
     Speak followup $next
     $second = Listen 2

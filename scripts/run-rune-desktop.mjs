@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Default desktop runtime launcher for Open Interview (Native Rust Rune Desktop).
+ * Default desktop runtime launcher for voice2voice (Native Rust Rune Desktop).
  *
  * Replaces the legacy Electron launcher (`electron-vite` / `electron-builder`) as the
  * default `dev`, `build`, `start`, `test`, and `package` entrypoint in `package.json`.
@@ -28,14 +28,14 @@ function buildEnv() {
     }
   }
   if (!env.CARGO_TARGET_DIR) {
-    env.CARGO_TARGET_DIR = path.join(homedir(), ".cache", "open-interview-rune-target");
+    env.CARGO_TARGET_DIR = path.join(homedir(), ".cache", "voice2voice-rune-target");
   }
   return env;
 }
 
 function resolvePlan(command, extraArgs, env) {
-  const pkgArgs = ["--manifest-path", manifestPath, "-p", "open-interview-rune"];
-  const binName = platform() === "win32" ? "open-interview-rune.exe" : "open-interview-rune";
+  const pkgArgs = ["--manifest-path", manifestPath, "-p", "voice2voice-rune"];
+  const binName = platform() === "win32" ? "voice2voice-rune.exe" : "voice2voice-rune";
   const releaseBin = path.join(env.CARGO_TARGET_DIR, "release", binName);
   const debugBin = path.join(env.CARGO_TARGET_DIR, "debug", binName);
 
@@ -173,7 +173,7 @@ function main() {
   });
   if (result.error) {
     console.error(
-      `Failed to run ${plan.executable} for Open Interview Rune desktop: ${result.error.message}`
+      `Failed to run ${plan.executable} for voice2voice Rune desktop: ${result.error.message}`
     );
     process.exit(1);
   }

@@ -1,9 +1,10 @@
 // Run against the desktop with --agent or the console example.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile, rmdir, unlink } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { mkdir, mkdtemp, readFile, readdir, rm, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -112,6 +113,30 @@ test('invalid requests recover on the next line and fail the batch', {timeout: 3
     await step({op: 'expect', state: {active: true}}, false);
     await step({op: 'expect', state: {active: false, answers: 0, scoring: false}});
   }, 1));
+
+test('packaged scene capture opens a guest studio and leaves the saved profile alone', {
+  skip: !process.env.OI_DESKTOP_EXE && 'requires the desktop executable',
+}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'voice2voice scene '));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const account = join(root, 'voice2voice-rune');
+  await mkdir(account);
+  const settings = JSON.stringify({profiles: [
+    {name: 'HiddenUser', goal: '', mode: 'Interview', tint: 0, rate: 0},
+  ]});
+  await writeFile(join(account, 'studio.json'), settings);
+  execFileSync(resolve(exe), ['--scene', 'studio', '--tree', 'scene.json'], {
+    cwd: root, windowsHide: true, timeout: 30000,
+    env: {...process.env, LOCALAPPDATA: root, TEMP: root, TMP: root},
+  });
+  const data = await readFile(join(root, 'scene.json'), 'utf8');
+  assert.doesNotMatch(data, /HiddenUser|opening-stage/);
+  const texts = JSON.parse(data).elements.map(e => e.text);
+  for (const label of ['voice2voice', 'Guest', 'Start with microphone']) assert.ok(texts.includes(label), label);
+  assert.equal(await readFile(join(account, 'studio.json'), 'utf8'), settings);
+  assert.deepEqual(await readdir(account), ['studio.json']);
+  assert.ok(!(await readdir(root)).some(path => path.startsWith('oi-agent-')));
+});
 
 test('opt-in offscreen render returns the current studio as a PNG', {
   timeout: 45000, skip: !process.env.OI_TEST_AGENT_PNG && 'requires a graphics adapter',

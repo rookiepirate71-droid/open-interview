@@ -1,21 +1,16 @@
 //! The packaged --agent entry point and console example share this isolated driver.
 pub fn run(args: Vec<String>) -> std::io::Result<std::process::ExitCode> {
-    use std::{env, fs, process};
+    use std::process;
     let ram = match args.as_slice() {
         [] => None,
         [flag, n] if flag == "--fixture-ram-mib" => n.parse::<u64>().ok(),
         _ => None,
     };
     if !args.is_empty() && ram.is_none() {
-        eprintln!("usage: open-interview-rune --agent [--fixture-ram-mib N] < requests.jsonl");
+        eprintln!("usage: voice2voice-rune --agent [--fixture-ram-mib N] < requests.jsonl");
         return Ok(process::ExitCode::from(2));
     }
-    // Never open a previous run's vault, even after an interrupted test.
-    let root = env::temp_dir().join(format!("oi-agent-{}", process::id()));
-    fs::create_dir(&root)?;
-    let outcome = driver::run(&root, ram);
-    fs::remove_dir_all(root)?;
-    outcome
+    crate::state::AppState::isolated(|state| driver::run(state, ram))
 }
 
 mod driver {
@@ -266,9 +261,7 @@ mod driver {
         }
     }
 
-    pub fn run(root: &Path, ram: Option<u64>) -> io::Result<ExitCode> {
-        let mut state =
-            AppState::with_vault_path(None, root.join("vault.json"), root.join("models"));
+    pub fn run(mut state: AppState, ram: Option<u64>) -> io::Result<ExitCode> {
         if let Some(mib) = ram {
             state.detected_ram_mib = mib;
         }
