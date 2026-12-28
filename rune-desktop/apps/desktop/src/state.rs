@@ -112,6 +112,16 @@ pub struct AppState {
 }
 
 impl AppState {
+    pub fn isolated<T>(run: impl FnOnce(Self) -> std::io::Result<T>) -> std::io::Result<T> {
+        // Never open a previous run's vault, even after an interrupted capture.
+        let root = std::env::temp_dir().join(format!("oi-agent-{}", std::process::id()));
+        std::fs::create_dir(&root)?;
+        let state = Self::with_vault_path(None, root.join("vault.json"), root.join("models"));
+        let outcome = run(state);
+        std::fs::remove_dir_all(root)?;
+        outcome
+    }
+
     pub fn new(app_handle: Option<AppHandle<AppState>>) -> Self {
         Self::with_vault_path(
             app_handle,
