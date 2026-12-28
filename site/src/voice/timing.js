@@ -14,11 +14,17 @@ export function restore(data) {
   return model;
 }
 
-export function energy(block) {
-  let sum = 0;
-  for (const sample of block) sum += sample * sample;
-  return 10 * Math.log10(Math.max(1e-10, sum / (block.length * 32768 ** 2)));
+export function measure(block) {
+  let sum = 0, rails = 0, flat = true;
+  for (const sample of block) {
+    sum += sample * sample;
+    if (sample===32767 || sample===-32768) rails++;
+    if (sample!==block[0]) flat=false;
+  }
+  const db = 10 * Math.log10(Math.max(1e-10, sum / (block.length * 32768 ** 2)));
+  return {db,clipped:rails*100>=block.length,flat};
 }
+export const energy = block => measure(block).db;
 
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 
@@ -46,25 +52,26 @@ export class Timing {
   }
   push(block, room) {
     const m = this.model;
-    const db = energy(block);
+    const signal = measure(block);
+    const {db,clipped} = signal;
     const voiced = db > this.cutoff + (this.frames ? -4 : 0);
-    if (this.learn && db > -94) {
+    if (this.learn && !clipped && !signal.flat && db > -94) {
       if (!voiced && !this.frames) m.noise = clamp(m.noise + .025 * (db - m.noise), -94, -32);
       if (voiced && this.loud >= 3) m.speech = clamp(m.speech + .016 * (db - m.speech), -54, 0);
     }
     this.loud = voiced ? this.loud + 1 : 0;
     if (!this.frames) {
-      this.lead.push(block);
+      this.lead.push({block,signal});
       if (this.lead.length > 10) this.lead.shift();
       if (this.loud < 3) return;
       room.begin();
-      for (const part of this.lead) room.append(part);
+      for (const part of this.lead) room.append(part.block,part.signal);
       this.frames = this.lead.length;
       this.lead = [];
     } else {
-      room.append(block);
+      room.append(block,signal);
       this.frames++;
-      if (this.learn && voiced && this.quiet >= 4) {
+      if (this.learn && !clipped && voiced && this.quiet >= 4) {
         m.gap = clamp(m.gap + 35 * (.9 - Number(this.quiet * 20 <= m.gap)), 100, 1000);
       }
       this.quiet = voiced ? 0 : this.quiet + 1;
