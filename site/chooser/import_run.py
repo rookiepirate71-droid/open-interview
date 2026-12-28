@@ -1,53 +1,88 @@
-"""Reproduce the matched Windows snapshot from measurements, retest and private packages."""
-import base64
+"""Read an unpacked windows-pair artifact without executing either application."""
 import hashlib
-import io
-import zipfile
 import json
 import math
+from pathlib import Path
 import statistics
 import sys
-from pathlib import Path
-
-raw = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-strict = [json.loads(line) for line in Path(sys.argv[2]).read_text(encoding="utf-8").splitlines()]
-site = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
-if (raw["run"] != "52192671778"
-        or raw["source"] != "ebbe1ffa05cc14d3237966b79c3ad50a3fd4cf94"
-        or raw["harness"] != "513219b1cbe508dd1666a289d29196b38b724140"
-        or any(site[k] != v for k, v in raw.items())
-        or site["strict_inference"] != strict
-        or strict[1]["fixture_sha256"] != raw["fixtures"]
-        or site["strict_voice_passed"] is not False):
-    raise ValueError("Expected the matched Windows pair and strict retest")
+import zipfile
 
 names = ("Rune", "Blood")
+voices = {"default": "system default", "Microsoft David Desktop": "Microsoft David Desktop",
+          "Microsoft Zira Desktop": "Microsoft Zira Desktop"}
+docs = {"rune": {"WINDOWS.md", "MediaPipe-LICENSE.txt"},
+        "blood": {"README.txt", "Blood-LICENSE.txt"}}
+
+
+def verify_package(folder, key, archive, run):
+    package, = folder.glob("*.zip")
+    checksum, = folder.glob("SHA256SUMS" if key == "rune" else "*.zip.sha256")
+    digest = hashlib.sha256(package.read_bytes()).hexdigest()
+    if (package.name != archive["archive"] or not package.name.startswith(f"voice2voice-{key}-")
+            or package.stat().st_size != archive["bytes"] or digest != archive["sha256"]
+            or checksum.read_text(encoding="utf-8").split() != [digest, package.name]):
+        raise ValueError("ZIP metadata or checksum mismatch")
+    binary = f"voice2voice-{key}.exe"
+    with zipfile.ZipFile(package) as files:
+        expected = docs[key] | {binary}
+        if (set(files.namelist()) != expected or len(files.namelist()) != len(expected)
+                or any(f.file_size > 256 * 1024**2 for f in files.infolist())):
+            raise ValueError("Unexpected ZIP contents")
+        payload = {f: hashlib.sha256(files.read(f)).hexdigest() for f in expected}
+        if payload != archive["payload"] or files.getinfo(binary).file_size != run["bytes"]:
+            raise ValueError("Unexpected payload or executable size")
+    if (run["sha256"] != payload[binary] or len(run["samples"]) != 20
+            or not run["version"].startswith(f"voice2voice-{key} ")):
+        raise ValueError("Wrong agent samples")
+    return payload[binary]
+
+
+def speech_results(raw, hashes):
+    if set(raw["speech"]) != set(voices):
+        raise ValueError("Expected default, David and Zira trials")
+    results = {}
+    for key, label in voices.items():
+        trial = raw["speech"][key]
+        if len(trial["rows"]) < 2:
+            raise ValueError("Missing speech rows")
+        header, control, *rows = trial["rows"]
+        if header["voice"] != label or header["sha256"] != hashes or "dictation" not in control:
+            raise ValueError("Wrong voice, control or executables")
+        results[key] = {}
+        for app in hashes:
+            tests = [r for r in rows if r["app"] == app and r["kind"] == "voice"]
+            samples = [r for r in tests if r.get("warmup") is False]
+            summary, = (r for r in tests if "passed" in r)
+            # Bind the explanatory copy to the per-answer evidence, not only the job result.
+            passed = key == "Microsoft Zira Desktop"
+            if (sorted(r["run"] for r in samples) != list(range(1, 6))
+                    or any(r["exact"] != [passed, True] or r["semantic"] != [True, True]
+                           or not r["routing"] or not r["audio"]
+                           or r.get("failure") != (None if passed else "recognition_2")
+                           for r in samples)):
+                raise ValueError("Review the speech disclosure")
+            count = sum(all(r["exact"]) for r in samples)
+            if (summary["passed"], summary["failed"]) != (count, 5 - count):
+                raise ValueError("Inconsistent voice summary")
+            results[key][app] = count
+        if trial["passed"] is not all(n == 5 for n in results[key].values()):
+            raise ValueError("Inconsistent voice verdict")
+    if raw["strict_voice_passed"] is not all(t["passed"] for t in raw["speech"].values()):
+        raise ValueError("Inconsistent strict verdict")
+    return results
+
+
+root = Path(sys.argv[1])
+raw = json.loads((root / "measurements.json").read_bytes())
+if (raw["run"] != "52261838782"
+        or raw["source"] != "04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd"):
+    raise ValueError("Review the source and run before updating the snapshot")
 runs = raw["agent"]["runs"]
 archives = raw["archives"]
-for name, run, path in zip(names, runs, sys.argv[4:], strict=True):
-    key = name.lower()
-    page = Path(path).read_text(encoding="utf-8")
-    blob = base64.b64decode(page.split("base64,", 1)[1].split('"', 1)[0], validate=True)
-    archive = archives[key]
-    if len(blob) != archive["bytes"] or hashlib.sha256(blob).hexdigest() != archive["sha256"]:
-        raise ValueError("ZIP mismatch")
-    with zipfile.ZipFile(io.BytesIO(blob)) as files:
-        payload = {f: hashlib.sha256(files.read(f)).hexdigest() for f in files.namelist()}
-        if payload != archive["payload"] or len(payload) != len(files.namelist()):
-            raise ValueError("Unexpected ZIP contents")
-        if files.getinfo(f"open-interview-{key}.exe").file_size != run["bytes"]:
-            raise ValueError("Executable size mismatch")
-    digest = archives[key]["payload"][f"open-interview-{key}.exe"]
-    if strict[0]["sha256"][key] != digest or run["sha256"] != digest or len(run["samples"]) != 20:
-        raise ValueError("Unexpected executable or sample count")
-    trials = [r for r in strict if r.get("kind") == "voice" and r["app"] == key
-              and r.get("warmup") is False]
-    result, = (r for r in strict if "passed" in r and r.get("kind") == "voice" and r["app"] == key)
-    if (result != site["strict_summary"][key] or (result["passed"], result["failed"]) != (0, 5)
-            or [r["run"] for r in trials] != list(range(1, 6))
-            or any(r["exact"] != [False, True] or r["semantic"] != [True, True]
-                   or not r["routing"] or not r["audio"] for r in trials)):
-        raise ValueError("Review the speech warning")
+hashes = {}
+for name, run in zip(names, runs, strict=True):
+    app = name.lower()
+    hashes[app] = verify_package(root / app, app, archives[app], run)
 
 
 def row(metric, unit, values, method):
@@ -73,6 +108,8 @@ def process(metric, unit, field, divisor, method):
 data = {
     "Rune": None, "Blood": None,
     "run": raw["run"],
+    "source": raw["source"],
+    "speech": speech_results(raw, hashes),
     "archives": {n: archives[n.lower()]["sha256"] for n in names},
     "measurements": [
         row("Download size", "MiB", [round(archives[n.lower()]["bytes"] / 2**20, 2)

@@ -1,10 +1,25 @@
 {
   "Rune": null,
   "Blood": null,
-  "run": "52192671778",
+  "run": "52261838782",
+  "source": "04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd",
+  "speech": {
+    "default": {
+      "rune": 0,
+      "blood": 0
+    },
+    "Microsoft David Desktop": {
+      "rune": 0,
+      "blood": 0
+    },
+    "Microsoft Zira Desktop": {
+      "rune": 5,
+      "blood": 5
+    }
+  },
   "archives": {
-    "Rune": "8cd17c692be4ba1e2ac23298f7505239475a03738ba71a2b45a81d867ced5025",
-    "Blood": "fc528afe68d5aad78ec5434f1b959c83c8ddd10163d71a9aa464ac9e4cd6b49e"
+    "Rune": "a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e",
+    "Blood": "afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6"
   },
   "measurements": [
     {
@@ -12,7 +27,7 @@
       "unit": "MiB",
       "verified": true,
       "method": "Compressed Windows x64 ZIP.",
-      "Rune": 20.19,
+      "Rune": 21.26,
       "Blood": 0.62
     },
     {
@@ -20,24 +35,24 @@
       "unit": "MiB",
       "verified": true,
       "method": "Extracted application file alone.",
-      "Rune": 40.58,
+      "Rune": 43.56,
       "Blood": 1.26
     },
     {
       "metric": "Median headless startup",
       "unit": "ms",
       "verified": true,
-      "method": "Process start to the first state response in headless mode. 95th percentile \u00b7 Rune 267.6 ms \u00b7 Blood 9.1 ms.",
-      "Rune": 253.15,
-      "Blood": 8.56
+      "method": "Process start to the first state response in headless mode. 95th percentile \u00b7 Rune 247.25 ms \u00b7 Blood 8.21 ms.",
+      "Rune": 219.72,
+      "Blood": 7.29
     },
     {
       "metric": "Median peak memory",
       "unit": "MiB",
       "verified": true,
-      "method": "Peak working set of the main process only. 95th percentile \u00b7 Rune 23.46 MiB \u00b7 Blood 7.2 MiB.",
-      "Rune": 23.38,
-      "Blood": 7.19
+      "method": "Peak working set of the main process only. 95th percentile \u00b7 Rune 23.52 MiB \u00b7 Blood 7.18 MiB.",
+      "Rune": 23.43,
+      "Blood": 7.18
     }
   ]
 }

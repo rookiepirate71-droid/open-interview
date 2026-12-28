@@ -111,6 +111,13 @@ def stage(root):
             raise ValueError(f"Manifest mismatch for {name}")
     data = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
     cards = Template((HERE / "chooser.html").read_text(encoding="utf-8")).substitute(
+        source=escape(data["source"][:8]),
+        run=int(data["run"]),
+        speech="".join(
+            f'<tr><th scope="row">{escape("System default" if voice == "default" else voice)}</th>'
+            f'<td>{int(scores["rune"])}/5</td><td>{int(scores["blood"])}/5</td></tr>'
+            for voice, scores in data["speech"].items()
+        ),
         evidence=f'{REPO}/actions/runs/{int(data["run"])}',
         hashes="".join(f"<p>{name} ZIP <code>{escape(data['archives'][name])}</code></p>"
                        for name in ("Rune", "Blood")),

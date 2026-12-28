@@ -62,3 +62,21 @@
 @media (max-width: 48rem) {
   #chooser .charts { grid-template-columns: minmax(0, 1fr) }
 }
+#chooser .speech {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font: inherit;
+}
+#chooser .speech caption { text-align: left; padding-bottom: .5rem }
+#chooser .speech :is(th, td) {
+  padding: .65rem .3rem;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+  font: inherit;
+  text-align: center;
+}
+#chooser .speech th { font-weight: 600 }
+#chooser .speech th:first-child { width: 54%; text-align: left }

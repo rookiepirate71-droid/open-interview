@@ -23,14 +23,19 @@
     </article>
   </div>
   <a href="#legacy">Earlier Rune downloads ↓</a>
-  <h3>Windows results · ebbe1ff</h3>
-  <div class="warning"><strong>Both apps failed the strict speech check.</strong>
-    In all five trials per app, the first answer differed from the expected wording and the second matched exactly. Both answers passed the meaning check. Routing and audio checks also passed.</div>
+  <h3>Windows results · $source</h3>
+  <div class="warning"><strong>Both apps failed the overall strict speech check.</strong>
+    With the default voice and Microsoft David, the first answer differed from the expected wording and the second matched exactly. With Microsoft Zira, both answers matched in every trial. Meaning, routing and audio checks passed throughout.</div>
+  <table class="speech">
+    <caption>Exact matches for both answers in five synthetic trials per voice</caption>
+    <thead><tr><th scope="col">Input voice</th><th scope="col">Rune</th><th scope="col">Blood</th></tr></thead>
+    <tbody>$speech</tbody>
+  </table>
   <p>These charts cover file sizes and headless processes. They cannot predict how quickly either app responds in a live interview.</p>
   <div class="charts">$comparison</div>
   <details><summary>Test setup and ZIP checksums</summary>
-    <p>Windows Server 2025 x64 runner · build 26100 · Xeon 6973P-C · 4 logical CPUs · 16 GiB RAM. We alternated apps after a warm-up pair and measured 20 fresh headless processes per app. Percentiles use nearest rank. The separate speech tests used synthetic audio.</p>
-    <p>Source ebbe1ff · harness 513219b · strict retest dfb3e1c. The harness supplied Rune’s Windows guide after compilation. <a href="$evidence">Windows run 52192671778 ↗</a></p>
+    <p>Windows Server 2025 x64 runner · build 26100 · Xeon 6973P-C · 4 logical CPUs. We alternated apps after a warm-up pair and measured 20 fresh headless processes per app. Percentiles use nearest rank. The separate speech tests used synthetic audio.</p>
+    <p>Tested merge $source · <a href="$evidence">Windows run $run ↗</a></p>
     $hashes
   </details>
 </div>

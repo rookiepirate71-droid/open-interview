@@ -65,7 +65,7 @@ with sync_playwright() as pw:
     assert page.locator('#install a[href$="desktop.html#install"]').count() == 1
     page.goto(base + "desktop.html#install")
     assert page.locator("#chooser").count() == 1
-    assert "Windows results · ebbe1ff" in page.locator("#chooser").inner_text()
+    assert "Windows results · 04608a78" in page.locator("#chooser").inner_text()
     assert page.locator("#chooser article a").count() == 0
     page.evaluate("document.fonts.ready")
     cards = page.locator("#chooser article")
@@ -74,7 +74,10 @@ with sync_playwright() as pw:
     assert page.locator("#chooser figure img").count() == 4
     warning = page.locator("#chooser .warning").inner_text()
     assert "Both apps failed" in warning and "second matched exactly" in warning
-    assert page.locator('#chooser a[href$="/actions/runs/52192671778"]').count() == 1
+    assert page.locator("#chooser .speech tbody td").all_text_contents() == ["0/5"] * 4 + ["5/5"] * 2
+    assert page.locator("#chooser .speech tbody th").all_text_contents() == [
+        "System default", "Microsoft David Desktop", "Microsoft Zira Desktop"]
+    assert page.locator('#chooser a[href$="/actions/runs/52261838782"]').count() == 1
     data = json.loads(Path(__file__).with_name("data.json").read_text())
     assert page.locator("#chooser details code").all_text_contents() == list(data["archives"].values())
     for caption, row in zip(page.locator("#chooser figcaption").all_text_contents(),
@@ -95,7 +98,7 @@ with sync_playwright() as pw:
             page.evaluate("document.activeElement.blur()")
             page.set_viewport_size({"width": width, "height": 3000})
             page.locator("#chooser").evaluate("e => e.scrollIntoView({behavior: 'instant'})")
-            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"matched-{width}.png")
+            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"pair-{width}.png")
     page.locator('a[href="#legacy"]').focus()
     page.keyboard.press("Enter")
     assert page.locator("#legacy:focus").count()

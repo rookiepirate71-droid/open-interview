@@ -24,19 +24,35 @@ is synthetic and stays in memory.
 
 ## Data gates
 
-Only use the ebbe1ff pair from run 52192671778 for this snapshot.
+Run 52261838782 tested merge 04608a78 with PR head 5c899b2. The source in measurements.json
+and the checkout log identify the merge. Use only that run’s windows-pair-1 for this snapshot.
 Keep each app null until a reviewer confirms the public Windows x64 ZIP, downloads it
 without credentials, checks its SHA-256 against the approved artifact and tests extraction
 and launch. Then supply url (versioned repository release asset), sha256 (lowercase hex)
 and verified (true). The generator checks format and attestation, not network availability.
 
-Reproduce the matched snapshot with `python3 site/chooser/import_run.py results.json inference.jsonl site.json rune.html blood.html`
-and compare stdout with data.json. Keep all private inputs outside the tree.
-The importer checks the ZIP bytes and contents, executable identities, speech failures and
-summary statistics. It excludes speech timings. In all five strict trials per app, the first
-answer differed from the expected wording and the second matched exactly. Routing success does not establish
-recognition accuracy. Review the warning, run link, hardware and build IDs in chooser.html
-when changing runs. Follow [the comparison protocol](../../docs/desktop-comparison.md).
+Download the private artifact outside the repository and compare the generated JSON.
+
+```sh
+pair=$(mktemp -d)
+gh run download 52261838782 --name windows-pair-1 --dir "$pair"
+python3 site/chooser/import_run.py "$pair" > "$pair/generated.json"
+cmp "$pair/generated.json" site/chooser/data.json
+python3 site/chooser/check_import.py "$pair"
+```
+
+The importer reads measurements.json plus the rune/ and blood/ ZIPs and checksum files.
+It checks the voice2voice EXEs against each speech header and headless sample group.
+The workflow can succeed when one named voice passes. Overall strict recognition failed.
+Default and David each passed zero of five exact trials per app. Zira passed all five.
+Speech timing is excluded. Review the per-answer tests and explanatory copy together
+before changing the pinned run.
+
+The ebbe1ff snapshot and its checksums are preserved separately in history/ebbe1ff.json.
+For that run only, use import_run.py from eb62fd7 with measurements, inference JSONL,
+site JSON, Rune HTML and Blood HTML in that order. Its single-voice results never enter
+the current comparison.
+
 Charts use a zero baseline with exact values in HTML.
 
 ## Publication and rollback
