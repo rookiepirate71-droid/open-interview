@@ -1,7 +1,9 @@
 """Keep the preview policy separate from the strict transcript verdict."""
 import unittest
 
-from windows import APPS, RUNS, validate
+from unittest.mock import patch
+
+from windows import APPS, RUNS, measurement_environment, validate
 
 
 def trials():
@@ -12,6 +14,11 @@ def trials():
 
 
 class Preview(unittest.TestCase):
+    @patch.dict("os.environ", {"SYSTEMROOT": "Windows", "PSMODULEPATH": "modules",
+                               "GITHUB_OUTPUT": "commands", "SYNTHETIC_SECRET": "private"}, clear=True)
+    def test_measurement_environment(self):
+        self.assertEqual(measurement_environment(), {"SYSTEMROOT": "Windows", "PSMODULEPATH": "modules"})
+
     def test_speech_substitution_is_visible_even_in_warmup(self):
         rows = trials()
         self.assertTrue(validate(rows, {}, 0))

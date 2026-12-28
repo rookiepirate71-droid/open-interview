@@ -133,8 +133,10 @@ This probe changes no shared settings and cannot promote a failed baseline.
 
 The [paired build](../.github/workflows/windows-preview.yml) packages both
 clients from one checkout and checks the extracted binaries against the builds.
-The GitHub artifact includes the ZIPs, checksums and `measurements.json`.
-It contains 20 alternating agent runs per app and separate speech trials
+PR jobs verify the ZIPs on the build runner and discard the staged files.
+Non-PR reusable calls retain the ZIPs, checksums and `measurements.json`
+in a GitHub artifact. The measurements file contains 20 alternating agent
+runs per app and separate speech trials
 with the system default, David and Zira. The default can duplicate a named voice.
 Each trial has one warmup and five measured runs per app and case.
 

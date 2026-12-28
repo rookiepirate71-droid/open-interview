@@ -1,4 +1,4 @@
-"""Run on an independent Windows runner with paired build evidence."""
+"""Run on a hosted Windows runner with paired build evidence."""
 
 import argparse
 import json
@@ -30,7 +30,7 @@ def inspect_stage(stage, source, run, expected):
 
 def inventory():
     require(os.name == "nt", "Windows runner required")
-    print("Hosted runner with preinstalled software. No build setup. This cannot establish "
+    print("Hosted runner with preinstalled software. This cannot establish "
           "stock Windows compatibility, SmartScreen behavior, GUI or physical device support.",
           flush=True)
     subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", r"""
@@ -44,7 +44,7 @@ def inventory():
         foreach ($dll in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll','ucrtbase.dll') {
             $path = Join-Path "$env:SystemRoot\System32" $dll
             if (Test-Path -LiteralPath $path) {
-                Write-Output "$dll preinstalled $((Get-Item -LiteralPath $path).VersionInfo.FileVersion)"
+                Write-Output "$dll present in System32 $((Get-Item -LiteralPath $path).VersionInfo.FileVersion)"
             } else { Write-Output "$dll absent in System32" }
         }
     """], check=True, timeout=30)

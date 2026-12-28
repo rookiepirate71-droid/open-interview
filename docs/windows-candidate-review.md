@@ -70,17 +70,24 @@ inventory remaining profile files. Withhold signoff for missing evidence or fail
 
 ### Paired Actions check
 
-On pull requests the [review workflow](../.github/workflows/windows-review.yml)
-downloads only artifact 18036094537 from run 52261838782. It checks both ZIP
-hashes and the original merge commit against pins in the workflow. Expiry
-or mismatch stops the check. There is no fallback build or upload.
+For changes to either client, the measurement harness or the security checks,
+the [review workflow](../.github/workflows/windows-review.yml) calls the
+[paired build](../.github/workflows/windows-preview.yml) on the current PR
+merge revision. One disposable Windows job builds, packages and measures both
+clients. It passes the two measured ZIP hashes directly to the standard-user
+step. Before launch the verifier checks the commit and run ID, both hashes
+and all declared members. The job removes staging directories even on failure.
+PRs do not save the Rust cache or upload archives. Logs retain synthetic trial
+summaries and digests. The full measurements file expires with the job.
 
-For non-PR callers the reusable workflow calls the paired
-build and downloads its immutable artifact ID on a second GitHub-hosted runner.
-The review job gets the two expected SHA-256 values directly from the build job.
-It checks the commit and run ID in the measurements before launching either
-executable. These checks catch transfer and packaging mistakes. They assume the
-build and workflow sources have already been reviewed.
+A separate account isolates permissions and first-use profile state. The build
+and review share a host and trust the same checkout. This cannot establish
+independent provenance, a clean consumer install or offline operation.
+
+Non-PR reusable callers retain the rune, blood and artifact outputs. That path
+still uploads the paired artifact. Callers of the review workflow also get a
+second runner that downloads it by ID. Do not invoke that path while uploads
+are on hold. For PRs the artifact output is empty.
 
 The runner creates a temporary Windows account outside the Administrators
 group. The account gets read-only access to the test scripts and archives
