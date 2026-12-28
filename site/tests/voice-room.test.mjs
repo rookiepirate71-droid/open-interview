@@ -124,6 +124,10 @@ test("automatic speech works with session-only learning and cannot write to devi
   for (let i=0;i<31;i++) room.frame(new Int16Array(FRAME));
   assert.equal(a.types("input_audio_buffer.commit").length,1);
   assert.equal(room.profile.free_conversation.timing.turns,1);
+  const u=room.state().usage;
+  assert.equal(u.inputSamples,40*FRAME);
+  assert.equal(u.committedSamples,39*FRAME);
+  assert.equal(u.sentSamples,u.committedSamples);
   assert.deepEqual(saved,{});
 });
 
@@ -139,4 +143,104 @@ test("reject invalid PCM, standard keys, provider errors and oversized backlogs"
   b.sockets[0].bufferedAmount=3e6;
   assert.throws(b.talk);
   assert.equal(b.room.phase,"closed");
+});
+
+test("only successful sends count when one socket stalls",async t=>{
+  const {room,sockets:[,b],events}=await setup(t,{bots:["mira","iris"]});
+  b.bufferedAmount=3e6;
+  room.begin();
+  assert.throws(()=>room.frame(samples));
+  const u=events.at(-1).usage;
+  assert.equal(u.inputSamples,FRAME);
+  assert.equal(u.sentSamples,FRAME);
+  assert.equal(u.turns,0);
+  assert.equal(u.requests,0);
+});
+
+test("count input once, transport per peer and playback by acknowledged deltas", async t=>{
+  const {room,sockets:[a,b,c],talk,events}=await setup(t,{bots:["mira","sol","iris"]});
+  room.begin();
+  room.frame(samples);
+  room.commit(); // too short
+  room.begin();
+  room.frame(samples);
+  room.mute(true);
+  room.frame(samples);
+  room.mute(false);
+  talk();
+  a.answer(1,false);
+  room.played(1,120);
+  room.played(1,120);
+  assert.throws(()=>room.played(1,119));
+  room.played(1,FRAME);
+  const done={type:"response.done",response:{id:"call1",status:"completed",
+    usage:{input_tokens:40,output_tokens:10,total_tokens:50,input_token_details:{cached_tokens:20}}}};
+  a.inbound(done); // all playback acknowledged before the drain event
+  a.inbound(done);
+  assert.equal(room.state().speaker,"sol");
+  b.answer(2);
+  room.played(2,FRAME);
+  c.answer(3);
+  room.played(3,FRAME);
+  const usage=room.state().usage;
+  assert.deepEqual(usage,{
+    turns:1, replies:3, interruptions:0, requests:3,
+    inputSamples:FRAME*8, committedSamples:FRAME*6, sentSamples:FRAME*8*3, sharedSamples:FRAME*6,
+    outputSamples:FRAME*3, playedSamples:FRAME*3,
+    reports:1, missingReports:2, inputTokens:40, outputTokens:10, totalTokens:50,
+  });
+  usage.turns=900;
+  room.close();
+  assert.equal(events.at(-1).usage.turns,1);
+  assert.equal(events.at(-1).usage.totalTokens,50);
+});
+
+test("a cut saves immediately and late cancellation usage counts once without replaying audio",async t=>{
+  const saved={};
+  const {room,sockets:[a,b],talk,events}=await setup(t,{bots:["mira","sol"],learning:"device"},saved);
+  talk();
+  a.answer(1,false);
+  room.played(1,240);
+  room.interrupt();
+  room.interrupt();
+  assert.equal(saved.free_conversation.timing.interruptions,1);
+  assert.equal(events.filter(e=>e.event==="learned").at(-1).interruptions,1);
+  assert.equal(room.state().usage.totalTokens,null);
+  const late = {type:"response.done",response:{id:"call1",status:"cancelled",
+    usage:{input_tokens:5,output_tokens:2,total_tokens:7}}};
+  b.inbound(late);
+  assert.equal(room.state().usage.reports,0);
+  a.inbound(late);
+  a.inbound(late);
+  room.played(1,FRAME);
+  const u=room.state().usage;
+  assert.equal(u.turns,1);
+  assert.equal(u.replies,0);
+  assert.equal(u.sharedSamples,240);
+  assert.equal(u.playedSamples,240);
+  assert.equal(u.interruptions,1);
+  assert.equal(u.requests,1);
+  assert.equal(u.reports,1);
+  assert.equal(u.totalTokens,7);
+  assert.equal(b.types("response.create").length,0);
+});
+
+test("usage survives a failed response and ignores invalid totals and unknown IDs",async t=>{
+  const {room,sockets:[a],talk,events}=await setup(t);
+  talk();
+  a.answer(1,false);
+  a.inbound({type:"response.done",response:{id:"other",status:"completed",
+    usage:{input_tokens:6,output_tokens:8,total_tokens:14}}});
+  a.inbound({type:"response.done",response:{id:"call1",status:"failed",
+    usage:{input_tokens:6,output_tokens:1,total_tokens:7}}});
+  assert.equal(room.phase,"closed");
+  assert.equal(events.at(-1).usage.totalTokens,7);
+  const bad=await setup(t);
+  bad.talk();
+  bad.sockets[0].answer(1,false);
+  bad.sockets[0].inbound({type:"response.done",response:{id:"call1",status:"completed",
+    usage:{input_tokens:-1,output_tokens:1,total_tokens:0}}});
+  assert.equal(bad.room.state().usage.missingReports,1);
+  assert.equal(bad.room.state().usage.inputTokens,null);
+  assert.equal(bad.room.state().usage.totalTokens,null);
 });

@@ -148,6 +148,11 @@ pre{background:var(--paper);border-radius:10px;padding:14px}
 #live-art #art{width:clamp(137px,33svh,380px);max-width:100%}
 #live h2{font-size:clamp(32px,3.9vw,58px);margin-top:10px}
 #live-info{font-size:15px;color:var(--dim);margin:12px 0}
+#room-usage,#live-counts{font-size:14px;line-height:1.5;color:var(--dim);font-variant-numeric:tabular-nums}
+#live-counts:not(:empty){margin-bottom:10px}
+#room-usage{margin-top:14px}
+#room-usage summary{cursor:pointer;color:var(--blue);font-weight:600}
+#room-usage p{margin-top:6px}
 meter{width:42%;height:13px;accent-color:var(--blue)}
 meter::-webkit-meter-optimum-value{background:var(--blue)}
 #caption:empty{display:none}

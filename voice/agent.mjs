@@ -39,7 +39,7 @@ export function storage(name, directory = join(homedir(), ".open-interview", "vo
 }
 
 export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,context}={}) {
-  let config = configure(), room, worker, controller, preview;
+  let config = configure(), room, worker, controller, preview, lastUsage;
   let device = store?.data ?? {}, session = {};
   function profile() {
     if (config.learning === "session") return session;
@@ -52,6 +52,7 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
     }
     if (e.event === "state" && e.phase === "thinking" && room.queue.length === config.bots.length-1) worker?.flush();
     if (e.event === "closed") {
+      lastUsage = e.usage;
       controller?.abort();
       worker = room = null;
       session = {};
@@ -65,6 +66,7 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
     const op = command?.op;
     if (op === "catalog") return {modes,bots,models,styles,voices,rate:RATE,frame:FRAME};
     if (op === "status") return describe();
+    if (op === "usage") return room?.usage() ?? (lastUsage ? {...lastUsage} : null);
     if (op === "stop") {
       preview = undefined;
       room?.close();
@@ -91,6 +93,7 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
     if (op === "forget") {
       if (command.confirm !== true) throw Error("Confirm reset of this profile");
       store?.save({});
+      lastUsage = undefined;
       device = session = {};
       return describe();
     }
@@ -109,6 +112,7 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
       const brief = command.attach === true ? preview : null;
       preview = undefined;
       room = new Room(config,event,{profile:device,socket,onInput:worker?.input,brief});
+      lastUsage = undefined;
       if (config.learning === "session") session = room.profile;
       void room.start(key,true);
       return {connecting:true};

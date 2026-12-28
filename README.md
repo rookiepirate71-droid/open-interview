@@ -32,6 +32,19 @@ Run `node voice/agent.mjs` and send one JSON command per line. These three comma
 
 The [agent](voice/agent.mjs) accepts PCM audio in 20 ms frames after you explicitly consent and start a room. Use `--profile NAME` for local preferences or `--tiny` for [local English captions](voice/local_tiny_asr.py). Captions require the Python packages and cached Whisper Tiny model in the [voice test setup](.github/workflows/voice.yml). The [Context.dev connector](docs/reports/voice-context.md) requires `--context` and separate approval for each lookup. Review the source before attaching it to a room.
 
+Send `{"op":"usage"}` for the current room or the last room in this process.
+The browser shows **Last room** after a call. Input and playback counts use
+24,000 samples per second. `committedSamples` counts each sent turn once.
+`sentSamples` counts successful microphone writes across all connections,
+including short or cleared turns. `sharedSamples` counts bot audio forwarded
+to other partners. Only acknowledged playback advances `playedSamples`.
+
+A turn can produce several responses. The totals include only matched
+[Realtime usage reports](https://developers.openai.com/api/reference/resources/realtime/server-events),
+including reports on cancelled replies. `missingReports` identifies gaps.
+Token counts are null until the first valid report. The app makes no cost
+estimate from audio length. These room summaries stay in memory.
+
 ## Windows desktops
 
 [Rune](rune-desktop/README.md) uses Rust. [Blood](blood-desktop/) is a separate native prototype written in [Blood Language](https://github.com/anomalyco/blood). Both use Windows Speech for local, turn-based English (US) practice. See the [comparison and release checks](docs/desktop-comparison.md) for what each build has passed.

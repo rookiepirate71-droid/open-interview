@@ -2,7 +2,7 @@ import { bots, configure, modes, models, styles, voices } from "./catalog.js";
 import { rate, readProfile, suggest } from "./profile.js";
 import { Room } from "./room.js";
 import { microphone } from "./audio.js";
-import { energy } from "./timing.js";
+import { energy, RATE } from "./timing.js";
 import { particles } from "./particles.js";
 
 const $ = id => document.getElementById(id);
@@ -176,6 +176,7 @@ $("forget").onclick=()=>{
   if (!confirm("Delete every saved pause estimate and partner rating on this browser?")) return;
   try {
     localStorage.removeItem(storageKey);
+    $("room-usage").hidden=true;
     device={};
     $("data-view").textContent="No saved preferences.";
     form.elements.learning.value="off";
@@ -288,6 +289,17 @@ function level(value) {
   amplitude=Math.min(1,Math.max(0,value));
   $("meter").value=amplitude;
 }
+function turnCounts(u) {
+  return `${u.turns} ${u.turns===1?"turn":"turns"} · ${u.replies} ${u.replies===1?"reply":"replies"} played · ${u.interruptions} interrupted`;
+}
+function showUsage(u) {
+  const seconds=n=>(n/RATE).toFixed(2)+" s";
+  $("usage-turns").textContent=turnCounts(u);
+  $("usage-audio").textContent=`${seconds(u.committedSamples)} in sent turns · ${seconds(u.playedSamples)} played. Across all partners, ${seconds(u.sentSamples)} of mic audio sent and ${seconds(u.sharedSamples)} of replies shared.`;
+  const tokens=u.reports ? `${u.totalTokens} tokens reported (${u.inputTokens} in, ${u.outputTokens} out).` : "No token usage reported.";
+  $("usage-tokens").textContent=`${tokens} Usage received for ${u.reports} of ${u.requests} requests.`;
+  $("room-usage").hidden=false;
+}
 function finish(message="") {
   const old=active;
   if (!old) return;
@@ -295,6 +307,7 @@ function finish(message="") {
   clearTimeout(old.timeout);
   old.controller.abort();
   old.room?.close();
+  if (old.room) showUsage(old.room.usage());
   level(0);
   document.querySelector(".specimen").append($("art"));
   $("caption").textContent="";
@@ -307,6 +320,7 @@ function finish(message="") {
   if (message) notice(message);
 }
 function state(e) {
+  $("live-counts").textContent=e.usage.turns?turnCounts(e.usage):"";
   const manual=config.turns==="manual", recording=e.phase==="recording";
   const ready=e.phase!=="connecting", reply=!!e.speaker;
   const canTalk=ready && !e.muted && (!reply || config.bargeIn);
@@ -376,6 +390,7 @@ async function start(check=false) {
   const {signal}=call.controller;
   $("live-art").append($("art"));
   $("live-title").textContent="Allow microphone access";
+  $("live-counts").textContent="";
   $("live-info").textContent=check?"This check stays on your device.":"You can leave at any time.";
   $("live-mode").textContent=check?"Mic check":modes[config.mode][0]+" · "+$("lineup").textContent;
   for (const id of ["vote","mute","cut","turn"]) $(id).hidden=true;

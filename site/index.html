@@ -107,6 +107,12 @@
           <label class="check"><input type="checkbox" id="consent"><span id="approve">I agree to send live audio to OpenAI and pay for usage.</span></label>
           <button id="join" class="primary">Join room <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
           <p id="status" class="notice" role="status"></p>
+          <details id="room-usage" hidden>
+            <summary>Last room</summary>
+            <p id="usage-turns"></p>
+            <p id="usage-audio"></p>
+            <p id="usage-tokens"></p>
+          </details>
         </div>
       </div>
     </section>
@@ -255,6 +261,7 @@
     <span class="kicker" id="live-mode"></span>
     <h2 id="live-title" role="status">Opening room…</h2>
     <p id="live-info"></p>
+    <p id="live-counts"></p>
     <meter min="0" max="1" id="meter" value="0" aria-label="Sound level"></meter>
     <p id="caption" aria-live="polite"></p>
     <div class="actions controls">
