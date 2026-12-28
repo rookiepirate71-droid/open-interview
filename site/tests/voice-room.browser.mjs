@@ -78,6 +78,7 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   await click("tune");
   await page.selectOption('[name="turns"]', "manual");
   await page.selectOption('[name="learning"]', "device");
+  await page.selectOption('[name="mood"]', "report");
   await page.click('#settings-form [type="submit"]');
   await click("join");
   assert.match(await page.innerText("#status"), /Approve/);
@@ -104,6 +105,12 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   assert.ok(frames > 0);
   assert.deepEqual(commits.sort(), sessions);
   assert.deepEqual(replies, ["marin", "cedar"]);
+  await page.click("#turn-review summary");
+  await page.selectOption("#mood-label","focused");
+  assert.ok(await page.locator("#mood-form button").evaluate(button=>
+    button.getBoundingClientRect().bottom<=button.closest("dialog").getBoundingClientRect().bottom));
+  await page.click("#mood-form button");
+  assert.match(await page.innerText("#mood-note"), /focused.*Self-report only/);
   assert.deepEqual(shares.sort(), [["cedar", 12800], ["coral", 12800]]);
   await click("rate-label");
   await click("yes");
@@ -122,8 +129,32 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   assert.equal(await page.isChecked("#consent"), false);
   const saved = () => page.evaluate(() => localStorage.getItem("oi.room.v1"));
   assert.deepEqual(JSON.parse(await saved()).data.free_conversation.ratings.sol, [1, 0]);
+  assert.doesNotMatch(await saved(),/focused|mood/);
+  await page.evaluate(()=>{
+    const key="oi.room.v1";
+    const saved=JSON.parse(localStorage.getItem(key));
+    saved.data.free_conversation.mood={calm:{count:3,center:[.2,.2,.1]}};
+    localStorage.setItem(key,JSON.stringify(saved));
+  });
+  await page.reload();
   await click("tune");
   await page.click("details.data summary");
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value) {
+      if (key!=="oi.room.v1") return write.call(this,key,value);
+      Storage.prototype.setItem=write;
+      throw new Error("Storage blocked");
+    };
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await click("forget-mood");
+  assert.match(await page.innerText("#settings-notice"),/Could not delete/);
+  assert.match(await saved(),/calm/);
+  page.once("dialog", dialog => dialog.accept());
+  await click("forget-mood");
+  assert.doesNotMatch(await saved(),/calm|mood/);
+  assert.deepEqual(JSON.parse(await saved()).data.free_conversation.ratings.sol, [1,0]);
   page.once("dialog", dialog => dialog.accept());
   await click("forget");
   assert.equal(await saved(), null);

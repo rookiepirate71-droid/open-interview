@@ -144,8 +144,9 @@ pre{background:var(--paper);border-radius:10px;padding:14px}
 #passage{max-height:180px;overflow:auto;white-space:pre-wrap}
 #sources .link{display:block}
 #live{text-align:center;width:min(640px,calc(100% - 28px));background:var(--paper)}
-#live-art{height:clamp(137px,33svh,380px);display:grid;place-items:center;margin:-12px 0 6px}
-#live-art #art{width:clamp(137px,33svh,380px);max-width:100%}
+#live-art{--size:clamp(137px,33svh,380px);height:var(--size);display:grid;place-items:center;margin:-12px 0 6px}
+#live-art #art{width:var(--size);max-width:100%}
+#live:has(#turn-review[open],#vote[open]) #live-art{--size:clamp(76px,13svh,160px)}
 #live h2{font-size:clamp(32px,3.9vw,58px);margin-top:10px}
 #live-info{font-size:15px;color:var(--dim);margin:12px 0}
 #room-usage,#live-counts{font-size:14px;line-height:1.5;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -153,11 +154,17 @@ pre{background:var(--paper);border-radius:10px;padding:14px}
 #room-usage{margin-top:14px}
 #room-usage summary{cursor:pointer;color:var(--blue);font-weight:600}
 #room-usage p{margin-top:6px}
+#status[data-ended]{color:var(--dim)}
 meter{width:42%;height:13px;accent-color:var(--blue)}
 meter::-webkit-meter-optimum-value{background:var(--blue)}
 #caption:empty{display:none}
 #caption{max-height:9em;overflow:auto;font-size:17px;line-height:1.44}
-#vote{margin-top:14px;font-size:14px}
+#vote,#turn-review{margin-top:14px;font-size:14px}
+#turn-review[open]{background:var(--white)}
+#turn-review p:not(:empty),#mood-form button{margin-top:10px}
+#mood-form label{margin-top:12px;text-align:left}
+#mood-form button{font-size:14px;min-height:40px}
+#forget-mood{margin-right:18px}
 #vote .outline{padding:8px 13px;min-height:40px;font-size:14px;margin-inline:3px}
 .controls{justify-content:center;gap:10px;margin-top:20px}
 .controls button{font-size:15px;padding:11px 18px;min-height:46px;margin:0}

@@ -209,9 +209,17 @@
       <label class="check"><input type="checkbox" name="captions">Show AI captions while we talk</label>
       <h3>Personalization</h3>
       <label>Learn from pauses and ratings<select name="learning"><option value="off">Off</option><option value="session">This room only</option><option value="device">Remember on this browser</option><option value="paused">Use saved preferences without learning</option></select></label>
-      <p class="hint">Learning changes pause timing and partner suggestions. It never changes the model, participant count or response limit. The browser stores only numbers for each mode.</p>
+      <p class="hint">Learning changes pause timing and partner suggestions. It never changes the model, participant count or response limit. Audio and transcripts stay out of the saved profile.</p>
+      <label>Mood check-in<select name="mood">
+        <option value="off">Off</option>
+        <option value="report">Self-report only</option>
+        <option value="personal">Match my own labeled examples</option>
+      </select></label>
+      <p class="hint">Self-reports disappear on your next turn. Personal matching compares volume and pauses with your own labels. It needs three examples each for two moods. A match can be wrong. It never affects replies or scoring.</p>
+      <p class="hint">Choose this room only for temporary training. Remembering on this browser saves label counts and averages per mode. Anyone using this browser profile can see them.</p>
       <details class="data"><summary>Review saved preferences</summary>
         <pre id="data-view"></pre>
+        <button id="forget-mood" type="button" class="link" hidden>Delete mood examples</button>
         <button id="forget" type="button" class="link">Delete saved preferences</button>
       </details>
       <p id="settings-notice" class="notice" role="status"></p>
@@ -270,6 +278,15 @@
       <button id="cut" class="outline" hidden>Interrupt</button>
       <button id="end" class="end">End room</button>
     </div>
+    <details id="turn-review" hidden>
+      <summary>My last turn</summary>
+      <p id="quality" class="hint"></p>
+      <form id="mood-form" hidden>
+        <label>How did you feel?<select id="mood-label" required></select></label>
+        <button class="outline" type="submit">Label my own voice</button>
+      </form>
+      <p id="mood-note" class="hint"></p>
+    </details>
     <details id="vote" hidden>
       <summary id="rate-label">Rate this reply</summary>
       <button id="yes" class="outline">Helpful</button>

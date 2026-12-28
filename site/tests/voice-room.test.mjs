@@ -244,3 +244,60 @@ test("usage survives a failed response and ignores invalid totals and unknown ID
   assert.equal(bad.room.state().usage.inputTokens,null);
   assert.equal(bad.room.state().usage.totalTokens,null);
 });
+
+test("learn only once from the latest speaker-confirmed turn, never from bot audio",async t=>{
+  const saved={};
+  const {room,sockets:[ws]}=await setup(t,{mood:"personal",learning:"device"},saved);
+  function talk(level) {
+    const frame=Int16Array.from({length:FRAME},(_,i)=>Math.round(level*Math.sin(i*Math.PI/12)));
+    room.begin();
+    for(let i=0;i<32;i++) room.frame(frame);
+    room.commit();
+    const n=room.turn;
+    ws.answer(n);
+    room.played(n,FRAME);
+    return n;
+  }
+  for(const [level,label] of [[800,"calm"],[18000,"energized"]]) {
+    for(let i=0;i<3;i++) {
+      const n=talk(level);
+      assert.throws(()=>room.label(n,label,false));
+      assert.throws(()=>room.label(n-1,label,true));
+      assert.throws(()=>room.label(n,"unknown",true));
+      assert.equal(room.label(n,label,true).trained,true);
+      assert.throws(()=>room.label(n,label,true));
+    }
+  }
+  talk(800);
+  const last=room.state().lastTurn;
+  assert.equal(last.match,"calm");
+  assert.equal(last.voicedMs,640);
+  assert.equal(saved.free_conversation.mood.calm.count,3);
+  assert.doesNotMatch(JSON.stringify(ws.sent),/energized|calm|mood|clippedFrames/);
+  room.begin();
+  assert.equal(room.state().lastTurn,null);
+  assert.throws(()=>room.label(last.turn,"calm",true));
+  room.close();
+  assert.equal(room.state().lastTurn,null);
+  assert.equal(room.example,null);
+  const original=structuredClone(saved);
+  const paused=await setup(t,{mood:"personal",learning:"paused"},saved);
+  paused.talk();
+  assert.equal(paused.room.label(1,"tense",true).trained,false);
+  assert.deepEqual(saved,original);
+});
+
+test("reporting is separate from learning and unavailable when switched off",async t=>{
+  const off=await setup(t);
+  off.talk();
+  assert.throws(()=>off.room.label(1,"focused",true));
+  const report=await setup(t,{mood:"report"});
+  report.talk();
+  const answer=report.room.label(1,"focused",true);
+  assert.equal(answer.trained,false);
+  assert.equal(answer.label,"focused");
+  assert.deepEqual(report.room.profile,{});
+  assert.equal(report.room.example,null);
+  report.room.close();
+  assert.equal(report.room.state().lastTurn,null);
+});

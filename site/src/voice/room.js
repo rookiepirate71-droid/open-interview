@@ -1,5 +1,6 @@
 import { bots, configure, instructions } from "./catalog.js";
-import { FRAME, RATE, Timing } from "./timing.js";
+import { FRAME, RATE, Timing, measure } from "./timing.js";
+import { TurnSignal, moods, closest, teach } from "./acoustics.js";
 
 export function encode(bytes) {
   let raw = "";
@@ -76,6 +77,7 @@ export class Room {
   }
   state() {
     return {phase:this.phase, speaker:this.reply?.id ?? null, response:this.reply?.n ?? null,
+      lastTurn:this.lastTurn?{...this.lastTurn}:null,
       turn:this.turn, usage:this.usage(), muted:this.muted, waitMs:this.timing.pause, threshold:Math.round(this.timing.cutoff)};
   }
   transition(phase) {
@@ -123,6 +125,7 @@ export class Room {
     }
     this.peers.clear();
     this.pending.clear();
+    this.signal = this.example = this.lastTurn = null;
     this.timing.clear();
     this.queue.length = 0;
     this.brief = this.reply = null;
@@ -262,6 +265,7 @@ export class Room {
     this.muted = value;
     this.timing.clear();
     if (value && this.phase === "recording") {
+      this.signal = null;
       this.samples = 0;
       this.all({type:"input_audio_buffer.clear"});
       this.transition("listening");
@@ -271,6 +275,8 @@ export class Room {
     if (this.muted || !["listening","thinking","speaking"].includes(this.phase)) throw Error("Microphone unavailable");
     if (this.reply && !this.c.bargeIn) throw Error("Wait or press interrupt");
     this.interrupt();
+    this.example = this.lastTurn = null;
+    this.signal = new TurnSignal();
     this.samples = 0;
     this.transition("recording");
   }
@@ -283,7 +289,7 @@ export class Room {
     if (this.c.turns === "manual") this.append(block);
     else this.timing.push(block,this);
   }
-  append(block) {
+  append(block,signal=measure(block)) {
     if (this.phase !== "recording" || this.muted || !(block instanceof Int16Array) || !block.length)
       throw Error("No active audio input");
     if (this.samples + block.length > RATE*30) {
@@ -291,12 +297,28 @@ export class Room {
       throw Error("Turn exceeded 30 seconds. Unmute to try again.");
     }
     this.samples += block.length;
+    this.signal.add(signal,this.timing.cutoff);
     const message={type:"input_audio_buffer.append",audio:encode(new Uint8Array(block.buffer,block.byteOffset,block.byteLength))};
     for (const id of this.c.bots) {
       this.send(id,message);
       this.counts.sentSamples += block.length;
     }
     this.onInput?.(block);
+  }
+  label(turn,label,own) {
+    const last=this.lastTurn;
+    if (!last || last.turn!==turn || last.label || this.c.mood==="off" || own!==true || !moods.includes(label))
+      throw Error("Confirm your own latest turn and choose one mood");
+    const train=this.c.mood==="personal" && this.timing.learn && !!this.example;
+    if (train) {
+      const p=this.profile[this.c.mode];
+      teach(p.mood ??= {},label,this.example);
+      this.saveTiming();
+    }
+    this.example=null;
+    last.label=label;
+    last.trained=train;
+    return {...last};
   }
   saveTiming() {
     if (!this.timing.learn) return;
@@ -308,6 +330,7 @@ export class Room {
     if (this.phase !== "recording") throw Error("No active turn");
     this.timing.clear();
     if (this.samples < RATE/10) {
+      this.signal = null;
       this.all({type:"input_audio_buffer.clear"});
       this.transition("listening");
       return;
@@ -315,6 +338,14 @@ export class Room {
     this.all({type:"input_audio_buffer.commit"});
     this.counts.committedSamples += this.samples;
     this.timing.finished();
+    this.lastTurn={turn:this.turn+1,...this.signal.summary()};
+    if (this.c.mood==="personal") {
+      const features=this.signal.features();
+      this.lastTurn.match=closest(this.profile[this.c.mode]?.mood??{},features);
+      this.lastTurn.eligible=!!features;
+      if (this.timing.learn) this.example=features;
+    }
+    this.signal=null;
     this.saveTiming();
     this.spoken = [];
     this.queue = this.c.bots.map((_,i,a) => a[(i+this.turn)%a.length]);

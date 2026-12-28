@@ -3,7 +3,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { bots, configure, modes, models, styles, voices } from "../site/src/voice/catalog.js";
-import { rate, readProfile, suggest } from "../site/src/voice/profile.js";
+import { rate, readProfile, suggest, clearMood } from "../site/src/voice/profile.js";
+import { moods } from "../site/src/voice/acoustics.js";
 import { Room, decode } from "../site/src/voice/room.js";
 import { FRAME, RATE } from "../site/src/voice/timing.js";
 import { issueKey } from "./token.mjs";
@@ -64,7 +65,7 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
   }
   return async command => {
     const op = command?.op;
-    if (op === "catalog") return {modes,bots,models,styles,voices,rate:RATE,frame:FRAME};
+    if (op === "catalog") return {modes,bots,models,styles,voices,moods,rate:RATE,frame:FRAME};
     if (op === "status") return describe();
     if (op === "usage") return room?.usage() ?? (lastUsage ? {...lastUsage} : null);
     if (op === "stop") {
@@ -92,6 +93,15 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
     if (["set","forget","start"].includes(op) && room) throw Error("Stop the room first");
     if (op === "forget") {
       if (command.confirm !== true) throw Error("Confirm reset of this profile");
+      if (command.section==="mood") {
+        const cleaned=readProfile(device);
+        clearMood(cleaned);
+        store?.save(cleaned);
+        device=cleaned;
+        clearMood(session);
+        return describe();
+      }
+      if (command.section!==undefined) throw Error("Unknown profile section");
       store?.save({});
       lastUsage = undefined;
       device = session = {};
@@ -119,6 +129,7 @@ export function agent(emit,{store,tiny=false,key=(m,_,s)=>issueKey(m,s),socket,c
     }
     if (!room) throw Error("No room. Use catalog, set or start.");
     switch (op) {
+      case "mood": return room.label(command.turn,command.label,command.own);
       case "begin":
       case "commit":
         if (config.turns !== "manual") throw Error("Enable manual turns first");

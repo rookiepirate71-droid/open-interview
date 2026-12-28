@@ -23,7 +23,7 @@ export const voices = ["marin", "cedar", "coral", "ash", "sage", "verse", "alloy
 export const styles = ["natural", "encouraging", "direct", "playful", "reflective"];
 export const defaults = {
   mode: "free_conversation", bots: ["mira"], model: models[0],
-  learning: "off", silenceMs: 600, threshold: -43, turns: "auto", captions: false,
+  learning: "off", mood: "off", silenceMs: 600, threshold: -43, turns: "auto", captions: false,
   voices: {}, style: "natural", speed: 1, length: "brief", bargeIn: true,
 };
 
@@ -35,6 +35,8 @@ export function configure(changes = {}, from = defaults) {
     throw Error("Choose a listed mode and audio model");
   if (!Array.isArray(c.bots) || !c.bots.length || c.bots.length > 3 || new Set(c.bots).size !== c.bots.length ||
       c.bots.some(id => typeof id !== "string" || !Object.hasOwn(bots, id))) throw Error("Choose one to three different bots");
+  if (!["off","report","personal"].includes(c.mood) || (c.mood==="personal" && c.learning==="off"))
+    throw Error("Personal mood matching needs session, device or paused learning");
   if (!["session", "device", "paused", "off"].includes(c.learning) ||
       !["manual", "auto"].includes(c.turns) || typeof c.captions !== "boolean" ||
       !Number.isInteger(c.silenceMs) || c.silenceMs < 300 || c.silenceMs > 1800 ||
