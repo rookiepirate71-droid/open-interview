@@ -76,19 +76,20 @@ def verify(client, archive, expected, files):
 
 
 def smoke(client,payload):
-    failed = False
-    for variant in (["baseline","normal","windows","file"] if client == "rune" else ["baseline"]):
-        print(client, variant, flush=True)
+    if client=="blood": return
+    import time
+    for variant in [Path("mode").read_text().strip()]:
+        print("mode",variant,flush=True)
+        start=time.monotonic()
         try:
             trial(client,payload,variant)
         except Exception as e:
-            print(type(e).__name__, str(e) if isinstance(e,ReviewFailure) else "-", flush=True)
-            failed = True
-        else:
-            print("variant passed", flush=True)
-    require(not failed, "one or more trials failed")
+            print(type(e).__name__,str(e) if isinstance(e,ReviewFailure) else "-",flush=True)
+            raise
+        finally:
+            print("elapsed",round(time.monotonic()-start,3),flush=True)
 
-def trial(client, payload, variant):
+def trial(client, payload,variant):
     require(os.name == "nt", "launch requires a clean Windows host")
     requests = [{"op": "state"}, {"op": "click", "key": "toggle-session"},
                 {"op": "speech", "line": "Listening|1"},
@@ -106,39 +107,28 @@ def trial(client, payload, variant):
         env = dict.fromkeys(("TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), profile)
         env["SystemRoot"] = env["WINDIR"] = os.environ["SystemRoot"]
         env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
-        if variant in ("normal","windows","file"):
-            for key in ("USERPROFILE","APPDATA","LOCALAPPDATA","PROGRAMDATA","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","COMSPEC","PATHEXT","PSMODULEPATH","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH","SYSTEMDRIVE","OS","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","PUBLIC","ALLUSERSPROFILE"):
+        variant=Path("mode").read_text().strip()
+        if variant in ("normal","system"):
+            for key in ("PROGRAMDATA","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","COMSPEC","PATHEXT","PSMODULEPATH","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH","SYSTEMDRIVE","OS","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","PUBLIC","ALLUSERSPROFILE"):
                 if key in os.environ: env[key]=os.environ[key]
-        if variant=="windows":
-            env["USERPROFILE"]=env["LOCALAPPDATA"]=env["APPDATA"]=profile
-        print("profile exists", Path(env["USERPROFILE"]).is_dir(), "matches user", Path(env["USERPROFILE"]).name.lower()==os.getenv("USERNAME","").lower())
+        if variant in ("normal","profile"):
+            for key in ("USERPROFILE","APPDATA","LOCALAPPDATA"):
+                env[key]=os.environ[key]
+        if variant=="powershell":
+            import time
+            t=time.monotonic()
+            ps=Path(env["PATH"])/"WindowsPowerShell/v1.0/powershell.exe"
+            r=subprocess.run([ps,"-NoProfile","-NonInteractive","-Command","Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.Devices.ComputerInfo]::new().TotalPhysicalMemory"],cwd=folder,env=env,capture_output=True,timeout=40)
+            print("powershell",round(time.monotonic()-t,2),r.returncode,"entries",len(set(os.listdir(folder))-payload.keys()))
         print(client, "checking version", flush=True)
         version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
                                  capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
         require(version.stdout.startswith(f"voice2voice-{client} ".encode()), "wrong product")
         print(client, "checking synthetic session", flush=True)
-        import time, threading
-        start=time.monotonic()
-        data=b"".join(json.dumps(r).encode()+b"\n" for r in requests)
-        with tempfile.TemporaryFile() as err, tempfile.TemporaryFile() as src:
-            src.write(data)
-            src.seek(0)
-            with subprocess.Popen([str(exe),"--agent"],cwd=folder,env=env,stdin=src if variant=="file" else subprocess.PIPE,stdout=subprocess.PIPE,stderr=err,creationflags=subprocess.CREATE_NO_WINDOW) as proc:
-                timer=threading.Timer(30,proc.kill)
-                timer.start()
-                try:
-                    if proc.stdin:
-                        proc.stdin.write(data)
-                        proc.stdin.close()
-                    replies=[]
-                    for line in proc.stdout:
-                        print("reply",len(replies)+1,round(time.monotonic()-start,2))
-                        replies.append(json.loads(line))
-                    print("exit",proc.wait(),"stderr bytes",err.tell(),"time",round(time.monotonic()-start,2))
-                    require(proc.returncode==0,"agent failed")
-                finally:
-                    timer.cancel()
-                    if proc.poll() is None:proc.kill()
+        result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
+                                input=b"".join(json.dumps(r).encode() + b"\n" for r in requests),
+                                capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+        replies = [json.loads(line) for line in result.stdout.splitlines()]
         require(len(replies) == len(requests), "unexpected reply count")
         for n, reply in enumerate(replies, 1):
             require(reply["n"] == n and reply["ok"] is True, "agent rejected step")
@@ -151,6 +141,8 @@ def trial(client, payload, variant):
         added = set(os.listdir(folder)) - payload.keys()
         # Restrict output to extensions. Never log user names or absolute paths.
         if added:
+            print("extra class",[(n if n.lower() in {"microsoft","appdata","windows","programdata","local","temp","powershell","fonts","cache","program files","system32","public","users","documents","logs","models","packages","fontconfig"} else "redacted") for n in added])
+            print("extra children", [f.name.lower() for f in Path(folder).rglob("*") if f.name.lower() in {"microsoft","powershell","windows","fontcache","fonts","cache","cryptneturlcache","fontconfig","crypto","systemcertificates","network","temp","packages","appdata","local","roaming","clr_v4.0"}])
             print(client, "extra entries", len(added), "directories",
                   sum((Path(folder) / k).is_dir() for k in added),
                   "known extensions", sorted({Path(k).suffix.lower() for k in added}

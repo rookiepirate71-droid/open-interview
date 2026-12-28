@@ -23,6 +23,7 @@ try {
     $scratch = New-Item -Type Directory -Path "$root/scratch"
     icacls $scratch.FullName /grant "*$($user.SID):(OI)(CI)M" | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot prepare standard user scratch directory' }
+    Set-Content "$root/mode" $env:TRIAL
     Copy-Item "$PSScriptRoot/*windows.py" $root
     $arguments = '-B -u -m unittest -v test_verify_windows'
     if ($Stage) {
