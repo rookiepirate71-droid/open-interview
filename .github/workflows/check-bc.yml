@@ -22,23 +22,23 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 52261838782
       - run: python -B -m unittest discover -s scripts/security -p test_verify_windows.py -v
-      - name: Fresh account default
+      - name: Fresh account core
         if: always() && !cancelled()
         env:
-          TRIAL: default
+          TRIAL: core
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account machine
+      - name: Fresh account reverse
         if: always() && !cancelled()
         env:
-          TRIAL: machine
+          TRIAL: reverse
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account empty
+      - name: Fresh account cache
         if: always() && !cancelled()
         env:
-          TRIAL: empty
+          TRIAL: cache
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account control
+      - name: Fresh account isolated
         if: always() && !cancelled()
         env:
-          TRIAL: control
+          TRIAL: isolated
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6

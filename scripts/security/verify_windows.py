@@ -109,20 +109,11 @@ def trial(client, payload,variant):
         variant=Path("mode").read_text().strip()
         builtin=Path(env["PATH"])/"WindowsPowerShell/v1.0/Modules"
         machine=Path(os.environ["ProgramFiles"])/"WindowsPowerShell/Modules"
-        empty=Path(profile)/"WindowsPowerShell/Modules"
-        empty.mkdir(parents=True)
-        print("trusted path availability",builtin.is_dir(),machine.is_dir())
-        paths={"empty": [empty,builtin], "machine": [machine,builtin], "default": [empty,machine,builtin]}
-        if variant in paths:
-            env["PSModulePath"]=os.pathsep.join(map(str,paths[variant]))
-        if variant=="control" and client=="rune":
-            import time
-            ps=Path(env["PATH"])/"WindowsPowerShell/v1.0/powershell.exe"
-            t=time.monotonic()
-            result=subprocess.run([ps,"-NoProfile","-NonInteractive","-Command","Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.Devices.ComputerInfo]::new().TotalPhysicalMemory"],cwd=folder,env=env,capture_output=True,timeout=50)
-            print("PowerShell only",round(time.monotonic()-t,3),result.returncode,"unexpected entries",len(set(os.listdir(folder))-payload.keys()),"relative PowerShell tree",(Path(folder)/"Microsoft/Windows/PowerShell").is_dir(),"Rune has not launched")
-            print("folder components", [f.name.lower() for f in Path(folder).rglob("*") if f.is_dir() and f.name.lower() in {"windows","powershell","microsoft","windows powershell","moduleanalysiscache","local","appdata","roaming"}])
-            require(set(os.listdir(folder))==payload.keys(),"PowerShell control changed folder before Rune")
+        core=Path(os.environ["ProgramFiles"])/"PowerShell/7/Modules"
+        paths={"core":[core,machine,builtin],"reverse":[builtin,machine],"cache":[machine,builtin],"isolated":[builtin]}
+        env["PSModulePath"]=os.pathsep.join(map(str,paths[variant]))
+        if variant in ("cache","isolated"):
+            env["PSModuleAnalysisCachePath"]=str(Path(profile)/"ModuleAnalysisCache")
         print(client, "checking version", flush=True)
         version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
                                  capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
