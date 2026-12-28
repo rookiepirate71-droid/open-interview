@@ -76,12 +76,22 @@ def validate(rows, hashes, code):
     return not missed
 
 
+def measurement_environment():
+    # Both harnesses pass their environment to the binaries. Keep CI command
+    # files, credentials and repository settings out of those child processes.
+    keys = ("SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT",
+            "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "PROGRAMDATA",
+            "ALLUSERSPROFILE", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+            "TEMP", "TMP", "PSMODULEPATH", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS")
+    return {key: os.environ[key] for key in keys if key in os.environ}
+
+
 def inference(exes, hashes, voice):
     command = [sys.executable, "scripts/desktop_inference.py", "--runs", str(RUNS),
                "--rune", exes["rune"], "--blood", exes["blood"]]
     if voice:
         command += ["--voice", voice]
-    proc = sp.run(command, capture_output=True, text=True, timeout=900)
+    proc = sp.run(command, capture_output=True, text=True, timeout=900, env=measurement_environment())
     rows = [json.loads(line) for line in proc.stdout.splitlines()]
     for row in rows:
         if "failure" in row or "run" not in row:
@@ -101,7 +111,8 @@ def main():
             exes[app], result["archives"][app] = unpack(app, Path(tmp) / app)
         hashes = {app: digest(path) for app, path in exes.items()}
         compare = Path(__file__).with_name("compare.py")
-        result["agent"] = json.loads(sp.check_output([sys.executable, compare, *exes.values()], timeout=300))
+        result["agent"] = json.loads(sp.check_output(
+            [sys.executable, compare, *exes.values()], timeout=300, env=measurement_environment()))
         for app, run in zip(APPS, result["agent"]["runs"], strict=True):
             if run["sha256"] != hashes[app] or len(run["samples"]) != 20:
                 raise ValueError("Wrong agent sample")

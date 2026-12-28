@@ -1,11 +1,6 @@
 name: Paired Windows preview
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/windows-preview.yml
-      - experiments/desktop/windows.py
-      - experiments/desktop/test_windows.py
   workflow_call:
     outputs:
       rune:
@@ -56,6 +51,9 @@ jobs:
         with:
           workspaces: rune-desktop
           save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Test the standard-user verifier
+        if: github.event_name == 'pull_request'
+        run: python -B -m unittest discover -s scripts/security -p test_verify_windows.py -v
       - name: Build and package Rune
         working-directory: rune-desktop
         run: |
@@ -73,7 +71,21 @@ jobs:
       - name: Compare extracted executables and record synthetic speech results
         id: measure
         run: python experiments/desktop/windows.py
+      - name: Verify both measured ZIPs as a standard user on this disposable runner
+        if: github.event_name == 'pull_request'
+        env:
+          RUNE_SHA256: ${{ steps.measure.outputs.rune }}
+          BLOOD_SHA256: ${{ steps.measure.outputs.blood }}
+        run: |
+          ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source "$env:GITHUB_SHA" -BuildRun "$env:GITHUB_RUN_ID" -RuneHash "$env:RUNE_SHA256" -BloodHash "$env:BLOOD_SHA256"
+      - name: Discard PR archives and measurements even on failure
+        if: always() && github.event_name == 'pull_request'
+        run: |
+          foreach ($dir in 'stage', 'blood-desktop/target/preview') {
+            if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+          }
       - name: Save both previews and their evidence together
+        if: github.event_name != 'pull_request'
         id: stage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
