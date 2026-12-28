@@ -158,18 +158,18 @@ fn main() -> std::io::Result<std::process::ExitCode> {
     if std::env::args().nth(1).as_deref() == Some("--agent") {
         return agent::run(std::env::args().skip(2).collect());
     }
-    launch();
+    launch()?;
     Ok(std::process::ExitCode::SUCCESS)
 }
 
-fn launch() {
+fn launch() -> std::io::Result<()> {
     #[cfg(windows)]
     if let Some(folder) = parse_cli_flag(&std::env::args().collect::<Vec<_>>(), "--voice-check") {
         if let Err(e) = windows_voice::check(std::path::Path::new(&folder)) {
             eprintln!("{e}");
             std::process::exit(1);
         }
-        return;
+        return Ok(());
     }
     if std::env::args().any(|arg| arg == "--tls-check") {
         match library::handshake() {
@@ -179,10 +179,10 @@ fn launch() {
                 std::process::exit(1)
             }
         }
-        return;
+        return Ok(());
     }
     if maybe_handle_headless_cli() {
-        return;
+        return Ok(());
     }
     let spec = AppSpec::<AppState> {
         min_size: Some((960.0, 620.0)),
@@ -235,6 +235,13 @@ fn launch() {
 
     rune::set_app_id("org.openinterview.rune");
     let app = App::new(spec);
+    if rune::is_headless() || std::env::args().any(|arg| arg == "--script") {
+        return AppState::isolated(|state| {
+            app.init(move || state)
+                .try_run()
+                .map_err(std::io::Error::other)
+        });
+    }
     let handle = app.handle();
     let ready_handle = handle.clone();
     app.init(move || AppState::new(Some(handle)))
@@ -248,4 +255,5 @@ fn launch() {
             });
         })
         .run();
+    Ok(())
 }
