@@ -3,6 +3,7 @@ import json
 import unittest
 
 import desktop_inference as qa
+from first_turn_diagnostic import summarize
 
 
 class Gates(unittest.TestCase):
@@ -26,6 +27,22 @@ class Gates(unittest.TestCase):
             qa.check_events(events, row)
         self.assertEqual(row["semantic"], [False, True])
         self.assertFalse(row["routing"])
+
+    def test_first_turn_alternatives_cannot_rescue_baseline(self):
+        miss = "I save my team 2 hours every week"
+        hit = qa.ANSWERS[0]
+
+        def inspect(top, alternatives):
+            data = [dict(top=miss), dict(top=top, alternatives=alternatives)]
+            return summarize("\r\n".join(map(json.dumps, data)).encode())
+
+        row = inspect(miss, [miss, miss.replace("2", "two"), hit])
+        self.assertEqual(row, dict(baseline_exact=False, probe_exact=False, top_changed=False,
+                                   distinct_candidates=2, exact_position=2))
+        self.assertIsNone(inspect(miss, [])["exact_position"])
+        changed = inspect(hit, [miss])
+        self.assertTrue(changed["top_changed"])
+        self.assertFalse(changed["baseline_exact"])
 
     def test_bad_events(self):
         for index, bad in [(2, "Answer|two hours"), (3, "Speaking|Next?"),

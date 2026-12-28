@@ -97,3 +97,21 @@ A changed tense still fails strict recognition and returns a nonzero exit.
 The suffix in recognition_2 or recognition_5 is the zero-based event index.
 Summary passes count measured sessions satisfying each check. Missing evidence
 contributes no passes. Only strict successes enter latency percentiles.
+
+### First-turn diagnostic without desktop launches
+
+On the offline Windows test account, run `python scripts/first_turn_diagnostic.py`.
+Compare its WAV digest to `fixture_sha256["answer-1.wav"]` in the paired evidence.
+Use only matching inputs for direct comparison. This generates the original
+fixture and decodes it twice with separate en-US dictation engines. The first
+uses default settings. The second requests up to ten alternatives. Neither
+reader receives a prompt, answer list or transcript. Python compares the
+returned text after both readers finish and emits no transcript.
+
+Exit 1 means the baseline missed the exact sentence even if an alternative
+matched. Exit 2 means the diagnostic failed. Check `top_changed` before
+interpreting `exact_position` (one-based, selected result first, repeated
+normalized phrases counted once). A null position means the reference was
+absent from the returned list. This cannot distinguish acoustic from language
+model errors. Never substitute an alternative into an interview or count it
+toward the strict gate.
