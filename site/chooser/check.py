@@ -1,5 +1,7 @@
 """Run against a staged Pages checkout with Chrome installed."""
 import sys
+import json
+import hashlib
 from pathlib import Path
 from tempfile import gettempdir
 from functools import partial
@@ -27,13 +29,44 @@ for invalid in (None, -1, float("nan")):
         continue
     raise AssertionError("Invalid chart input accepted")
 
+root = Path(sys.argv[1])
+assets = json.loads((root / "build-manifest.json").read_bytes())["assets"]
+assert {"desktop.html", "index.html"} <= assets.keys()
+for name, entry in assets.items():
+    blob = (root / name).read_bytes()
+    assert entry == {"bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}, name
+print(f"Verified {len(assets)} manifest entries")
+
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(
     SimpleHTTPRequestHandler, directory=sys.argv[1]))
 Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
     page = browser.new_page(reduced_motion="reduce")
-    page.goto(f"http://127.0.0.1:{server.server_port}/#install")
+    base = f"http://127.0.0.1:{server.server_port}/"
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+    for path in ("docs/", "docs/install/", "dashboard/", "demo.html"):
+        assert page.goto(base + path, wait_until="commit").ok
+    page.wait_for_url(base + "desktop.html#demo")
+    assert page.locator("#demo").count() == 1
+    for key in ("metrics", "progress", "answer", "motion", "desktop", "footer", "theme", "print-ink"):
+        page.goto(base + "#" + key, wait_until="commit")
+        page.wait_for_url(base + "desktop.html#" + key, timeout=6000)
+        assert page.locator("#" + key).count() == 1
+        if key == "metrics":
+            assert page.locator("#metrics[open]").count()
+    fallback = browser.new_page(java_script_enabled=False)
+    fallback.goto(base + "#metrics")
+    assert fallback.locator("#old-links a:visible").count() == 1
+    assert fallback.locator("#metrics").get_attribute("href") == "./desktop.html#metrics"
+    fallback.close()
+    page.goto(base + "#install")
+    assert page.url == base + "#install"
+    assert page.locator('#install a[href$="desktop.html#install"]').count() == 1
+    page.goto(base + "desktop.html#install")
+    assert page.locator("#chooser").count() == 1
+    assert "baseline · dcde6ea" in page.locator("#chooser").inner_text()
+    assert page.locator("#chooser article a").count() == 0
     page.evaluate("document.fonts.ready")
     cards = page.locator("#chooser article")
     assert cards.count() == 2
@@ -55,7 +88,7 @@ with sync_playwright() as pw:
             page.evaluate("document.activeElement.blur()")
             page.set_viewport_size({"width": width, "height": 3000})
             page.locator("#chooser").evaluate("e => e.scrollIntoView({behavior: 'instant'})")
-            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"revised-{width}.png")
+            page.locator("#chooser").screenshot(path=Path(gettempdir()) / f"baseline-{width}.png")
     page.locator('a[href="#legacy"]').focus()
     page.keyboard.press("Enter")
     assert page.locator("#legacy:focus").count()

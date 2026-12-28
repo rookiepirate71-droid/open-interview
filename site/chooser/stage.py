@@ -60,13 +60,55 @@ def measurement(row):
     )
 
 
+BASE = {
+    "index.html": "b7cdc5d693eb33b99815ba08e2a180b92cf1f9110e691408ff2e9c26fbaa5663",
+    "desktop.html": "ff00c8ca4cdb181bc7eba90756b442d74956235e8b9bdc5b790737308a2699b3",
+}
+BOOKMARKS = ("metrics", "progress", "answer", "motion", "desktop", "footer", "theme", "print-ink")
+
+
+def restore_bookmarks(home):
+    links = "".join(
+        f'<a id="{key}" href="./desktop.html#{key}">Open desktop guide ({key})</a>'
+        for key in BOOKMARKS
+    )
+    # Keep working links when scripts are disabled. Only forward known old hashes.
+    style = """
+<style>
+#old-links a { display: none }
+#old-links a:target { display: block; padding: 1rem; text-decoration: underline }
+</style>
+"""
+    home = home.replace("</head>", style + "</head>")
+    fragment = f"""
+<div id="old-links">{links}</div>
+<script>
+(() => {{
+  function forwardBookmark() {{
+    const target = document.getElementById(location.hash.slice(1))
+    if (target?.parentElement?.id === 'old-links') location.replace(target.href)
+  }}
+  window.addEventListener('hashchange', forwardBookmark)
+  forwardBookmark()
+}})()
+</script>
+"""
+    return home.replace("</body>", fragment + "</body>")
+
+
+def record(blob):
+    return {"bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+
+
 def stage(root):
-    index = root / "index.html"
     manifest = root / "build-manifest.json"
-    if hashlib.sha256(index.read_bytes()).hexdigest() != (
-        "0b32ac722d37ba8c1d05e2c402b10ae5c38b8cf9e8500a693650e0afa54a35d3"
-    ):
-        raise ValueError("Pages homepage changed. Review before staging.")
+    meta = json.loads(manifest.read_text(encoding="utf-8"))
+    for name, digest in BASE.items():
+        if record((root / name).read_bytes())["sha256"] != digest:
+            raise ValueError(f"Pages {name} changed. Review before staging.")
+    for name, expected in meta["assets"].items():
+        if record((root / name).read_bytes()) != expected:
+            raise ValueError(f"Manifest mismatch for {name}")
     data = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
     cards = Template((HERE / "chooser.html").read_text(encoding="utf-8")).substitute(
         evidence=f'{REPO}/actions/runs/{int(data["run"])}',
@@ -78,20 +120,17 @@ def stage(root):
         "<p>No matched results yet. A fair comparison needs both builds to run "
         "the same task on the same hardware.</p>",
     )
-    html = index.read_text(encoding="utf-8").replace(
-        "https://github.com/rookiepirate71-droid/open-interview", REPO
-    )
-    start = html.index("<small", html.index('<section id="install">'))
+    html = (root / "desktop.html").read_text(encoding="utf-8")
+    start = html.index('<div id="chooser">', html.index('<section id="install">'))
     end = html.index('<div class="actions">', start)
     css = (HERE / "chooser.css").read_text(encoding="utf-8")
-    output = (html[:start] + cards + html[end:]).replace(
-        "</head>", f"<style>\n{css}</style>\n</head>"
-    ).encode()
-    meta = json.loads(manifest.read_text(encoding="utf-8"))
-    meta["assets"]["index.html"] = {
-        "bytes": len(output), "sha256": hashlib.sha256(output).hexdigest()
-    }
-    index.write_bytes(output)
+    desktop = html[:html.index("<style>")] + f"<style>\n{css}" + html[html.index("</style>"):start]
+    home = (root / "index.html").read_text(encoding="utf-8")
+    pages = {"desktop.html": desktop + cards + html[end:], "index.html": restore_bookmarks(home)}
+    for name, content in pages.items():
+        blob = content.encode()
+        meta["assets"][name] = record(blob)
+        (root / name).write_bytes(blob)
     manifest.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
