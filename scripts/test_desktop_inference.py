@@ -32,14 +32,19 @@ class Gates(unittest.TestCase):
         miss = "I save my team 2 hours every week"
         hit = qa.ANSWERS[0]
 
-        def inspect(top, alternatives):
+        def inspect(top, alternatives, ranks=False):
             data = [dict(top=miss), dict(top=top, alternatives=alternatives)]
-            return summarize("\r\n".join(map(json.dumps, data)).encode())
+            return summarize("\r\n".join(map(json.dumps, data)).encode(), ranks=ranks)
 
         row = inspect(miss, [miss, miss.replace("2", "two"), hit])
         self.assertEqual(row, dict(baseline_exact=False, probe_exact=False, top_changed=False,
                                    distinct_candidates=2, exact_position=2))
         self.assertIsNone(inspect(miss, [])["exact_position"])
+        ranked = inspect(miss, [miss, "I saved", hit], ranks=True)
+        self.assertEqual(ranked["verb_positions"], [2, 3])
+        self.assertEqual(ranked["stem_positions"], [1])
+        self.assertEqual(ranked["exact_position"], 3)
+        self.assertEqual(ranked["hypotheses"][1], "i saved")
         changed = inspect(hit, [miss])
         self.assertTrue(changed["top_changed"])
         self.assertFalse(changed["baseline_exact"])

@@ -1,0 +1,27 @@
+name: First-turn dictation diagnostic
+on:
+  pull_request:
+    paths:
+      - scripts/first_turn_diagnostic.py
+      - .github/workflows/first-turn.yml
+permissions:
+  contents: read
+jobs:
+  alternatives:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Inspect both voices and five rates without starting a desktop
+        shell: pwsh
+        run: |
+          python scripts/first_turn_diagnostic.py --matrix
+          $status = $LASTEXITCODE
+          if ($status -eq 1) {
+            Write-Warning 'Strict baseline missed at least one phrase. Alternatives do not change that result.'
+          } elseif ($status -ne 0) {
+            throw 'Incomplete diagnostic'
+          }
+          exit 0

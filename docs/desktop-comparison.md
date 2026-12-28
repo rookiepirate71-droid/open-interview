@@ -115,3 +115,10 @@ normalized phrases counted once). A null position means the reference was
 absent from the returned list. This cannot distinguish acoustic from language
 model errors. Never substitute an alternative into an interview or count it
 toward the strict gate.
+
+Use `--matrix` for the standalone Windows diagnostic job. This mode logs only
+generated synthetic speech hypotheses, normalized for comparison, for David
+and Zira at rates 0, −1, +1, −2 and +2. The one-based `verb_positions` list
+identifies “saved” anywhere in a candidate. `stem_positions` tracks “save”.
+Neither proves a complete match. The job checks that all trials ran and warns
+on baseline misses. It never runs a desktop or changes paired test results.
