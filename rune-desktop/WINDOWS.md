@@ -6,7 +6,11 @@ Windows Preview 4 opens with two particle portraits that fold into the voice2voi
 
 ## Run
 
-1. Extract the whole ZIP into a writable folder. Start `voice2voice-rune.exe`. This preview has no Authenticode signature. Check the ZIP against SHA256SUMS before running.
+This preview is unsigned. Verify the ZIP's SHA-256 against `SHA256SUMS` on the GitHub release before extracting it.
+
+Rune requires `VCRUNTIME140.dll` from the Microsoft Visual C++ Redistributable (x64). If Windows reports that the DLL is missing, install the [official Microsoft x64 package](https://aka.ms/vc14/vc_redist.x64.exe) and retry. Do not download individual DLLs.
+
+1. Extract the whole ZIP into a writable folder. Start `voice2voice-rune.exe`.
 2. Use Windows 10 or 11 x64 with a current graphics driver, Windows PowerShell 5.1, .NET Framework, an English (US) speech pack, speakers and a microphone. The speech pack is under Windows language options. Allow microphone access for desktop apps in Windows privacy settings.
 3. Select a mode and press **Start with microphone**. Listen to the question, then answer when the status says **Your turn**. A pause ends your turn. Answer the follow-up to hear feedback. **Stop practice** or Escape releases the microphone early.
 4. Review the recognized words below the orb. The recognizer can make mistakes. Clear the session, change profiles, start another practice or quit to discard the in-memory transcript. Normal practice does not save audio files.

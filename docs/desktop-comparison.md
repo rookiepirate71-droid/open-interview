@@ -128,3 +128,19 @@ on baseline misses. It never runs a desktop or changes paired test results.
 An independent reader also requests the highest [SAPI CPU budget](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ms717035%28v%3Dvs.85%29).
 `high_effort_exact` is null when the installed recognizer cannot honor that setting.
 This probe changes no shared settings and cannot promote a failed baseline.
+
+## Windows preview acceptance
+
+The [paired build](../.github/workflows/windows-preview.yml) packages both
+clients from one checkout and checks the extracted binaries against the builds.
+The GitHub artifact includes the ZIPs, checksums and `measurements.json`.
+It contains 20 alternating agent runs per app and separate speech trials
+with the system default, David and Zira. The default can duplicate a named voice.
+Each trial has one warmup and five measured runs per app and case.
+
+The strict speech verdict requires every trial to pass. For an **unsigned
+experimental preview** only, a tense substitution may remain if plain Windows
+dictation also missed that turn. The JSON keeps the failure and excludes it
+from timing summaries. At least one named voice must pass every step on both
+desktops. Missing output, broken routing, changed quantities and replay or
+recovery failures always block packaging. No result changes the stable updater.
