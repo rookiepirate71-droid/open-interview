@@ -16,7 +16,7 @@ REPO = "https://github.com/rookiepirate71-droid/voice2voice"
 
 def download(name, candidate):
     if candidate is None:
-        return "New build pending verification"
+        return "Download on hold"
     url = candidate["url"]
     if candidate["verified"] is not True or not re.fullmatch(
         re.escape(REPO) + r"/releases/download/[\w-][\w.-]*/[\w-][\w.-]*\.zip", url
@@ -35,7 +35,7 @@ def measurement(row):
         type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in values
     ):
         raise ValueError("Expected two verified nonnegative measurements")
-    if not all(row[key].strip() for key in ("metric", "unit", "method", "source")):
+    if not all(row[key].strip() for key in ("metric", "unit", "method")):
         raise ValueError("Missing benchmark context")
 
     from matplotlib.figure import Figure
@@ -56,37 +56,88 @@ def measurement(row):
         f'<figure><strong>{escape(row["metric"])}</strong>'
         f'<img alt="" src="data:image/png;base64,{image}">'
         f'<figcaption>Rune {values[0]} {unit} · Blood {values[1]} {unit}</figcaption>'
-        f'<p>{escape(row["method"])} — {escape(row["source"])}</p></figure>'
+        f'<p>{escape(row["method"])}</p></figure>'
     )
 
 
+BASE = {
+    "index.html": "b7cdc5d693eb33b99815ba08e2a180b92cf1f9110e691408ff2e9c26fbaa5663",
+    "desktop.html": "ff00c8ca4cdb181bc7eba90756b442d74956235e8b9bdc5b790737308a2699b3",
+}
+BOOKMARKS = ("metrics", "progress", "answer", "motion", "desktop", "footer", "theme", "print-ink")
+
+
+def restore_bookmarks(home):
+    links = "".join(
+        f'<a id="{key}" href="./desktop.html#{key}">Open desktop guide ({key})</a>'
+        for key in BOOKMARKS
+    )
+    # Keep working links when scripts are disabled. Only forward known old hashes.
+    style = """
+<style>
+#old-links a { display: none }
+#old-links a:target { display: block; padding: 1rem; text-decoration: underline }
+</style>
+"""
+    home = home.replace("</head>", style + "</head>")
+    fragment = f"""
+<div id="old-links">{links}</div>
+<script>
+(() => {{
+  function forwardBookmark() {{
+    const target = document.getElementById(location.hash.slice(1))
+    if (target?.parentElement?.id === 'old-links') location.replace(target.href)
+  }}
+  window.addEventListener('hashchange', forwardBookmark)
+  forwardBookmark()
+}})()
+</script>
+"""
+    return home.replace("</body>", fragment + "</body>")
+
+
+def record(blob):
+    return {"bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+
+
 def stage(root):
-    index = root / "index.html"
     manifest = root / "build-manifest.json"
-    if hashlib.sha256(index.read_bytes()).hexdigest() != (
-        "0b32ac722d37ba8c1d05e2c402b10ae5c38b8cf9e8500a693650e0afa54a35d3"
-    ):
-        raise ValueError("Pages homepage changed. Review before staging.")
+    meta = json.loads(manifest.read_text(encoding="utf-8"))
+    for name, digest in BASE.items():
+        if record((root / name).read_bytes())["sha256"] != digest:
+            raise ValueError(f"Pages {name} changed. Review before staging.")
+    for name, expected in meta["assets"].items():
+        if record((root / name).read_bytes()) != expected:
+            raise ValueError(f"Manifest mismatch for {name}")
     data = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
     cards = Template((HERE / "chooser.html").read_text(encoding="utf-8")).substitute(
+        source=escape(data["source"][:8]),
+        run=int(data["run"]),
+        speech="".join(
+            f'<tr><th scope="row">{escape("System default" if voice == "default" else voice)}</th>'
+            f'<td>{int(scores["rune"])}/5</td><td>{int(scores["blood"])}/5</td></tr>'
+            for voice, scores in data["speech"].items()
+        ),
+        evidence=f'{REPO}/actions/runs/{int(data["run"])}',
+        hashes="".join(f"<p>{name} ZIP <code>{escape(data['archives'][name])}</code></p>"
+                       for name in ("Rune", "Blood")),
         Rune=download("Rune", data["Rune"]),
         Blood=download("Blood", data["Blood"]),
         comparison="".join(map(measurement, data["measurements"])) or
         "<p>No matched results yet. A fair comparison needs both builds to run "
         "the same task on the same hardware.</p>",
     )
-    html = index.read_text(encoding="utf-8")
-    start = html.index("<small", html.index('<section id="install">'))
+    html = (root / "desktop.html").read_text(encoding="utf-8")
+    start = html.index('<div id="chooser">', html.index('<section id="install">'))
     end = html.index('<div class="actions">', start)
     css = (HERE / "chooser.css").read_text(encoding="utf-8")
-    output = (html[:start] + cards + html[end:]).replace(
-        "</head>", f"<style>\n{css}</style>\n</head>"
-    ).encode()
-    meta = json.loads(manifest.read_text(encoding="utf-8"))
-    meta["assets"]["index.html"] = {
-        "bytes": len(output), "sha256": hashlib.sha256(output).hexdigest()
-    }
-    index.write_bytes(output)
+    desktop = html[:html.index("<style>")] + f"<style>\n{css}" + html[html.index("</style>"):start]
+    home = (root / "index.html").read_text(encoding="utf-8")
+    pages = {"desktop.html": desktop + cards + html[end:], "index.html": restore_bookmarks(home)}
+    for name, content in pages.items():
+        blob = content.encode()
+        meta["assets"][name] = record(blob)
+        (root / name).write_bytes(blob)
     manifest.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

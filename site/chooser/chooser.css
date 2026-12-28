@@ -42,3 +42,41 @@
 #chooser article > div { max-width: 100% }
 #chooser > a { margin-top: .6rem }
 #chooser figcaption { text-transform: none; font-size: 1rem; letter-spacing: normal }
+#chooser .warning {
+  background: #fff1cf;
+  border-left: .3rem solid #98621a;
+  padding: 1rem 1.25rem;
+}
+#chooser .charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+#chooser figure { background: white; border-radius: 1rem; padding: 1.25rem }
+#chooser figure img { margin: .75rem 0 }
+#chooser figcaption { padding: 0; color: var(--ink); display: block }
+#install #chooser figure p { margin-bottom: 0 }
+#chooser details { margin: 1rem 0 }
+#chooser summary { cursor: pointer; padding: .75rem 0 }
+@media (max-width: 48rem) {
+  #chooser .charts { grid-template-columns: minmax(0, 1fr) }
+}
+#chooser .speech {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font: inherit;
+}
+#chooser .speech caption { text-align: left; padding-bottom: .5rem }
+#chooser .speech :is(th, td) {
+  padding: .65rem .3rem;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+  font: inherit;
+  text-align: center;
+}
+#chooser .speech th { font-weight: 600 }
+#chooser .speech th:first-child { width: 54%; text-align: left }

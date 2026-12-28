@@ -23,7 +23,20 @@
     </article>
   </div>
   <a href="#legacy">Earlier Rune downloads ↓</a>
-  <h3>Performance comparison</h3>
-  $comparison
+  <h3>Windows results · $source</h3>
+  <div class="warning"><strong>Both apps failed the overall strict speech check.</strong>
+    With the default voice and Microsoft David, the first answer differed from the expected wording and the second matched exactly. With Microsoft Zira, both answers matched in every trial. Meaning, routing and audio checks passed throughout.</div>
+  <table class="speech">
+    <caption>Exact matches for both answers in five synthetic trials per voice</caption>
+    <thead><tr><th scope="col">Input voice</th><th scope="col">Rune</th><th scope="col">Blood</th></tr></thead>
+    <tbody>$speech</tbody>
+  </table>
+  <p>These charts cover file sizes and headless processes. They cannot predict how quickly either app responds in a live interview.</p>
+  <div class="charts">$comparison</div>
+  <details><summary>Test setup and ZIP checksums</summary>
+    <p>Windows Server 2025 x64 runner · build 26100 · Xeon 6973P-C · 4 logical CPUs. We alternated apps after a warm-up pair and measured 20 fresh headless processes per app. Percentiles use nearest rank. The separate speech tests used synthetic audio.</p>
+    <p>Tested merge $source · <a href="$evidence">Windows run $run ↗</a></p>
+    $hashes
+  </details>
 </div>
 <h3 id="legacy" tabindex="-1">Earlier Rune downloads · Windows and Linux x64</h3>

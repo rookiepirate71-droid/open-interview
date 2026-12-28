@@ -1,5 +1,58 @@
 {
   "Rune": null,
   "Blood": null,
-  "measurements": []
+  "run": "52261838782",
+  "source": "04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd",
+  "speech": {
+    "default": {
+      "rune": 0,
+      "blood": 0
+    },
+    "Microsoft David Desktop": {
+      "rune": 0,
+      "blood": 0
+    },
+    "Microsoft Zira Desktop": {
+      "rune": 5,
+      "blood": 5
+    }
+  },
+  "archives": {
+    "Rune": "a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e",
+    "Blood": "afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6"
+  },
+  "measurements": [
+    {
+      "metric": "Download size",
+      "unit": "MiB",
+      "verified": true,
+      "method": "Compressed Windows x64 ZIP.",
+      "Rune": 21.26,
+      "Blood": 0.62
+    },
+    {
+      "metric": "Executable size",
+      "unit": "MiB",
+      "verified": true,
+      "method": "Extracted application file alone.",
+      "Rune": 43.56,
+      "Blood": 1.26
+    },
+    {
+      "metric": "Median headless startup",
+      "unit": "ms",
+      "verified": true,
+      "method": "Process start to the first state response in headless mode. 95th percentile \u00b7 Rune 247.25 ms \u00b7 Blood 8.21 ms.",
+      "Rune": 219.72,
+      "Blood": 7.29
+    },
+    {
+      "metric": "Median peak memory",
+      "unit": "MiB",
+      "verified": true,
+      "method": "Peak working set of the main process only. 95th percentile \u00b7 Rune 23.52 MiB \u00b7 Blood 7.18 MiB.",
+      "Rune": 23.43,
+      "Blood": 7.18
+    }
+  ]
 }

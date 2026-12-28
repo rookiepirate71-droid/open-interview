@@ -1,0 +1,43 @@
+{
+  "Rune": null,
+  "Blood": null,
+  "run": "52192671778",
+  "archives": {
+    "Rune": "8cd17c692be4ba1e2ac23298f7505239475a03738ba71a2b45a81d867ced5025",
+    "Blood": "fc528afe68d5aad78ec5434f1b959c83c8ddd10163d71a9aa464ac9e4cd6b49e"
+  },
+  "measurements": [
+    {
+      "metric": "Download size",
+      "unit": "MiB",
+      "verified": true,
+      "method": "Compressed Windows x64 ZIP.",
+      "Rune": 20.19,
+      "Blood": 0.62
+    },
+    {
+      "metric": "Executable size",
+      "unit": "MiB",
+      "verified": true,
+      "method": "Extracted application file alone.",
+      "Rune": 40.58,
+      "Blood": 1.26
+    },
+    {
+      "metric": "Median headless startup",
+      "unit": "ms",
+      "verified": true,
+      "method": "Process start to the first state response in headless mode. 95th percentile \u00b7 Rune 267.6 ms \u00b7 Blood 9.1 ms.",
+      "Rune": 253.15,
+      "Blood": 8.56
+    },
+    {
+      "metric": "Median peak memory",
+      "unit": "MiB",
+      "verified": true,
+      "method": "Peak working set of the main process only. 95th percentile \u00b7 Rune 23.46 MiB \u00b7 Blood 7.2 MiB.",
+      "Rune": 23.38,
+      "Blood": 7.19
+    }
+  ]
+}
