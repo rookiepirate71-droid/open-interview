@@ -1,13 +1,13 @@
 [package]
-name = "open-interview-rune"
+name = "voice2voice-rune"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Native GPU-rendered Rust desktop app for Open Interview built on Anomaly's Rune framework"
+description = "Native voice2voice desktop app built on Anomaly's Rune framework"
 publish = false
 
 [[bin]]
-name = "open-interview-rune"
+name = "voice2voice-rune"
 path = "src/main.rs"
 
 [[example]]
@@ -26,7 +26,7 @@ oi-theme.workspace = true
 oi-updater.workspace = true
 oi-vault.workspace = true
 oi-voice-core.workspace = true
-rune.workspace = true
+rune = { workspace = true, features = ["tooling"] }
 rune-kit.workspace = true
 
 [lints]

@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Open Interview: Native Rust Rune Voice Interviewer</title>
+    <title>Rune desktop practice — Voice2Voice</title>
     <meta
       name="description"
       content="Local-first native Rust (Rune) voice interviewer that builds a rubric from your job posting, runs continuous NF4 full-duplex speech, and cites exact candidate wording for every score."
     />
-    <meta property="og:title" content="Open Interview: Native Rust Rune Voice Interviewer" />
+    <meta property="og:title" content="Rune desktop practice — Voice2Voice" />
     <meta
       property="og:description"
       content="Native Rust Rune desktop app replacing Electron (34/34 tests, ChaCha20-Poly1305 AEAD vault), DuetaSpan-7B NF4 L4 benchmarks (9.84 GiB, 59.38 ms p95), and Interlatent Ivy visual context spans."
@@ -30,7 +30,7 @@
         "@graph": [
           {
             "@type": "SoftwareApplication",
-            "name": "Open Interview",
+            "name": "Voice2Voice",
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Linux, macOS, Windows",
             "softwareVersion": "0.2.0",
@@ -49,7 +49,7 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "Does Open Interview upload interviews by default?",
+                "name": "Does Voice2Voice upload interviews by default?",
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "No. Local inference runs on loopback by default. External cloud providers require explicit per-session consent and apply prompt redaction."
@@ -57,7 +57,7 @@
               },
               {
                 "@type": "Question",
-                "name": "Does Open Interview score emotion, personality, or accent?",
+                "name": "Does Voice2Voice score emotion, personality, or accent?",
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "Never. Scores cite exact candidate transcript wording only; acoustic and visual cues are strictly non-scoring technical signals."
@@ -74,7 +74,7 @@
       <div class="wrap nav-inner">
         <a class="brand" href="#top">
           <span class="brand-mark" aria-hidden="true"></span>
-          <span>Open Interview</span>
+          <span>Voice2Voice</span>
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="#features">Features</a>
@@ -101,7 +101,7 @@
             <div class="hero-cta">
               <a
                 class="btn btn-primary"
-                href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.0-rune"
+                href="https://github.com/rookiepirate71-droid/voice2voice/releases/tag/v0.2.0-rune"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -180,7 +180,7 @@
               <img
                 id="rune-preview-img"
                 src="./public/rune-ui-parchment.png"
-                alt="Compiled native Rust Rune Open Interview desktop application rendered via Vulkan Lavapipe"
+                alt="Compiled native Rust Rune Voice2Voice desktop application rendered via Vulkan Lavapipe"
               />
             </div>
 
@@ -299,7 +299,7 @@
             <div class="install-box">
               <h3>Run Native Rune Desktop</h3>
               <p>Requires Rust and Node 24. Replaces Electron across default commands.</p>
-              <pre class="mono"><code>pnpm dev          # Launch Open Interview Rune desktop
+              <pre class="mono"><code>pnpm dev          # Launch Voice2Voice Rune desktop
 pnpm test:rune    # Run all 34 Rust security and UI tests
 pnpm package      # Build .tar.gz, .deb, and SHA256SUMS</code></pre>
             </div>
@@ -391,7 +391,7 @@ tar -xzf open-interview-rune-0.2.0-linux-x64.tar.gz
 
         <div class="colophon">
           <div>
-            <strong>Open Interview v0.2.0-rune</strong>, local-first native Rust voice interviewer with zero emotion or accent scoring.
+            <strong>Voice2Voice v0.2.0-rune</strong>, local-first native Rust voice interviewer with zero emotion or accent scoring.
           </div>
           <div class="mono">
             Headless Blender 3.4.1 Cycles, Python print physics, 10s looping Dot Screen

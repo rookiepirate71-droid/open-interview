@@ -46,7 +46,9 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
         send({ type: "response.output_audio.delta", item_id: response.id, response_id: response.id,
           delta: Buffer.alloc(9600, 3).toString("base64") });
         // Hold the second reply open until the user interrupts it.
-        if (replies.length !== 2) send({ type: "response.done", response: { ...response, status: "completed" } });
+        if (replies.length !== 2) send({ type: "response.done", response: {
+          ...response, status: "completed", usage: { input_tokens: 32, output_tokens: 8, total_tokens: 40 }
+        } });
       }
       if (msg.type === "response.cancel") cut.resolve(msg.response_id);
     });
@@ -54,6 +56,12 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   });
 
   await page.goto(url);
+  assert.match(await page.title(), /^Voice2Voice/);
+  assert.equal(await page.locator("header .brand").innerText(), "Voice2Voice");
+  assert.match(await page.locator(".intro").innerText(), /voice-to-voice AI wrapper/i);
+  assert.equal(await page.locator("#modes button").count(), 8);
+  assert.equal(await page.locator("#bots button").count(), 6);
+  assert.match(await page.locator("#install").innerText(), /Rune and Blood/);
   const click = id => page.locator("#" + id).click();
   const title = name => page.locator("#live-title").filter({ hasText: name }).waitFor();
   await page.locator("#access").filter({ hasText: "Connected locally" }).waitFor();
@@ -70,6 +78,7 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   await click("tune");
   await page.selectOption('[name="turns"]', "manual");
   await page.selectOption('[name="learning"]', "device");
+  await page.selectOption('[name="mood"]', "report");
   await page.click('#settings-form [type="submit"]');
   await click("join");
   assert.match(await page.innerText("#status"), /Approve/);
@@ -96,6 +105,12 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   assert.ok(frames > 0);
   assert.deepEqual(commits.sort(), sessions);
   assert.deepEqual(replies, ["marin", "cedar"]);
+  await page.click("#turn-review summary");
+  await page.selectOption("#mood-label","focused");
+  assert.ok(await page.locator("#mood-form button").evaluate(button=>
+    button.getBoundingClientRect().bottom<=button.closest("dialog").getBoundingClientRect().bottom));
+  await page.click("#mood-form button");
+  assert.match(await page.innerText("#mood-note"), /focused.*Self-report only/);
   assert.deepEqual(shares.sort(), [["cedar", 12800], ["coral", 12800]]);
   await click("rate-label");
   await click("yes");
@@ -105,14 +120,44 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   await say();
   await title("Your turn");
   assert.deepEqual(replies, ["marin", "cedar", "cedar", "coral", "marin"]);
+  assert.match(await page.innerText("#live-counts"), /2 turns · 4 replies played · 1 interrupted/);
   await click("end");
+  await page.click("#room-usage summary");
+  assert.match(await page.innerText("#usage-turns"), /2 turns · 4 replies played · 1 interrupted/);
+  assert.match(await page.innerText("#usage-tokens"), /160 tokens reported .*4 of 5 requests/);
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
   assert.equal(await page.isChecked("#consent"), false);
   const saved = () => page.evaluate(() => localStorage.getItem("oi.room.v1"));
   assert.deepEqual(JSON.parse(await saved()).data.free_conversation.ratings.sol, [1, 0]);
+  assert.doesNotMatch(await saved(),/focused|mood/);
+  await page.evaluate(()=>{
+    const key="oi.room.v1";
+    const saved=JSON.parse(localStorage.getItem(key));
+    saved.data.free_conversation.mood={calm:{count:3,center:[.2,.2,.1]}};
+    localStorage.setItem(key,JSON.stringify(saved));
+  });
+  await page.reload();
   await click("tune");
   await page.click("details.data summary");
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value) {
+      if (key!=="oi.room.v1") return write.call(this,key,value);
+      Storage.prototype.setItem=write;
+      throw new Error("Storage blocked");
+    };
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await click("forget-mood");
+  assert.match(await page.innerText("#settings-notice"),/Could not delete/);
+  assert.match(await saved(),/calm/);
+  page.once("dialog", dialog => dialog.accept());
+  await click("forget-mood");
+  assert.doesNotMatch(await saved(),/calm|mood/);
+  assert.deepEqual(JSON.parse(await saved()).data.free_conversation.ratings.sol, [1,0]);
   page.once("dialog", dialog => dialog.accept());
   await click("forget");
   assert.equal(await saved(), null);
+  assert.equal(await page.isVisible("#room-usage"), false);
   assert.deepEqual(errors, []);
 });

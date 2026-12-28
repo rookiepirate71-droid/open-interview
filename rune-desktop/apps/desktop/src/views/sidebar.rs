@@ -320,12 +320,9 @@ pub fn sidebar(s: &AppState, settings: bool, height: f32) -> El {
         } else {
             std::process::Command::new("xdg-open")
         };
-        if cmd
-            .arg("https://rookiepirate71-droid.github.io/open-interview/docs/")
-            .spawn()
-            .is_err()
-        {
-            st.account.notice = "Visit rookiepirate71-droid.github.io/open-interview/docs/".into()
+        const DOCS: &str = "https://voice-voice.online/docs/";
+        if cmd.arg(DOCS).spawn().is_err() {
+            st.account.notice = format!("Visit {DOCS}")
         }
     })
     .child(symbol("Docs", WHITE, 22.));
@@ -349,7 +346,7 @@ pub fn sidebar(s: &AppState, settings: bool, height: f32) -> El {
                 .justify_between()
                 .child(
                     row().center_y().gap(10.).child(mark(27.)).child(
-                        text("Open Interview")
+                        text("voice2voice")
                             .font(TextStyle::new(17., 640.))
                             .color(WHITE),
                     ),

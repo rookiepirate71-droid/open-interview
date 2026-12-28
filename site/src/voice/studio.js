@@ -1,8 +1,9 @@
 import { bots, configure, modes, models, styles, voices } from "./catalog.js";
-import { rate, readProfile, suggest } from "./profile.js";
+import { rate, readProfile, suggest, clearMood } from "./profile.js";
+import { moods } from "./acoustics.js";
 import { Room } from "./room.js";
 import { microphone } from "./audio.js";
-import { energy } from "./timing.js";
+import { energy, RATE } from "./timing.js";
 import { particles } from "./particles.js";
 
 const $ = id => document.getElementById(id);
@@ -21,7 +22,10 @@ const starts = {
 };
 const colors = ["#3945ef","#d34b2d","#6e3ab9","#087355","#1269a8","#ad376e"];
 let config = configure(), device = {}, active, preview, local = {}, amplitude = 0;
-const notice = text=>{ $("status").textContent=text; };
+const notice = text=>{
+  $("status").textContent=text;
+  $("status").toggleAttribute("data-ended",text==="Room ended.");
+};
 const pressed = (el,on)=>el.setAttribute("aria-pressed",String(on));
 function openDialog(id) { if (!$(id).open) $(id).showModal(); }
 function element(tag,text) {
@@ -40,10 +44,11 @@ function loadPreferences() {
     }
   } catch { notice("Could not read preferences. Reset them in Voice settings to start again."); }
 }
-function savePreferences() {
+function savePreferences(profile=device) {
   try {
-    localStorage.setItem(storageKey,JSON.stringify({learning:["device","paused"].includes(config.learning)?config.learning:"off",data:readProfile(device)}));
-  } catch { notice("Preferences could not be saved in this browser."); }
+    localStorage.setItem(storageKey,JSON.stringify({learning:["device","paused"].includes(config.learning)?config.learning:"off",data:readProfile(profile)}));
+    return true;
+  } catch { notice("Preferences could not be saved in this browser."); return false; }
 }
 function avatar(index) {
   const ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");
@@ -143,7 +148,7 @@ $("tune").onclick=()=>{
   const fields=form.elements;
   options(fields.style,styles,config.style);
   options(fields.model,models,config.model);
-  for (const name of ["length","speed","silenceMs","threshold","turns","learning"]) fields.namedItem(name).value=config[name];
+  for (const name of ["length","speed","silenceMs","threshold","turns","learning","mood"]) fields.namedItem(name).value=config[name];
   for (const name of ["bargeIn","captions"]) fields.namedItem(name).checked=config[name];
   $("voice-fields").replaceChildren(...config.bots.map(id=>{
     const label=element("label",bots[id].name+"’s voice");
@@ -154,6 +159,7 @@ $("tune").onclick=()=>{
     return label;
   }));
   $("data-view").textContent=Object.keys(device).length?JSON.stringify(device,null,2):"No saved preferences.";
+  $("forget-mood").hidden=!Object.values(device).some(mode=>mode.mood);
   readSliders();
   openDialog("settings");
 };
@@ -161,7 +167,7 @@ form.oninput=readSliders;
 form.onsubmit=e=>{
   e.preventDefault();
   const fields=form.elements, change={voices:{...config.voices}};
-  for (const name of ["model","style","length","turns","learning"]) change[name]=fields.namedItem(name).value;
+  for (const name of ["model","style","length","turns","learning","mood"]) change[name]=fields.namedItem(name).value;
   for (const name of ["speed","threshold","silenceMs"]) change[name]=fields.namedItem(name).valueAsNumber;
   for (const name of ["bargeIn","captions"]) change[name]=fields.namedItem(name).checked;
   for (const id of config.bots) change.voices[id]=fields.namedItem("voice-"+id).value;
@@ -172,14 +178,30 @@ form.onsubmit=e=>{
   if (wasSaved || ["device","paused"].includes(config.learning)) savePreferences();
   $("settings").close();
 };
+$("forget-mood").onclick=()=>{
+  if (!confirm("Delete all mood examples on this browser and keep other preferences?")) return;
+  const cleaned=readProfile(device);
+  clearMood(cleaned);
+  if (!savePreferences(cleaned)) {
+    $("settings-notice").textContent="Could not delete mood examples on this browser.";
+    return;
+  }
+  device=cleaned;
+  $("forget-mood").hidden=true;
+  $("data-view").textContent=JSON.stringify(device,null,2);
+  $("settings-notice").textContent="Mood examples deleted.";
+};
 $("forget").onclick=()=>{
-  if (!confirm("Delete every saved pause estimate and partner rating on this browser?")) return;
+  if (!confirm("Delete every saved pause estimate, partner rating and mood example on this browser?")) return;
   try {
     localStorage.removeItem(storageKey);
+    $("room-usage").hidden=true;
     device={};
     $("data-view").textContent="No saved preferences.";
     form.elements.learning.value="off";
-    update({learning:"off"});
+    form.elements.mood.value="off";
+    $("forget-mood").hidden=true;
+    update({learning:"off",mood:"off"});
   } catch { $("settings-notice").textContent="Could not remove local preferences."; }
 };
 
@@ -288,6 +310,51 @@ function level(value) {
   amplitude=Math.min(1,Math.max(0,value));
   $("meter").value=amplitude;
 }
+function turnCounts(u) {
+  return `${u.turns} ${u.turns===1?"turn":"turns"} · ${u.replies} ${u.replies===1?"reply":"replies"} played · ${u.interruptions} interrupted`;
+}
+function showUsage(u) {
+  const seconds=n=>(n/RATE).toFixed(2)+" s";
+  $("usage-turns").textContent=turnCounts(u);
+  $("usage-audio").textContent=`${seconds(u.committedSamples)} in sent turns · ${seconds(u.playedSamples)} played. Across all partners, ${seconds(u.sentSamples)} of mic audio sent and ${seconds(u.sharedSamples)} of replies shared.`;
+  const tokens=u.reports ? `${u.totalTokens} tokens reported (${u.inputTokens} in, ${u.outputTokens} out).` : "No token usage reported.";
+  $("usage-tokens").textContent=`${tokens} Usage received for ${u.reports} of ${u.requests} requests.`;
+  $("room-usage").hidden=false;
+}
+function reviewTurn(last) {
+  $("turn-review").hidden=!last;
+  $("turn-review").open=false;
+  $("quality").textContent="";
+  $("mood-note").textContent="";
+  $("mood-form").hidden=true;
+  $("mood-label").replaceChildren();
+  if (!last) return;
+  const level=last.levelDb===null?"No clear speech":`${last.levelDb} dBFS average`;
+  const warning=last.clippedFrames?" Clipping detected. Try moving back from the microphone.":"";
+  $("quality").textContent=`${level} · ${last.voicedMs} ms voiced · longest pause ${last.longestPauseMs} ms.${warning}`;
+  if (config.mood==="off") return;
+  if (last.label) {
+    $("mood-note").textContent=`You chose ${last.label}. ${last.trained?"Example added.":"Self-report only."}`;
+    return;
+  }
+  $("mood-form").hidden=false;
+  $("mood-form").dataset.turn=String(last.turn);
+  $("mood-label").replaceChildren(new Option("Choose a mood",""),...moods.map(x=>new Option(x,x)));
+  if (config.mood==="personal") {
+    $("mood-note").textContent=last.match?`Closest to your “${last.match}” examples.`:
+      last.eligible?"No clear match yet.":"This turn is too short or noisy for training.";
+    if (config.learning==="paused") $("mood-note").textContent+=" Learning is paused.";
+  }
+}
+$("mood-form").onsubmit=e=>{
+  e.preventDefault();
+  if (!active?.room) return;
+  try {
+    const last=active.room.label(Number(e.currentTarget.dataset.turn),$("mood-label").value,true);
+    reviewTurn(last);
+    $("turn-review").open=true;
+  } catch (error) { $("mood-note").textContent=error.message; }
+};
 function finish(message="") {
   const old=active;
   if (!old) return;
@@ -295,6 +362,8 @@ function finish(message="") {
   clearTimeout(old.timeout);
   old.controller.abort();
   old.room?.close();
+  reviewTurn(null);
+  if (old.room) showUsage(old.room.usage());
   level(0);
   document.querySelector(".specimen").append($("art"));
   $("caption").textContent="";
@@ -307,6 +376,11 @@ function finish(message="") {
   if (message) notice(message);
 }
 function state(e) {
+  if (active.reviewed!==e.lastTurn?.turn) {
+    active.reviewed=e.lastTurn?.turn;
+    reviewTurn(e.lastTurn);
+  }
+  $("live-counts").textContent=e.usage.turns?turnCounts(e.usage):"";
   const manual=config.turns==="manual", recording=e.phase==="recording";
   const ready=e.phase!=="connecting", reply=!!e.speaker;
   const canTalk=ready && !e.muted && (!reply || config.bargeIn);
@@ -376,6 +450,8 @@ async function start(check=false) {
   const {signal}=call.controller;
   $("live-art").append($("art"));
   $("live-title").textContent="Allow microphone access";
+  $("live-counts").textContent="";
+  reviewTurn(null);
   $("live-info").textContent=check?"This check stays on your device.":"You can leave at any time.";
   $("live-mode").textContent=check?"Mic check":modes[config.mode][0]+" · "+$("lineup").textContent;
   for (const id of ["vote","mute","cut","turn"]) $(id).hidden=true;

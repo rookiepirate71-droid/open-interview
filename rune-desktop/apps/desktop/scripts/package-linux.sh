@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Packages the Open Interview (Rune) native Linux binary into a portable .tar.gz,
+# Packages the voice2voice (Rune) native Linux binary into a portable .tar.gz,
 # optional .deb package (when dpkg-deb is installed), and SHA256SUMS.
 #
 # Usage:
@@ -27,22 +27,22 @@ mkdir -p "$OUT_DIR"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-PKG_STEM="open-interview-rune-${VERSION}-linux-${ARCH_LABEL}"
+PKG_STEM="voice2voice-rune-${VERSION}-linux-${ARCH_LABEL}"
 BUNDLE_DIR="$WORK/$PKG_STEM"
 mkdir -p "$BUNDLE_DIR/bin" "$BUNDLE_DIR/share/applications"
 
-cp "$BINARY_PATH" "$BUNDLE_DIR/bin/open-interview-rune"
-chmod 0755 "$BUNDLE_DIR/bin/open-interview-rune"
+cp "$BINARY_PATH" "$BUNDLE_DIR/bin/voice2voice-rune"
+chmod 0755 "$BUNDLE_DIR/bin/voice2voice-rune"
 
-cat > "$BUNDLE_DIR/share/applications/open-interview-rune.desktop" <<'EOF'
+cat > "$BUNDLE_DIR/share/applications/voice2voice-rune.desktop" <<'EOF'
 [Desktop Entry]
-Name=Open Interview
+Name=voice2voice
 Comment=Local-first full-duplex voice practice & interview studio (Rune native desktop)
-Exec=open-interview-rune
+Exec=voice2voice-rune
 Terminal=false
 Type=Application
 Categories=AudioVideo;Education;Development;
-StartupWMClass=open-interview-rune
+StartupWMClass=voice2voice-rune
 EOF
 
 TAR_PATH="$OUT_DIR/${PKG_STEM}.tar.gz"
@@ -52,18 +52,18 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   DEB_ROOT="$WORK/deb"
   mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share/applications"
   chmod 0755 "$DEB_ROOT" "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share" "$DEB_ROOT/usr/share/applications"
-  cp "$BINARY_PATH" "$DEB_ROOT/usr/bin/open-interview-rune"
-  chmod 0755 "$DEB_ROOT/usr/bin/open-interview-rune"
-  cp "$BUNDLE_DIR/share/applications/open-interview-rune.desktop" \
-     "$DEB_ROOT/usr/share/applications/open-interview-rune.desktop"
+  cp "$BINARY_PATH" "$DEB_ROOT/usr/bin/voice2voice-rune"
+  chmod 0755 "$DEB_ROOT/usr/bin/voice2voice-rune"
+  cp "$BUNDLE_DIR/share/applications/voice2voice-rune.desktop" \
+     "$DEB_ROOT/usr/share/applications/voice2voice-rune.desktop"
   cat > "$DEB_ROOT/DEBIAN/control" <<EOF
-Package: open-interview-rune
+Package: voice2voice-rune
 Version: ${VERSION#v}
 Section: sound
 Priority: optional
 Architecture: ${DEB_ARCH}
-Maintainer: Open Interview Contributors
-Description: Open Interview native Rune desktop application
+Maintainer: voice2voice Contributors
+Description: voice2voice native Rune desktop application
  Local-first voice-to-voice studio with hardware recommendation, 1-button
  stack installation, BYOK provider vault, and SHA-256 verified auto-updates.
 EOF

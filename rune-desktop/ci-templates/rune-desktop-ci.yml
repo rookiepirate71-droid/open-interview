@@ -1,4 +1,4 @@
-name: Open Interview (Rune) CI
+name: voice2voice (Rune) CI
 
 on:
   push:
@@ -61,10 +61,10 @@ jobs:
 
       - name: Build desktop binary & smoke headless scenes
         run: |
-          cargo build -p open-interview-rune --profile release-quick --locked
+          cargo build -p voice2voice-rune --profile release-quick --locked
           mkdir -p artifacts/snaps
           for scene in studio hardware installer byok monitor updates; do
-            ./target/release-quick/open-interview-rune \
+            ./target/release-quick/voice2voice-rune \
               --scene "$scene" \
               --snap "artifacts/snaps/${scene}.png" \
               --tree "artifacts/snaps/${scene}.json"
@@ -73,7 +73,7 @@ jobs:
 
       - name: Run E2E HTTP self-update verification
         run: |
-          cargo build -p open-interview-rune --locked
+          cargo build -p voice2voice-rune --locked
           CARGO_TARGET_DIR="$PWD/target" python3 scripts/verify-e2e-self-update.py
 
       - name: Upload headless Rune snapshots
@@ -98,9 +98,9 @@ jobs:
           bash -n rune-desktop/apps/desktop/scripts/package-macos.sh
           python3 -m py_compile rune-desktop/apps/desktop/scripts/build-release-manifest.py
           tmp="$(mktemp -d)"
-          echo "dummy" > "$tmp/open-interview-rune-0.1.0-linux-x64.tar.gz"
-          echo "dummy" > "$tmp/open-interview-rune-0.1.0-macos-arm64.tar.gz"
-          echo "dummy" > "$tmp/open-interview-rune-0.1.0-windows-x64.zip"
+          echo "dummy" > "$tmp/voice2voice-rune-0.1.0-linux-x64.tar.gz"
+          echo "dummy" > "$tmp/voice2voice-rune-0.1.0-macos-arm64.tar.gz"
+          echo "dummy" > "$tmp/voice2voice-rune-0.1.0-windows-x64.zip"
           python3 rune-desktop/apps/desktop/scripts/build-release-manifest.py \
             --artifacts-dir "$tmp" \
             --version "0.1.0" \

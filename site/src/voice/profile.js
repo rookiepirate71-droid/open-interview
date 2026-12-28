@@ -1,5 +1,6 @@
 import { bots, modes } from "./catalog.js";
 import { initial, restore } from "./timing.js";
+import { readLabels } from "./acoustics.js";
 
 const first = {
   free_conversation: "mira", pitch: "sol", interview: "iris", debate: "sol",
@@ -21,8 +22,13 @@ export function readProfile(data = {}) {
       ratings[id] = [...votes];
     }
     clean[mode] = { timing: restore(item.timing), ratings };
+    if (item.mood !== undefined) clean[mode].mood = readLabels(item.mood);
   }
   return clean;
+}
+
+export function clearMood(profile) {
+  for (const mode of Object.values(profile)) delete mode.mood;
 }
 
 export function suggest(config, profile) {

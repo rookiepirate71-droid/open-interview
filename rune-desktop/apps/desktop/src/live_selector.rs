@@ -67,6 +67,25 @@ mod tests {
     use std::net::TcpListener;
 
     #[test]
+    #[ignore = "requires a trusted offline Ollama instance with a preloaded local model"]
+    fn installed_model_selects_a_probe() {
+        let model = std::env::var("OI_QA_MODEL").expect("set OI_QA_MODEL");
+        let mut live = LiveInterview::new("restore service");
+        live.human_started(1, false);
+        let input = live.finish(1, "I chose a rollback").unwrap();
+        let start = std::time::Instant::now();
+        let label = select(11434, &model, &input, || true).expect("no local selection");
+        assert!(matches!(
+            label.as_str(),
+            "alternatives" | "risk" | "ownership" | "clarify" | "impact"
+        ));
+        eprintln!("selector_ms={} label={label}", start.elapsed().as_millis());
+        let question = live.follow_up(input.revision, &label).unwrap();
+        assert!(question.contains("rollback") && question.ends_with('?'));
+        assert!(live.follow_up(input.revision, &label).is_none());
+    }
+
+    #[test]
     fn checks_local_model_before_sharing_memory_and_respects_cancellation() {
         let mut live = LiveInterview::new("restore service");
         live.human_started(1, true);

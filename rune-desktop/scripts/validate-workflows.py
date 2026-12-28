@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Locally validate GitHub Actions CI and Release workflow templates for Open Interview (Rune)."""
+"""Locally validate GitHub Actions CI and Release workflow templates for voice2voice (Rune)."""
 
 from __future__ import annotations
 

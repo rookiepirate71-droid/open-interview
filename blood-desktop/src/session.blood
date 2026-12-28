@@ -10,6 +10,7 @@ priv struct Room {
     epoch: u64 = 0
     prompt: str = ""
     answers: Vec<str> = []
+    read_buffer: Vec<u8> = []
     level: u64 = 0
     preview: bool = false
 }
@@ -23,10 +24,12 @@ priv fn reset(mut s: Room, phase: Phase) {
     s.phase = phase
     s.prompt = ""
     s.answers.clear()
+    s.read_buffer = []
     s.level = 0
 }
 
 priv fn fail_session(mut s: Room) {
+    s.read_buffer = []
     s.phase = .Failed
     s.level = 0
 }
@@ -53,6 +56,7 @@ priv fn receive(mut s: Room, epoch: u64, line: str) {
     } else if tag == "Complete" && s.answers.len() == 2 && value.len > 0 {
         s.prompt = value.clone()
         s.phase = .Complete
+        s.read_buffer = []
     } else if tag == "Error" || tag == "Complete" {
         fail_session(mut s)
     }
@@ -70,12 +74,13 @@ priv fn replay(mut s: Room) {
 }
 
 test "two spoken answers complete a session" {
-    let s = Room { phase: .Starting }
+    let s = Room { phase: .Starting, read_buffer: [1u8] }
     for line in ["Speaking|First", "Listening|1", "Answer|Two hours", "Answer|Duplicate", "Speaking|Next",
                  "Listening|2", "Answer|I checked daily", "Speaking|Summary", "Complete|Feedback"] {
         receive(mut s, 0, line)
     }
     assert s.phase == .Complete && s.answers.len() == 2
+    assert s.read_buffer.is_empty()
     assert s.answers[1] == "I checked daily" && s.prompt == "Feedback"
     receive(mut s, 0, "Answer|Late")
     assert s.answers.len() == 2
@@ -84,8 +89,9 @@ test "two spoken answers complete a session" {
 }
 
 test "stop and restart discard stale speech" {
-    let s = Room { phase: .Listening }
+    let s = Room { phase: .Listening, read_buffer: [1u8] }
     reset(mut s, .Stopped)
+    assert s.read_buffer.is_empty()
     receive(mut s, 0, "Speaking|Old")
     assert s.prompt.is_empty() && !active(s)
     reset(mut s, .Starting)
@@ -96,7 +102,7 @@ test "stop and restart discard stale speech" {
 }
 
 test "invalid commands and incomplete sessions" {
-    let s = Room { phase: .Starting }
+    let s = Room { phase: .Starting, read_buffer: [1u8] }
     receive(mut s, 0, "invalid")
     receive(mut s, 0, "Output|123")
     assert s.level == 100
@@ -104,4 +110,5 @@ test "invalid commands and incomplete sessions" {
     assert s.answers.is_empty()
     receive(mut s, 0, "Complete|Unexpected")
     assert s.phase == .Failed
+    assert s.read_buffer.is_empty()
 }

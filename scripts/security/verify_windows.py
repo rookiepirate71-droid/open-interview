@@ -32,8 +32,10 @@ def manifest(lines):
 
 
 def verify(client, archive, expected, files):
+    require(client in ("rune", "blood"), "unknown client")
+    require(len(archive) <= 300 * 1024**2, "oversized ZIP")
     require(digest(archive) == expected.lower(), "archive SHA-256 mismatch")
-    exe = f"open-interview-{client}.exe"
+    exe = f"voice2voice-{client}.exe"
     if client == "rune":
         require(set(files) == {exe, "WINDOWS.md", "MediaPipe-LICENSE.txt"}, "unexpected Rune layout")
     else:
@@ -83,14 +85,14 @@ def smoke(client, payload):
           tempfile.TemporaryDirectory(prefix="Test profile ") as profile):
         for name, data in payload.items():
             (Path(folder) / name).write_bytes(data)
-        exe = Path(folder) / f"open-interview-{client}.exe"
+        exe = Path(folder) / f"voice2voice-{client}.exe"
         env = dict.fromkeys(("TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), profile)
         env["SystemRoot"] = env["WINDIR"] = os.environ["SystemRoot"]
         env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
         print(client, "checking version", flush=True)
         version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
                                  capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
-        require(version.stdout.startswith(f"open-interview-{client} ".encode()), "wrong product")
+        require(version.stdout.startswith(f"voice2voice-{client} ".encode()), "wrong product")
         print(client, "checking synthetic session", flush=True)
         result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
                                 input=b"".join(json.dumps(r).encode() + b"\n" for r in requests),

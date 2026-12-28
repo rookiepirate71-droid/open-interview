@@ -1,8 +1,9 @@
-# Private Windows x64 candidate review
+# Reviewing the voice2voice Windows x64 previews
 
 Review Rune and Blood separately. A new build, repackage or signature needs a new review.
 Record the exact ZIP SHA-256, commit, target, builder, timestamp and evidence links in the
-authenticated security task. Keep downloads private. Use synthetic data only.
+review record. Use synthetic data only. Standard-user CI is a preview check.
+Complete the separate physical-device checks before a stable release.
 
 ## Build evidence
 
@@ -29,8 +30,8 @@ Use Python 3.10+ from a trusted checkout. Obtain the expected archive digest and
 reviewed member hashes through authenticated task evidence independent of the download.
 Supply a UTF-8 file with one lowercase or uppercase SHA-256, two spaces and exact
 root filename per line. Never generate expectations from the ZIP under review.
-Review the Blood file list explicitly with the builder before use. Its preliminary
-profile follows PR #58 and requires the desktop executable, README.txt and Blood-LICENSE.txt.
+Review the Blood file list explicitly with the builder before use. Its layout
+requires the desktop executable, README.txt and Blood-LICENSE.txt.
 Stop on layout changes and review before updating the profile.
 
 ```powershell
@@ -69,13 +70,17 @@ inventory remaining profile files. Withhold signoff for missing evidence or fail
 
 ### Paired Actions check
 
-On a separate fresh Windows runner, use the preinstalled Python and PowerShell.
-After authenticating the private transfer, run
-`python scripts/security/fresh_windows.py stage SOURCE_SHA BUILD_RUN_ID --rune-sha256 RUNE_SHA256 --blood-sha256 BLOOD_SHA256` with the
-full reviewed integration SHA and producing run ID. Pin the two ZIP digests from authenticated build logs before launch. Supply the paired measurements
-and exact two ZIPs in their original stage layout. Check both printed archive and
-member digests against the producing run independently. Never upload plaintext
-candidates, private keys or decrypted evidence to a public repository.
+The [review workflow](../.github/workflows/windows-review.yml) calls the paired
+build and downloads its immutable artifact ID on a second GitHub-hosted runner.
+The review job gets the two expected SHA-256 values directly from the build job.
+It checks the commit and run ID in the measurements before launching either
+executable. These checks catch transfer and packaging mistakes. They assume the
+build and workflow sources have already been reviewed.
+
+The runner creates a temporary Windows account outside the Administrators
+group. The account gets read-only access to the test scripts and archives
+and a separate writable scratch directory. The script refuses to create
+an account outside GitHub-hosted Windows. No cloud credentials are needed.
 
 This records runner image, administrator status and installed System32 runtime
 versions before checking both ZIPs and launching --version and --agent. A hosted

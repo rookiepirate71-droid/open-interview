@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""End-to-end verification of Open Interview (Rune) auto-updater against a real local HTTP feed.
+"""End-to-end verification of voice2voice (Rune) auto-updater against a real local HTTP feed.
 
 Proves:
 1. `package-linux.sh` + `build-release-manifest.py` produce a valid `.tar.gz` + `latest.json` feed.
 2. Tampered SHA-256 manifests fail closed and leave the installed binary unmodified.
-3. `open-interview-rune --self-update-from <http://127.0.0.1:port/latest.json>` fetches the manifest,
+3. `voice2voice-rune --self-update-from <http://127.0.0.1:port/latest.json>` fetches the manifest,
    verifies semver (`0.2.0 > 0.1.0`), downloads the `.tar.gz`, verifies SHA-256, extracts the binary,
    atomically swaps `<target_exe>` keeping `<target_exe>.bak`, and the updated binary starts and
    renders a headless Rune PNG frame cleanly.
@@ -54,11 +54,11 @@ def start_http_server(directory: Path) -> tuple[socketserver.TCPServer, int]:
 
 def main() -> None:
     target_dir = Path(
-        os.environ.get("CARGO_TARGET_DIR", str(Path.home() / ".cache" / "open-interview-rune-target"))
+        os.environ.get("CARGO_TARGET_DIR", str(Path.home() / ".cache" / "voice2voice-rune-target"))
     )
-    compiled_bin = target_dir / "debug" / "open-interview-rune"
+    compiled_bin = target_dir / "debug" / "voice2voice-rune"
     if not compiled_bin.is_file():
-        compiled_bin = RUNE_DIR / "target" / "debug" / "open-interview-rune"
+        compiled_bin = RUNE_DIR / "target" / "debug" / "voice2voice-rune"
     if not compiled_bin.is_file():
         print(f"ERROR: compiled binary not found at {compiled_bin}", file=sys.stderr)
         sys.exit(2)
@@ -118,7 +118,7 @@ def main() -> None:
         tampered_path.write_text(json.dumps(tampered, indent=2), encoding="utf-8")
 
         # Simulate installed v0.1.0 binary on user machine
-        installed_exe = install_dir / "open-interview-rune"
+        installed_exe = install_dir / "voice2voice-rune"
         old_bytes = b"#!/bin/sh\necho old-v0.1.0-placeholder\n"
         installed_exe.write_bytes(old_bytes)
         installed_exe.chmod(0o755)
@@ -176,7 +176,7 @@ def main() -> None:
             text=True,
             check=True,
         )
-        assert "open-interview-rune" in ver_run.stdout
+        assert "voice2voice-rune" in ver_run.stdout
 
         snap_out = tmp_root / "updated_launch.png"
         snap_run = subprocess.run(

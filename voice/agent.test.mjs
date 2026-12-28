@@ -47,6 +47,7 @@ test("agent streams a complete manual exchange and requires fresh approval",asyn
   const ws = {readyState:1,bufferedAmount:0,send:s=>sent.push(JSON.parse(s)),close:()=>ws.readyState=3};
   const inbound = e=>ws.onmessage({data:JSON.stringify(e)});
   const a = agent(e=>events.push(e), {key:async()=>++calls,socket:()=>ws});
+  assert.equal(await a({op:"usage"}),null);
   t.after(()=>a({op:"stop"}));
   await assert.rejects(a({op:"set",config:{learning:"device"}}));
   await assert.rejects(a({op:"start"}));
@@ -66,14 +67,53 @@ test("agent streams a complete manual exchange and requires fresh approval",asyn
   const response = {id:"r",metadata:{turn:"1"},status:"completed"};
   inbound({type:"response.created",response});
   inbound({type:"response.output_audio.delta",response_id:"r",item_id:"answer",delta:pcm});
-  inbound({type:"response.done",response});
+  inbound({type:"response.done",response:{...response,usage:{input_tokens:32,output_tokens:8,total_tokens:40}}});
   assert.equal(events.at(-1).event,"drain");
   assert.equal((await a({op:"played",response:1,samples:2880})).phase,"listening");
   assert.equal((await a({op:"profile"})).free_conversation.timing.turns,1);
+  const usage = await a({op:"usage"});
+  assert.equal(usage.committedSamples,2880);
+  assert.equal(usage.playedSamples,2880);
+  assert.equal(usage.totalTokens,40);
+  assert.equal(usage.turns,1);
+  assert.equal(usage.replies,1);
   await a({op:"stop"});
+  assert.deepEqual(await a({op:"usage"}),usage);
+  await a({op:"forget",confirm:true});
+  assert.equal(await a({op:"usage"}),null);
   assert.equal(ws.readyState,3);
   assert.deepEqual(await a({op:"profile"}),{});
   await assert.rejects(a({op:"start"}));
+});
+
+test("only confirmed personal labels train on clean input and can be erased alone",async t=>{
+  const sent=[];
+  let saved;
+  const store={data:{},save:x=>{saved=structuredClone(x);}};
+  const ws={readyState:1,bufferedAmount:0,send:s=>sent.push(JSON.parse(s)),close:()=>{}};
+  const a=agent(()=>{},{store,key:async()=>"synthetic",socket:()=>ws});
+  t.after(()=>a({op:"stop"}));
+  await a({op:"set",config:{turns:"manual",learning:"device",mood:"personal"}});
+  await a({op:"start",consent:true});
+  ws.onmessage({data:JSON.stringify({type:"session.updated",session:{audio:{input:{turn_detection:null}}}})});
+  await a({op:"begin"});
+  const pcm=Int16Array.from({length:480*35},(_,i)=>Math.round(3400*Math.sin(i*Math.PI/12)));
+  await a({op:"audio",pcm:Buffer.from(pcm.buffer).toString("base64")});
+  await a({op:"commit"});
+  const command={op:"mood",turn:1,label:"focused"};
+  await assert.rejects(a(command));
+  assert.equal((await a({...command,own:true})).trained,true);
+  assert.equal(saved.free_conversation.mood.focused.count,1);
+  assert.doesNotMatch(JSON.stringify(sent),/focused|mood/);
+  await a({op:"stop"});
+  await assert.rejects(a({op:"forget",confirm:true,section:"unknown"}));
+  store.save=()=>{throw Error("Storage blocked");};
+  await assert.rejects(a({op:"forget",confirm:true,section:"mood"}),/blocked/);
+  assert.equal((await a({op:"profile"})).free_conversation.mood.focused.count,1);
+  store.save=x=>{saved=structuredClone(x);};
+  await a({op:"forget",confirm:true,section:"mood"});
+  assert.equal(saved.free_conversation.timing.turns,1);
+  assert.equal(saved.free_conversation.mood,undefined);
 });
 
 test("only a short-lived key crosses the local exchange",async t=>{

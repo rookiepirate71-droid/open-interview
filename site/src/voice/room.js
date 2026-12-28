@@ -1,5 +1,6 @@
 import { bots, configure, instructions } from "./catalog.js";
-import { FRAME, RATE, Timing } from "./timing.js";
+import { FRAME, RATE, Timing, measure } from "./timing.js";
+import { TurnSignal, moods, closest, teach } from "./acoustics.js";
 
 export function encode(bytes) {
   let raw = "";
@@ -48,10 +49,36 @@ export class Room {
     this.phase = "idle";
     this.muted = false;
     this.serial = this.turn = this.samples = 0;
+    this.counts = {replies:0, interruptions:0, requests:0, inputSamples:0, committedSamples:0,
+      sentSamples:0, sharedSamples:0, outputSamples:0, playedSamples:0,
+      reports:0, inputTokens:null, outputTokens:null, totalTokens:null};
+    this.pending = new Map();
+  }
+  usage() {
+    return {...this.counts,turns:this.turn,missingReports:this.counts.requests-this.counts.reports};
+  }
+  // A cancelled response can report usage after a new partner has started.
+  // Match the issuing socket and the remote response, independently of playback.
+  recordUsage(id,response) {
+    if (!response?.id) return;
+    for (const [turn,request] of this.pending) {
+      if (request.id !== id || request.remote !== response.id) continue;
+      this.pending.delete(turn);
+      const {input_tokens:input,output_tokens:output,total_tokens:total} = response.usage ?? {};
+      const c = this.counts;
+      if (![input,output,total].every(n=>Number.isSafeInteger(n) && n>=0) ||
+          input+output!==total || !Number.isSafeInteger((c.totalTokens??0)+total)) return;
+      c.inputTokens = (c.inputTokens??0) + input;
+      c.outputTokens = (c.outputTokens??0) + output;
+      c.totalTokens = (c.totalTokens??0) + total;
+      c.reports++;
+      return;
+    }
   }
   state() {
     return {phase:this.phase, speaker:this.reply?.id ?? null, response:this.reply?.n ?? null,
-      turn:this.turn, muted:this.muted, waitMs:this.timing.pause, threshold:Math.round(this.timing.cutoff)};
+      lastTurn:this.lastTurn?{...this.lastTurn}:null,
+      turn:this.turn, usage:this.usage(), muted:this.muted, waitMs:this.timing.pause, threshold:Math.round(this.timing.cutoff)};
   }
   transition(phase) {
     this.phase = phase;
@@ -97,10 +124,12 @@ export class Room {
       ws.close();
     }
     this.peers.clear();
+    this.pending.clear();
+    this.signal = this.example = this.lastTurn = null;
     this.timing.clear();
     this.queue.length = 0;
     this.brief = this.reply = null;
-    this.emit({event:"closed", ...(error ? {error} : {})});
+    this.emit({event:"closed", usage:this.usage(), ...(error ? {error} : {})});
   }
   send(id, message) {
     const ws = this.peers.get(id)?.ws;
@@ -137,19 +166,24 @@ export class Room {
     }
     const r = this.reply;
     if (e.type === "response.created") {
-      if (!r || r.id !== id || e.response.metadata?.turn !== String(r.n)) {
+      const request = this.pending.get(e.response.metadata?.turn);
+      if (request?.id===id && !request.remote && typeof e.response.id==="string" && e.response.id.length<=512)
+        request.remote=e.response.id;
+      if (!r || r.id !== id || e.response.metadata?.turn !== String(r.n) || request?.remote!==e.response.id) {
         this.send(id,{type:"response.cancel",response_id:e.response.id});
         return;
       }
       r.remote = e.response.id;
       return;
     }
+    if (e.type === "response.done") this.recordUsage(id,e.response);
     if (!r || r.done || r.id !== id || !r.remote || (e.response_id ?? e.response?.id) !== r.remote) return;
     if (e.type === "response.output_audio.delta") {
       const bytes = decode(e.delta, RATE*10);
       if (r.size + bytes.length > RATE*2*40 || !e.item_id || (r.item && r.item !== e.item_id)) throw Error();
       r.item = e.item_id;
       r.size += bytes.length;
+      this.counts.outputSamples += bytes.length/2;
       if (this.c.bots.length > 1) r.audio.push(bytes);
       if (this.phase !== "speaking") this.transition("speaking");
       this.emit({event:"audio",bot:id,response:r.n,pcm:e.delta});
@@ -160,6 +194,7 @@ export class Room {
       r.done = true;
       this.watch(45000,"Playback did not finish");
       this.emit({event:"drain",response:r.n,samples:r.size/2});
+      if (r.heard===r.size/2) this.played(r.n,r.heard);
     }
   }
   next() {
@@ -176,13 +211,17 @@ export class Room {
       output_modalities:["audio"], metadata:{turn:String(this.serial)},
       instructions:instructions(this.c,id,this.brief,this.spoken),
     }});
+    this.pending.set(String(this.serial),{id});
+    this.counts.requests++;
   }
   played(n,samples) {
     const r = this.reply;
     if (!r || r.n !== n) return;
     if (!Number.isInteger(samples) || samples<r.heard || samples>r.size/2) throw Error("Invalid playback position");
+    this.counts.playedSamples += samples-r.heard;
     r.heard = samples;
     if (r.done && r.heard === r.size/2) {
+      this.counts.replies++;
       this.share(r);
       this.spoken.push(bots[r.id].name);
       this.reply = null;
@@ -200,7 +239,10 @@ export class Room {
       if (offset === data.length) break;
     }
     const item = {type:"message",role:"user",content:[{type:"input_audio",audio:encode(data)}]};
-    for (const other of this.c.bots) if (other !== r.id) this.send(other,{type:"conversation.item.create",item});
+    for (const other of this.c.bots) if (other !== r.id) {
+      this.send(other,{type:"conversation.item.create",item});
+      this.counts.sharedSamples += r.heard;
+    }
   }
   interrupt() {
     const r = this.reply;
@@ -213,6 +255,8 @@ export class Room {
       audio_end_ms:Math.floor(1000*r.heard/RATE)});
     this.share(r);
     this.timing.interrupted();
+    this.counts.interruptions++;
+    this.saveTiming();
     this.emit({event:"cut",response:r.n});
     this.transition("listening");
   }
@@ -221,6 +265,7 @@ export class Room {
     this.muted = value;
     this.timing.clear();
     if (value && this.phase === "recording") {
+      this.signal = null;
       this.samples = 0;
       this.all({type:"input_audio_buffer.clear"});
       this.transition("listening");
@@ -230,20 +275,21 @@ export class Room {
     if (this.muted || !["listening","thinking","speaking"].includes(this.phase)) throw Error("Microphone unavailable");
     if (this.reply && !this.c.bargeIn) throw Error("Wait or press interrupt");
     this.interrupt();
+    this.example = this.lastTurn = null;
+    this.signal = new TurnSignal();
     this.samples = 0;
     this.transition("recording");
   }
   frame(block) {
     if (this.muted || this.phase === "closed" || this.phase === "connecting" || this.phase === "idle" ||
         (this.reply && !this.c.bargeIn)) return;
-    if (this.c.turns === "manual") {
-      if (this.phase === "recording") this.append(block);
-    } else {
-      if (block.length !== FRAME) throw Error("Automatic mode needs 20 ms frames");
-      this.timing.push(block,this);
-    }
+    if (this.c.turns === "manual" && this.phase !== "recording") return;
+    if (!(block instanceof Int16Array) || block.length !== FRAME) throw Error("Expected 20 ms PCM16 frames");
+    this.counts.inputSamples += block.length;
+    if (this.c.turns === "manual") this.append(block);
+    else this.timing.push(block,this);
   }
-  append(block) {
+  append(block,signal=measure(block)) {
     if (this.phase !== "recording" || this.muted || !(block instanceof Int16Array) || !block.length)
       throw Error("No active audio input");
     if (this.samples + block.length > RATE*30) {
@@ -251,24 +297,56 @@ export class Room {
       throw Error("Turn exceeded 30 seconds. Unmute to try again.");
     }
     this.samples += block.length;
-    this.all({type:"input_audio_buffer.append",audio:encode(new Uint8Array(block.buffer,block.byteOffset,block.byteLength))});
+    this.signal.add(signal,this.timing.cutoff);
+    const message={type:"input_audio_buffer.append",audio:encode(new Uint8Array(block.buffer,block.byteOffset,block.byteLength))};
+    for (const id of this.c.bots) {
+      this.send(id,message);
+      this.counts.sentSamples += block.length;
+    }
     this.onInput?.(block);
+  }
+  label(turn,label,own) {
+    const last=this.lastTurn;
+    if (!last || last.turn!==turn || last.label || this.c.mood==="off" || own!==true || !moods.includes(label))
+      throw Error("Confirm your own latest turn and choose one mood");
+    const train=this.c.mood==="personal" && this.timing.learn && !!this.example;
+    if (train) {
+      const p=this.profile[this.c.mode];
+      teach(p.mood ??= {},label,this.example);
+      this.saveTiming();
+    }
+    this.example=null;
+    last.label=label;
+    last.trained=train;
+    return {...last};
+  }
+  saveTiming() {
+    if (!this.timing.learn) return;
+    const p = this.profile[this.c.mode] ??= {ratings:{}};
+    p.timing = {...this.timing.model};
+    this.emit({event:"learned",turns:p.timing.turns,interruptions:p.timing.interruptions});
   }
   commit() {
     if (this.phase !== "recording") throw Error("No active turn");
     this.timing.clear();
     if (this.samples < RATE/10) {
+      this.signal = null;
       this.all({type:"input_audio_buffer.clear"});
       this.transition("listening");
       return;
     }
     this.all({type:"input_audio_buffer.commit"});
+    this.counts.committedSamples += this.samples;
     this.timing.finished();
-    if (this.timing.learn) {
-      const p = this.profile[this.c.mode] ??= {ratings:{}};
-      p.timing = {...this.timing.model};
-      this.emit({event:"learned",turns:p.timing.turns});
+    this.lastTurn={turn:this.turn+1,...this.signal.summary()};
+    if (this.c.mood==="personal") {
+      const features=this.signal.features();
+      this.lastTurn.match=closest(this.profile[this.c.mode]?.mood??{},features);
+      this.lastTurn.eligible=!!features;
+      if (this.timing.learn) this.example=features;
     }
+    this.signal=null;
+    this.saveTiming();
     this.spoken = [];
     this.queue = this.c.bots.map((_,i,a) => a[(i+this.turn)%a.length]);
     this.turn++;

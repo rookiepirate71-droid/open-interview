@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f5fc">
-  <title>Open Interview — Voice rooms for thinking out loud</title>
-  <meta name="description" content="Rehearse an interview, pitch an idea, or think out loud with one to three AI voices. Choose your pace and control what the room remembers.">
-  <meta property="og:title" content="Talk it through with Open Interview">
-  <meta property="og:description" content="A voice room for an interview, a new idea or a second take.">
+  <title>Voice2Voice — Real-time AI voice rooms</title>
+  <meta name="description" content="Talk with one to three AI voices in real time. Choose a partner, build a group and switch between eight modes, from free talk to debate.">
+  <meta property="og:title" content="Talk it through with Voice2Voice">
+  <meta property="og:description" content="One-to-one conversations and group chats with AI voices. Choose who joins, adjust the pace and interrupt at any time.">
   <meta property="og:image" content="https://voice-voice.online/public/voice/crystal.webp">
   <link rel="canonical" href="https://voice-voice.online/">
   <link rel="icon" href="./public/voice/mark.svg">
@@ -18,7 +18,7 @@
   {
     "@context":"https://schema.org",
     "@graph":[
-      {"@type":"SoftwareApplication","name":"Open Interview","applicationCategory":"EducationalApplication","operatingSystem":"Web, Windows, Linux","url":"https://voice-voice.online/"},
+      {"@type":"SoftwareApplication","name":"Voice2Voice","applicationCategory":"CommunicationApplication","operatingSystem":"Web, Windows, Linux","url":"https://voice-voice.online/"},
       {"@type":"FAQPage","mainEntity":[
         {"@type":"Question","name":"Where does my voice go?","acceptedAnswer":{"@type":"Answer","text":"The microphone check stays in your browser. Joining a voice room sends audio to OpenAI Realtime. The app saves no recordings."}},
         {"@type":"Question","name":"How do groups work?","acceptedAnswer":{"@type":"Answer","text":"Pick two or three AI partners. They respond in turn, hear each other and take turns going first. Each partner uses its own billed session."}}
@@ -36,7 +36,7 @@
     <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
   </svg>
   <header class="shell mast">
-    <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="38" height="38" alt="Five blue waveform strokes">Open Interview</a>
+    <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="38" height="38" alt="Five blue waveform strokes">Voice2Voice</a>
     <nav aria-label="Sections">
       <a href="#studio">Studio</a>
       <a href="#demo">Film</a>
@@ -44,14 +44,14 @@
       <a href="#install">Desktop</a>
       <a href="https://voice-voice.online/docs/">Docs <span aria-hidden="true">↗</span></a>
     </nav>
-    <a class="outline github" href="https://github.com/rookiepirate71-droid/open-interview">GitHub <svg class="icon ne" aria-hidden="true"><use href="#arrow"/></svg></a>
+    <a class="outline github" href="https://github.com/rookiepirate71-droid/voice2voice">GitHub <svg class="icon ne" aria-hidden="true"><use href="#arrow"/></svg></a>
   </header>
   <main id="content">
     <section class="shell hero" aria-labelledby="title">
       <div class="intro">
-        <p class="kicker"><span class="signal"></span> Voice to voice</p>
+        <p class="kicker"><span class="signal"></span> Voice-to-voice AI wrapper</p>
         <h1 id="title">Talk it<br><em>through.</em></h1>
-        <p class="lede">Rehearse an interview, pitch an idea, or think out loud. Talk to one AI partner or bring three into the room.</p>
+        <p class="lede">Speak with one AI partner or bring up to three into a group chat. Practise a language, debate an idea or just talk.</p>
         <div class="actions">
           <a class="primary" href="#studio">Set up a room <svg class="icon se" aria-hidden="true"><use href="#arrow"/></svg></a>
           <button class="plain" id="quick-mic"><svg class="icon" aria-hidden="true"><use href="#mic"/></svg> Test your mic</button>
@@ -107,6 +107,12 @@
           <label class="check"><input type="checkbox" id="consent"><span id="approve">I agree to send live audio to OpenAI and pay for usage.</span></label>
           <button id="join" class="primary">Join room <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
           <p id="status" class="notice" role="status"></p>
+          <details id="room-usage" hidden>
+            <summary>Last room</summary>
+            <p id="usage-turns"></p>
+            <p id="usage-audio"></p>
+            <p id="usage-tokens"></p>
+          </details>
         </div>
       </div>
     </section>
@@ -145,6 +151,7 @@
     <section class="section shell information" id="features">
       <h2>Before you <em>talk.</em></h2>
       <div class="questions">
+        <details><summary>What do I need to join?</summary><p>You can try the microphone check and set up a room here. For a live conversation, use your own OpenAI Realtime access. Run the <a href="https://github.com/rookiepirate71-droid/voice2voice#voice-rooms">local companion</a> or open Connect voice to supply a short-lived key for each partner.</p></details>
         <details><summary>Where does my voice go?</summary><p>The microphone check stays in your browser. Joining a voice room sends audio to <a href="https://platform.openai.com/docs/guides/realtime">OpenAI Realtime</a>. The app saves no recordings. Check the provider’s <a href="https://platform.openai.com/docs/guides/your-data">data controls</a> before sharing anything sensitive.</p></details>
         <details><summary>How do groups work?</summary><p>Pick two or three AI partners. They respond in turn, hear each other and take turns going first. Each partner uses its own billed session. Speak over a reply or press Interrupt to bring the whole room back to you.</p></details>
         <details><summary>Can I control the pace?</summary><p>Yes. Adjust speed, waiting time and how easily the room hears quiet speech. Turn off automatic interruptions or choose manual turns to decide exactly when your microphone is live.</p></details>
@@ -165,17 +172,20 @@
     <section class="section shell information" id="install">
       <h2>On your <em>desktop.</em></h2>
       <div class="downloads">
-        <p>Prefer local practice? The Rune desktop app runs a separate interview workflow. The Windows preview is unsigned and uses English (US) speech recognition.</p>
-        <div class="actions"><a class="outline" href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.1-windows.3">Windows preview ↗</a><a class="outline" href="https://github.com/rookiepirate71-droid/open-interview/releases/tag/v0.2.0-rune">Linux release ↗</a></div>
+        <p>For local voice practice on Windows, choose Rune for profiles and visual feedback or Blood for a lightweight two-question session. Both use English (US) Windows Speech.</p>
+        <div class="actions">
+          <a class="outline" href="https://voice-voice.online/desktop.html#install">Compare Rune and Blood ↗</a>
+          <a class="outline" href="https://voice-voice.online/dashboard/">Desktop dashboard ↗</a>
+        </div>
         <a class="link" href="https://voice-voice.online/docs/install/">Installation guide ↗</a>
       </div>
     </section>
   </main>
   <footer class="shell">
-    <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="32" height="32" alt="Blue audio waveform">Open Interview</a>
+    <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="32" height="32" alt="Blue audio waveform">Voice2Voice</a>
     <a href="https://voice-voice.online/docs/">Docs ↗</a>
     <a href="https://voice-voice.online/dashboard/">Desktop dashboard ↗</a>
-    <a href="https://github.com/rookiepirate71-droid/open-interview">Source ↗</a>
+    <a href="https://github.com/rookiepirate71-droid/voice2voice">Source ↗</a>
   </footer>
 
   <dialog id="settings" aria-labelledby="settings-title">
@@ -199,9 +209,17 @@
       <label class="check"><input type="checkbox" name="captions">Show AI captions while we talk</label>
       <h3>Personalization</h3>
       <label>Learn from pauses and ratings<select name="learning"><option value="off">Off</option><option value="session">This room only</option><option value="device">Remember on this browser</option><option value="paused">Use saved preferences without learning</option></select></label>
-      <p class="hint">Learning changes pause timing and partner suggestions. It never changes the model, participant count or response limit. The browser stores only numbers for each mode.</p>
+      <p class="hint">Learning changes pause timing and partner suggestions. It never changes the model, participant count or response limit. Audio and transcripts stay out of the saved profile.</p>
+      <label>Mood check-in<select name="mood">
+        <option value="off">Off</option>
+        <option value="report">Self-report only</option>
+        <option value="personal">Match my own labeled examples</option>
+      </select></label>
+      <p class="hint">Self-reports disappear on your next turn. Personal matching compares volume and pauses with your own labels. It needs three examples each for two moods. A match can be wrong. It never affects replies or scoring.</p>
+      <p class="hint">Choose this room only for temporary training. Remembering on this browser saves label counts and averages per mode. Anyone using this browser profile can see them.</p>
       <details class="data"><summary>Review saved preferences</summary>
         <pre id="data-view"></pre>
+        <button id="forget-mood" type="button" class="link" hidden>Delete mood examples</button>
         <button id="forget" type="button" class="link">Delete saved preferences</button>
       </details>
       <p id="settings-notice" class="notice" role="status"></p>
@@ -212,7 +230,7 @@
   <dialog id="keys" aria-labelledby="keys-title">
     <div class="dialog-head"><h2 id="keys-title">Connect voice</h2><button data-close aria-label="Close connection settings">×</button></div>
     <div id="local-guide">
-      <p>For regular use, set <code>OPENAI_API_KEY</code> in your own terminal. From the repository, run the local companion with Node 24.</p>
+      <p>Set <code>OPENAI_API_KEY</code> in your terminal. From the <a href="https://github.com/rookiepirate71-droid/voice2voice">Voice2Voice repository</a>, start the local companion with Node 24.</p>
       <pre>node voice/serve.mjs</pre>
       <p>Open the private link it prints. It creates a short-lived key for each selected voice.</p>
       <details id="temporary">
@@ -251,6 +269,7 @@
     <span class="kicker" id="live-mode"></span>
     <h2 id="live-title" role="status">Opening room…</h2>
     <p id="live-info"></p>
+    <p id="live-counts"></p>
     <meter min="0" max="1" id="meter" value="0" aria-label="Sound level"></meter>
     <p id="caption" aria-live="polite"></p>
     <div class="actions controls">
@@ -259,6 +278,15 @@
       <button id="cut" class="outline" hidden>Interrupt</button>
       <button id="end" class="end">End room</button>
     </div>
+    <details id="turn-review" hidden>
+      <summary>My last turn</summary>
+      <p id="quality" class="hint"></p>
+      <form id="mood-form" hidden>
+        <label>How did you feel?<select id="mood-label" required></select></label>
+        <button class="outline" type="submit">Label my own voice</button>
+      </form>
+      <p id="mood-note" class="hint"></p>
+    </details>
     <details id="vote" hidden>
       <summary id="rate-label">Rate this reply</summary>
       <button id="yes" class="outline">Helpful</button>

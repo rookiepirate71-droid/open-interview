@@ -12,7 +12,7 @@ def fixture(client):
     image[128:134] = b"PE\0\0\x64\x86"
     image[152:154] = b"\x0b\x02"
     image[220] = 2
-    files = {f"open-interview-{client}.exe": bytes(image), "WINDOWS.md": b"guide"}
+    files = {f"voice2voice-{client}.exe": bytes(image), "WINDOWS.md": b"guide"}
     if client == "rune":
         files["MediaPipe-LICENSE.txt"] = b"license"
     else:
@@ -42,6 +42,10 @@ class WindowsReview(unittest.TestCase):
             archive = pack(files)
             self.assertEqual(verify(client, archive, digest(archive), hashes(files)), files)
 
+    def test_unknown_client(self):
+        with self.assertRaisesRegex(ValueError, "unknown client"):
+            verify("other", b"", "", {})
+
     def test_checksums(self):
         files = fixture("rune")
         archive = pack(files)
@@ -64,7 +68,7 @@ class WindowsReview(unittest.TestCase):
             archive = pack(files, mode)
             with self.assertRaisesRegex(ValueError, "attributes"):
                 verify("blood", archive, digest(archive), hashes(files))
-        files["open-interview-blood.exe"] = b"wrong format"
+        files["voice2voice-blood.exe"] = b"wrong format"
         archive = pack(files)
         with self.assertRaisesRegex(ValueError, "x64"):
             verify("blood", archive, digest(archive), hashes(files))

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const DEFAULT_RELEASE_FEED_URL: &str =
-    "https://github.com/rookiepirate71-droid/open-interview/releases/latest/download/latest.json";
+    "https://github.com/rookiepirate71-droid/voice2voice/releases/latest/download/latest.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -496,9 +496,9 @@ pub fn apply_update_from_feed<F: FnMut(u64, u64)>(
     let staged_archive = download_and_stage_update(&offer, staging_dir, on_progress)?;
     let extract_dir = staging_dir.join(format!("extract-{}", offer.version));
     let bin_name = if cfg!(windows) {
-        "open-interview-rune.exe"
+        "voice2voice-rune.exe"
     } else {
-        "open-interview-rune"
+        "voice2voice-rune"
     };
     let extracted_bin = extract_binary_from_archive(
         &staged_archive,
@@ -539,11 +539,11 @@ mod tests {
         targets.insert(
             "x86_64-unknown-linux-gnu".to_string(),
             TargetArtifact {
-                url: "https://example.invalid/open-interview-rune.tar.gz".to_string(),
+                url: "https://example.invalid/voice2voice-rune.tar.gz".to_string(),
                 sha256: sha.to_string(),
                 size_bytes: 128,
                 archive_kind: "tar.gz".to_string(),
-                file_name: "open-interview-rune.tar.gz".to_string(),
+                file_name: "voice2voice-rune.tar.gz".to_string(),
             },
         );
         ReleaseManifest {
@@ -603,14 +603,14 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
-        let new_bytes = b"new-open-interview-rune-binary-v0.2.0";
+        let new_bytes = b"new-voice2voice-rune-binary-v0.2.0";
         let sha = hex_encode(&Sha256::digest(new_bytes));
         let artifact = TargetArtifact {
             url: "https://example.invalid/bin".to_string(),
             sha256: sha,
             size_bytes: new_bytes.len() as u64,
             archive_kind: "raw".to_string(),
-            file_name: "open-interview-rune-new".to_string(),
+            file_name: "voice2voice-rune-new".to_string(),
         };
 
         let staged = stage_verified_payload(&new_bytes[..], &artifact, &dir, |_, _| {}).unwrap();
@@ -621,7 +621,7 @@ mod tests {
         assert!(bad.is_err());
 
         // Atomic swap with rollback backup.
-        let target_exe = dir.join("open-interview-rune");
+        let target_exe = dir.join("voice2voice-rune");
         fs::write(&target_exe, b"old-binary-v0.1.0").unwrap();
         let backup = swap_binary_with_rollback(&target_exe, &staged).unwrap();
         assert_eq!(fs::read(&target_exe).unwrap(), new_bytes);

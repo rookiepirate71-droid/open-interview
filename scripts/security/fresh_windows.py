@@ -1,4 +1,4 @@
-"""Run on an independent Windows runner with authenticated #59 stage evidence."""
+"""Run on an independent Windows runner with paired build evidence."""
 
 import argparse
 import json

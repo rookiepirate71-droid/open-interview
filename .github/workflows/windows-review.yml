@@ -1,60 +1,48 @@
-name: Windows review preflight
+name: Windows preview review
+
 on:
-  push:
-    branches: [security/offline-prototype-review]
+  pull_request:
     paths:
-      - scripts/security/standard-user.ps1
       - .github/workflows/windows-review.yml
+      - scripts/security/standard-user.ps1
       - scripts/security/*windows.py
+  workflow_call:
+    outputs:
+      rune:
+        value: ${{ jobs.build.outputs.rune }}
+      blood:
+        value: ${{ jobs.build.outputs.blood }}
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+
 permissions:
   contents: read
+
 jobs:
-  preflight:
-    name: Verify pinned desktops as a standard user
+  build:
+    uses: ./.github/workflows/windows-preview.yml
+
+  review:
+    name: Verify packaged desktops as a standard user
+    needs: build
     runs-on: windows-2025
-    timeout-minutes: 9
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           sparse-checkout: scripts/security
-      - name: Check preinstalled runtimes and synthetic ZIPs as a standard user
-        run: ./scripts/security/standard-user.ps1
-      - name: Generate one-job recipient
-        run: |
-          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=review-$env:GITHUB_RUN_ID" -keyout "$env:RUNNER_TEMP/review.key" -out public.pem 2>$null
-          if ($LASTEXITCODE) { throw "Recipient generation failed" }
-          python -c "import hashlib,os,pathlib,secrets; t=secrets.token_hex(32); (pathlib.Path(os.environ['RUNNER_TEMP'])/'once').write_text(t); pathlib.Path('challenge.sha256').write_text(hashlib.sha256(t.encode()).hexdigest())"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Test the verifier with synthetic ZIPs
+        run: python -B -m unittest discover -s scripts/security -p test_verify_windows.py -v
+      - name: Fetch only the artifact from this build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: public-recipient
-          path: |
-            public.pem
-            challenge.sha256
-          retention-days: 1
-          if-no-files-found: error
-      - name: Receive authenticated ciphertext and verify transport digest
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: stage
+      - name: Check provenance, layout, dependencies and both agent sessions
+        env:
+          RUNE_SHA256: ${{ needs.build.outputs.rune }}
+          BLOOD_SHA256: ${{ needs.build.outputs.blood }}
         run: |
-          try {
-            $handler = [Net.Http.HttpClientHandler]::new()
-            $handler.AllowAutoRedirect = $false
-            $client = [Net.Http.HttpClient]::new($handler)
-            $client.DefaultRequestHeaders.Add('X-Review', [IO.File]::ReadAllText("$env:RUNNER_TEMP/once"))
-            $client.Timeout = [timespan]::FromSeconds(60)
-            for ($i = 0; $i -lt 50; $i++) {
-              $reply = $client.GetAsync('https://8346-66f8ea681575.replicas.dev/pair').GetAwaiter().GetResult()
-              if ($reply.StatusCode -eq 200) { break }
-              if ([int]$reply.StatusCode -notin 202,404,409,502,503,504) { throw "Relay HTTP $([int]$reply.StatusCode)" }
-              Start-Sleep 4
-            }
-            if ($reply.StatusCode -ne 200) { throw 'No sealed package before deadline' }
-            [IO.File]::WriteAllBytes("$pwd/pair.cms", $reply.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
-            openssl cms -decrypt -binary -inform DER -in pair.cms -inkey "$env:RUNNER_TEMP/review.key" -out pair.zip
-            if ($LASTEXITCODE) { throw 'Receive failed' }
-          } finally {
-            Remove-Item "$env:RUNNER_TEMP/review.key","$env:RUNNER_TEMP/once" -Force
-          }
-          if ((Get-FileHash pair.zip).Hash -ne 'cb12182e1d9df857f42c1c858ebde433fa03133bdf0568d7facbd50d6aba1a0c') { throw 'Wrong pair' }
-          Expand-Archive pair.zip stage
-      - name: Run verified clients without administrator rights
-        run: ./scripts/security/standard-user.ps1 -Stage stage -Source ebbe1ffa05cc14d3237966b79c3ad50a3fd4cf94 -BuildRun '52192671778' -RuneHash 8cd17c692be4ba1e2ac23298f7505239475a03738ba71a2b45a81d867ced5025 -BloodHash fc528afe68d5aad78ec5434f1b959c83c8ddd10163d71a9aa464ac9e4cd6b49e
+          ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source "$env:GITHUB_SHA" -BuildRun "$env:GITHUB_RUN_ID" -RuneHash "$env:RUNE_SHA256" -BloodHash "$env:BLOOD_SHA256"
