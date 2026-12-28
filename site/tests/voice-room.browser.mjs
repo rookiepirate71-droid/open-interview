@@ -54,6 +54,12 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   });
 
   await page.goto(url);
+  assert.match(await page.title(), /^Voice2Voice/);
+  assert.equal(await page.locator("header .brand").innerText(), "Voice2Voice");
+  assert.match(await page.locator(".intro").innerText(), /voice-to-voice AI wrapper/i);
+  assert.equal(await page.locator("#modes button").count(), 8);
+  assert.equal(await page.locator("#bots button").count(), 6);
+  assert.match(await page.locator("#install").innerText(), /Rune and Blood/);
   const click = id => page.locator("#" + id).click();
   const title = name => page.locator("#live-title").filter({ hasText: name }).waitFor();
   await page.locator("#access").filter({ hasText: "Connected locally" }).waitFor();

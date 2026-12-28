@@ -6,17 +6,26 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from desktop_inference import ANSWERS, fixtures, speech, words
+from desktop_inference import ANSWERS, VOICES, fixtures, speech, words
 
 
 # No reference text, context, custom vocabulary or transcript corrections.
 # Use separate readers so requesting alternatives cannot alter the baseline.
 READ_FIRST = r"""
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-foreach ($limit in 0,10) {
+foreach ($trial in 'baseline','alternates','max-cpu') {
     $r = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]'en-US')
     try {
-        if ($limit) { $r.MaxAlternates = $limit }
+        if ($trial -eq 'alternates') { $r.MaxAlternates = 10 }
+        if ($trial -eq 'max-cpu') {
+            try {
+                $r.UpdateRecognizerSetting('ResourceUsage', 100)
+                if ($r.QueryRecognizerSetting('ResourceUsage') -ne 100) { throw 'unavailable' }
+            } catch {
+                '{"supported":false}'
+                continue
+            }
+        }
         $r.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
         $r.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(850)
         $r.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1200)
@@ -24,7 +33,7 @@ foreach ($limit in 0,10) {
         $result = $r.Recognize([TimeSpan]::FromSeconds(15))
         if (!$result) { throw 'No result' }
         $alternatives = @()
-        if ($limit) {
+        if ($trial -eq 'alternates') {
             $alternatives = @($result.Alternates | ForEach-Object { $_.Text })
         }
         [ordered]@{ top = $result.Text; alternatives = $alternatives } | ConvertTo-Json -Compress
@@ -34,7 +43,7 @@ foreach ($limit in 0,10) {
 
 
 def summarize(output, *, ranks=False):
-    baseline, probe = [json.loads(line) for line in output.decode("utf-8-sig").splitlines()]
+    baseline, probe, high = [json.loads(line) for line in output.decode("utf-8-sig").splitlines()]
     reference = words(ANSWERS[0])
     original = words(baseline["top"])
     top = words(probe["top"])
@@ -47,6 +56,7 @@ def summarize(output, *, ranks=False):
     row = {
         "baseline_exact": original == reference,
         "probe_exact": top == reference,
+        "high_effort_exact": words(high["top"]) == reference if high.get("supported", True) else None,
         "top_changed": original != top,
         "distinct_candidates": len(candidates),
         "exact_position": candidates.index(reference) + 1 if reference in candidates else None,
@@ -63,21 +73,7 @@ def summarize(output, *, ranks=False):
 def trial(voice, rate):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        if voice is None:
-            fixtures(folder)
-        else:
-            # Fixed synthetic inputs only. The reader runs in a separate process.
-            speech(folder, f"""
-            $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-            try {{
-                $s.SelectVoice('{voice}')
-                if ($s.Voice.Name -ne '{voice}') {{ throw 'Unexpected voice' }}
-                $s.Rate = {rate}
-                $s.SetOutputToWaveFile((Join-Path $PWD 'answer-1.wav'))
-                $s.Speak('{ANSWERS[0]}')
-                $s.SetOutputToNull()
-            }} finally {{ $s.Dispose() }}
-            """)
+        fixtures(folder, voice, rate)
         digest = hashlib.sha256((folder / "answer-1.wav").read_bytes()).hexdigest()
         row = summarize(speech(folder, READ_FIRST), ranks=voice is not None)
         return dict(voice=voice, rate=rate, fixture_sha256=digest, **row)
@@ -89,7 +85,7 @@ def main():
     args = parser.parse_args()
     cases = [(None, 0)]
     if args.matrix:
-        cases = [(voice, rate) for voice in ("Microsoft David Desktop", "Microsoft Zira Desktop")
+        cases = [(voice, rate) for voice in VOICES
                  for rate in (0, -1, 1, -2, 2)]
     status = 0
     for voice, rate in cases:

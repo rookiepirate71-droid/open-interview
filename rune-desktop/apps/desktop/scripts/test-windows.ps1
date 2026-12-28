@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$BinaryPath)
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $BinaryPath).Path
-$folder = Join-Path ([IO.Path]::GetTempPath()) ("Open Interview " + [guid]::NewGuid())
+$folder = Join-Path ([IO.Path]::GetTempPath()) ("voice2voice " + [guid]::NewGuid())
 New-Item -Type Directory -Path $folder | Out-Null
 try {
     Add-Type -AssemblyName System.Speech

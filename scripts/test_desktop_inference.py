@@ -7,6 +7,11 @@ from first_turn_diagnostic import summarize
 
 
 class Gates(unittest.TestCase):
+    def test_fixture_arguments_rejected_before_speech(self):
+        for voice, rate in [("unexpected", 0), (None, -3), (qa.VOICES[0], "1"), (None, True)]:
+            with self.assertRaises(ValueError):
+                qa.fixtures(None, voice, rate)
+
     def test_numeric_variant_and_meters(self):
         qa.check_events(["Input|70", *(x.replace("two", "2") for x in qa.EVENTS)])
 
@@ -32,13 +37,17 @@ class Gates(unittest.TestCase):
         miss = "I save my team 2 hours every week"
         hit = qa.ANSWERS[0]
 
-        def inspect(top, alternatives, ranks=False):
-            data = [dict(top=miss), dict(top=top, alternatives=alternatives)]
+        def inspect(top, alternatives, ranks=False, high=None):
+            data = [dict(top=miss), dict(top=top, alternatives=alternatives),
+                    high or dict(supported=False)]
             return summarize("\r\n".join(map(json.dumps, data)).encode(), ranks=ranks)
 
         row = inspect(miss, [miss, miss.replace("2", "two"), hit])
         self.assertEqual(row, dict(baseline_exact=False, probe_exact=False, top_changed=False,
-                                   distinct_candidates=2, exact_position=2))
+                                   distinct_candidates=2, exact_position=2, high_effort_exact=None))
+        budget = inspect(miss, [], high=dict(top=hit))
+        self.assertTrue(budget["high_effort_exact"])
+        self.assertFalse(budget["baseline_exact"])
         self.assertIsNone(inspect(miss, [])["exact_position"])
         ranked = inspect(miss, [miss, "I saved", hit], ranks=True)
         self.assertEqual(ranked["verb_positions"], [2, 3])

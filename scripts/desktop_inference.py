@@ -12,6 +12,7 @@ import tempfile
 import time
 
 ANSWERS = ("I saved my team two hours every week.", "I checked the numbers every day.")
+VOICES = ("Microsoft David Desktop", "Microsoft Zira Desktop")
 QUESTION = "Tell me about a problem you solved for a team. What did you do?"
 PROBE = "You mentioned a number. How did you verify it, and which part was your own contribution?"
 FEEDBACK = ("I heard a quantity and a first person statement. "
@@ -104,10 +105,19 @@ def speech(folder, script):
     return result.stdout
 
 
-def fixtures(folder):
+def fixtures(folder, voice=None, rate=0):
+    # All PowerShell literals come from this fixed list, even for CLI callers.
+    if voice not in (None, *VOICES) or type(rate) is not int or not -2 <= rate <= 2:
+        raise ValueError("unsupported fixture")
+    select = ""
+    if voice:
+        select = f"$s.SelectVoice('{voice}'); if ($s.Voice.Name -ne '{voice}') {{ throw 'voice' }}"
+    if voice or rate:
+        select += f"\n        $s.Rate = {rate}"
     speech(folder, f"""
     $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
     try {{
+        {select}
         $i = 0
         foreach ($text in @('{ANSWERS[0]}','{ANSWERS[1]}')) {{
             $i++
@@ -206,6 +216,7 @@ def main():
     for app in ("rune", "blood"):
         parser.add_argument("--" + app, required=True, type=Path)
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--voice", choices=VOICES, help="synthetic fixture voice (default: Windows default)")
     args = parser.parse_args()
     if os.name != "nt" or args.runs < 1:
         parser.error("requires Windows and positive runs")
@@ -213,12 +224,12 @@ def main():
     hashes = {a: hashlib.sha256(p.read_bytes()).hexdigest() for a, p in apps.items()}
     if hashes["rune"] == hashes["blood"]:
         parser.error("provide distinct desktop executables")
-    print(json.dumps({"sha256": hashes}))
+    print(json.dumps({"sha256": hashes, "voice": args.voice or "system default"}))
     failed = False
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp)
         try:
-            fixtures(source)
+            fixtures(source, args.voice)
         except (OSError, ValueError, subprocess.SubprocessError):
             print(json.dumps({"failure": "fixture_setup"}))
             return 1

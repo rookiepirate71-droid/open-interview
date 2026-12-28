@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - scripts/first_turn_diagnostic.py
+      - scripts/desktop_inference.py
+      - scripts/test_desktop_inference.py
       - .github/workflows/first-turn.yml
 permissions:
   contents: read
@@ -14,6 +16,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Check the validator and synthetic fixture boundaries
+        run: python scripts/test_desktop_inference.py
       - name: Inspect both voices and five rates without starting a desktop
         shell: pwsh
         run: |

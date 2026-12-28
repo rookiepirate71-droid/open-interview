@@ -1,4 +1,4 @@
-//! Reactive application state for the Open Interview Rune desktop application.
+//! Reactive application state for the voice2voice Rune desktop application.
 
 use oi_hardware::{HardwareProfile, ModelRecommendation, probe_local_hardware, recommend_config};
 use oi_installer::{
@@ -112,6 +112,16 @@ pub struct AppState {
 }
 
 impl AppState {
+    pub fn isolated<T>(run: impl FnOnce(Self) -> std::io::Result<T>) -> std::io::Result<T> {
+        // Never open a previous run's vault, even after an interrupted capture.
+        let root = std::env::temp_dir().join(format!("oi-agent-{}", std::process::id()));
+        std::fs::create_dir(&root)?;
+        let state = Self::with_vault_path(None, root.join("vault.json"), root.join("models"));
+        let outcome = run(state);
+        std::fs::remove_dir_all(root)?;
+        outcome
+    }
+
     pub fn new(app_handle: Option<AppHandle<AppState>>) -> Self {
         Self::with_vault_path(
             app_handle,
@@ -340,7 +350,7 @@ impl AppState {
             bytes_total: offer.artifact.size_bytes,
         };
         self.status_toast = format!("Downloading & SHA-256 verifying v{ver}...");
-        let staging_dir = std::env::temp_dir().join("open-interview-rune-updates");
+        let staging_dir = std::env::temp_dir().join("voice2voice-rune-updates");
         let _ = rune::task::spawn("oi-updater-install", move || {
             let h_prog = handle.clone();
             let v_prog = ver.clone();
@@ -357,9 +367,9 @@ impl AppState {
             let result = staged.and_then(|archive| {
                 let extract_dir = staging_dir.join(format!("extract-{ver}"));
                 let bin_name = if cfg!(windows) {
-                    "open-interview-rune.exe"
+                    "voice2voice-rune.exe"
                 } else {
-                    "open-interview-rune"
+                    "voice2voice-rune"
                 };
                 let extracted = extract_binary_from_archive(
                     &archive,

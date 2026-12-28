@@ -37,7 +37,7 @@ binaries. Keep the test machine free of personal profiles and credentials. Recor
 the source revisions, machine, speech pack and build options alongside the JSONL.
 
 ```powershell
-python scripts/desktop_inference.py --rune .\rune\open-interview-rune.exe --blood .\blood\open-interview-blood.exe --runs 5 > inference.jsonl
+python scripts/desktop_inference.py --rune .\rune\voice2voice-rune.exe --blood .\blood\voice2voice-blood.exe --runs 5 > inference.jsonl
 if ($LASTEXITCODE) { throw 'Inspect failed inference gates' }
 ```
 
@@ -71,7 +71,7 @@ With a trusted, offline, already loaded Ollama model on loopback port 11434,
 set `OI_QA_MODEL` to the installed tag. From `rune-desktop` run
 
 ```powershell
-cargo test --locked -p open-interview-rune --bin open-interview-rune installed_model_selects_a_probe -- --ignored --nocapture
+cargo test --locked -p voice2voice-rune --bin voice2voice-rune installed_model_selects_a_probe -- --ignored --nocapture
 ```
 
 Require one executed test. Check the local server's loaded model and generation
@@ -83,9 +83,11 @@ has no equivalent model selector in this revision.
 
 ### Reading speech failures
 
-The fixture uses the default Windows synthesizer. The shared worker loads general
-en-US DictationGrammar, with no answer list. The runner also feeds the same WAVs
-to an independent instance of that grammar before launching either app. Compare
+Keep the system default trial. Repeat with `--voice "Microsoft David Desktop"`
+and `--voice "Microsoft Zira Desktop"` to identify voice-dependent errors.
+The worker gives Windows the spoken question as context for the numeric
+follow-up. It never supplies expected answers. The independent control uses
+the same WAVs with plain en-US dictation for both turns. Compare
 the fixture hashes and control results to the desktop rows. The control is
 diagnostic and never changes the expected text or selects different audio.
 
@@ -122,3 +124,7 @@ and Zira at rates 0, −1, +1, −2 and +2. The one-based `verb_positions` list
 identifies “saved” anywhere in a candidate. `stem_positions` tracks “save”.
 Neither proves a complete match. The job checks that all trials ran and warns
 on baseline misses. It never runs a desktop or changes paired test results.
+
+An independent reader also requests the highest [SAPI CPU budget](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ms717035%28v%3Dvs.85%29).
+`high_effort_exact` is null when the installed recognizer cannot honor that setting.
+This probe changes no shared settings and cannot promote a failed baseline.

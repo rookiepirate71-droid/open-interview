@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Packages the Open Interview (Rune) native macOS binary into an .app bundle,
+# Packages the voice2voice (Rune) native macOS binary into an .app bundle,
 # compressed .tar.gz (used by the auto-updater), optional .dmg, and SHA256SUMS.
 #
 # Usage:
@@ -27,10 +27,10 @@ mkdir -p "$OUT_DIR"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-APP_DIR="$WORK/Open Interview.app"
+APP_DIR="$WORK/voice2voice.app"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
-cp "$BINARY_PATH" "$APP_DIR/Contents/MacOS/open-interview-rune"
-chmod 0755 "$APP_DIR/Contents/MacOS/open-interview-rune"
+cp "$BINARY_PATH" "$APP_DIR/Contents/MacOS/voice2voice-rune"
+chmod 0755 "$APP_DIR/Contents/MacOS/voice2voice-rune"
 
 CLEAN_VER="${VERSION#v}"
 cat > "$APP_DIR/Contents/Info.plist" <<EOF
@@ -39,25 +39,25 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>open-interview-rune</string>
-  <key>CFBundleIdentifier</key><string>org.openinterview.rune</string>
+  <key>CFBundleExecutable</key><string>voice2voice-rune</string>
+  <key>CFBundleIdentifier</key><string>org.voice2voice.rune</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>Open Interview</string>
+  <key>CFBundleName</key><string>voice2voice</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${CLEAN_VER}</string>
   <key>CFBundleVersion</key><string>${CLEAN_VER}</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Open Interview uses your microphone for local or consented BYOK voice practice sessions.</string>
+  <key>NSMicrophoneUsageDescription</key><string>voice2voice uses your microphone for local or consented BYOK voice practice sessions.</string>
 </dict>
 </plist>
 EOF
 
-PKG_STEM="open-interview-rune-${VERSION}-macos-${ARCH_LABEL}"
-tar -C "$WORK" -czf "$OUT_DIR/${PKG_STEM}.tar.gz" "Open Interview.app"
+PKG_STEM="voice2voice-rune-${VERSION}-macos-${ARCH_LABEL}"
+tar -C "$WORK" -czf "$OUT_DIR/${PKG_STEM}.tar.gz" "voice2voice.app"
 
 if command -v hdiutil >/dev/null 2>&1; then
-  hdiutil create -volname "Open Interview" -srcfolder "$APP_DIR" -ov -format UDZO \
+  hdiutil create -volname "voice2voice" -srcfolder "$APP_DIR" -ov -format UDZO \
     "$OUT_DIR/${PKG_STEM}.dmg" >/dev/null
 fi
 
