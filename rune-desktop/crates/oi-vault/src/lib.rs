@@ -15,7 +15,7 @@
 //!   until the user explicitly grants session consent.
 //! - Local Ollama (`http://127.0.0.1:11434`) requires no key and works with 0 GiB VRAM.
 //! - External cloud / OpenAI-compatible system prompts pass through PII pattern redaction
-//!   before leaving the device (matching open-interview BUG-03 fix).
+//!   before leaving the device (matching voice2voice BUG-03 fix).
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -37,6 +37,7 @@ pub const VAULT_CIPHER_SUITE: &str = "chacha20poly1305-hkdf-sha256-v2";
 const NONCE_LEN: usize = 12;
 const SALT_LEN: usize = 32;
 const KEY_LEN: usize = 32;
+// These v2 domain labels are part of the on-disk format. Renaming them breaks existing vaults.
 const MACHINE_IKM_DOMAIN: &[u8] = b"open-interview:oi-vault:v2:machine-ikm:";
 const HKDF_INFO_PREFIX: &[u8] = b"open-interview:oi-vault:v2:chacha20poly1305:provider:";
 const AAD_DOMAIN: &[u8] = b"open-interview:oi-vault:v2:aad";
@@ -126,7 +127,7 @@ impl ProviderId {
             Self::ElevenLabsRealtime => Some("ELEVENLABS_API_KEY"),
             Self::GeminiLive => Some("GEMINI_API_KEY"),
             Self::SarvamAi => Some("SARVAM_API_KEY"),
-            Self::CustomOpenAiCompat => Some("OPEN_INTERVIEW_CUSTOM_API_KEY"),
+            Self::CustomOpenAiCompat => Some("VOICE2VOICE_CUSTOM_API_KEY"),
         }
     }
 
@@ -371,7 +372,19 @@ impl ByokVault {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(|| PathBuf::from("."));
-        base.join("open-interview-rune").join("vault.json")
+        Self::vault_under(&base)
+    }
+
+    fn vault_under(base: &std::path::Path) -> PathBuf {
+        let current = base.join("voice2voice-rune");
+        let previous = base.join("open-interview-rune");
+        if !current.join("vault.json").exists()
+            && !current.join("studio.json").exists()
+            && (previous.join("vault.json").exists() || previous.join("studio.json").exists())
+        {
+            return previous.join("vault.json");
+        }
+        current.join("vault.json")
     }
 
     pub fn load_or_create(path: PathBuf) -> Self {
@@ -498,7 +511,13 @@ impl ByokVault {
             };
         }
         if let Some(env_name) = provider.env_var_name()
-            && let Ok(val) = std::env::var(env_name)
+            && let Some(val) = std::env::var(env_name).ok().or_else(|| {
+                if env_name == "VOICE2VOICE_CUSTOM_API_KEY" {
+                    std::env::var("OPEN_INTERVIEW_CUSTOM_API_KEY").ok()
+                } else {
+                    None
+                }
+            })
         {
             let wrapped = SecretKey::new(val);
             if !wrapped.expose_secret().trim().is_empty() {
@@ -818,6 +837,23 @@ fn open_with_key_and_aad(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reuse_existing_account_until_a_new_account_exists() -> std::io::Result<()> {
+        let base = temp_vault_path("brand");
+        std::fs::create_dir(&base)?;
+        let old = base.join("open-interview-rune");
+        let current = base.join("voice2voice-rune");
+        assert_eq!(ByokVault::vault_under(&base), current.join("vault.json"));
+        std::fs::create_dir(&old)?;
+        std::fs::write(old.join("studio.json"), b"{}")?;
+        assert_eq!(ByokVault::vault_under(&base), old.join("vault.json"));
+        std::fs::write(old.join("vault.json"), b"{}")?;
+        std::fs::create_dir(&current)?;
+        std::fs::write(current.join("studio.json"), b"{}")?;
+        assert_eq!(ByokVault::vault_under(&base), current.join("vault.json"));
+        std::fs::remove_dir_all(base)
+    }
 
     #[test]
     #[cfg(windows)]

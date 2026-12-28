@@ -54,7 +54,7 @@ def sample(exe, rune, frames):
         t = time.perf_counter_ns()
         version = sp.check_output([exe, "--version"], timeout=15, **options)
         row = {"version_ms": elapsed(t)}
-        assert version.startswith(b"open-interview-rune " if rune else b"open-interview-blood ")
+        assert version.startswith(b"voice2voice-rune " if rune else b"voice2voice-blood ")
         t = time.perf_counter_ns()
         with sp.Popen([exe, "--agent"], stdin=sp.PIPE, stdout=sp.PIPE, **options) as p:
             timer = threading.Timer(30, p.kill)
@@ -152,7 +152,7 @@ def main():
     for i in range(-1, args.rounds):
         for index in ((0, 1) if i % 2 == 0 else (1, 0)):
             run = runs[index]
-            row = sample(paths[index], run["version"].startswith("open-interview-rune "),
+            row = sample(paths[index], run["version"].startswith("voice2voice-rune "),
                          bool(args.frames) and i < args.frames)
             if i >= 0:
                 run["samples"].append(row)

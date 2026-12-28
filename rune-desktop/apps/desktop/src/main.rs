@@ -1,11 +1,11 @@
-//! Voice2Voice (Rune) — native GPU-rendered Rust desktop application.
+//! voice2voice (Rune) — native GPU-rendered Rust desktop application.
 //!
 //! Run interactively:
-//!   cargo run -p open-interview-rune
+//!   cargo run -p voice2voice-rune
 //!
 //! Render headless snapshots & element trees (for CI and coding-agent visual checks):
-//!   open-interview-rune --scene studio --snap studio.png --tree studio.json
-//!   open-interview-rune --scene hardware-l4 --snap hardware.png
+//!   voice2voice-rune --scene studio --snap studio.png --tree studio.json
+//!   voice2voice-rune --scene hardware-l4 --snap hardware.png
 
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod account;
@@ -91,10 +91,11 @@ fn parse_cli_flag(args: &[String], flag: &str) -> Option<String> {
 fn maybe_handle_headless_cli() -> bool {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        let ver = std::env::var("OPEN_INTERVIEW_RUNE_VERSION_LABEL")
+        let ver = std::env::var("VOICE2VOICE_RUNE_VERSION_LABEL")
+            .or_else(|_| std::env::var("OPEN_INTERVIEW_RUNE_VERSION_LABEL"))
             .unwrap_or_else(|_| state::APP_VERSION.to_string());
         println!(
-            "open-interview-rune {ver} ({})",
+            "voice2voice-rune {ver} ({})",
             oi_updater::current_target_triple()
         );
         return true;
@@ -123,7 +124,7 @@ fn maybe_handle_headless_cli() -> bool {
         };
         let staging_dir = parse_cli_flag(&args, "--staging-dir")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::env::temp_dir().join("open-interview-rune-self-update"));
+            .unwrap_or_else(|| std::env::temp_dir().join("voice2voice-rune-self-update"));
 
         match oi_updater::apply_update_from_feed(
             &feed_url,
@@ -226,14 +227,14 @@ fn launch() -> std::io::Result<()> {
             }),
         ],
         ..AppSpec::new(
-            "Voice2Voice / Rune",
+            "voice2voice / Rune",
             WINDOW_SIZE,
             || AppState::new(None),
             root_view,
         )
     };
 
-    rune::set_app_id("org.openinterview.rune");
+    rune::set_app_id("org.voice2voice.rune");
     let app = App::new(spec);
     if rune::is_headless() || std::env::args().any(|arg| arg == "--script") {
         return AppState::isolated(|state| {

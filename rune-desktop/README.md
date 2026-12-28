@@ -1,8 +1,8 @@
-# Open Interview — Rune Native Desktop Application
+# voice2voice — Rune Native Desktop Application
 
-A zero-Electron, native GPU-rendered Rust desktop client for **Open Interview**, built on Anomaly's [Rune](https://github.com/anomalyco/rune) UI framework and modeled on the workspace architecture of [`anomalyco/opencode-rune`](https://github.com/anomalyco/opencode-rune).
+A zero-Electron, native GPU-rendered Rust desktop client for **voice2voice**, built on Anomaly's [Rune](https://github.com/anomalyco/rune) UI framework and modeled on the workspace architecture of [`anomalyco/opencode-rune`](https://github.com/anomalyco/opencode-rune).
 
-> **Existing sequential desktop path preserved:** `open-interview/apps/desktop` (Electron/Whisper–Ollama–Piper) remains untouched and regression-tested alongside this native Rune desktop workspace.
+> **Existing sequential desktop path preserved:** `voice2voice/apps/desktop` (Electron/Whisper–Ollama–Piper) remains untouched and regression-tested alongside this native Rune desktop workspace.
 
 Before changing a native compiler, see the [compiler decisions and reproducible checks](../docs/native-builds.md).
 
@@ -31,7 +31,7 @@ rune-desktop/
 ## Quick Start
 
 ```bash
-cd open-interview/rune-desktop
+cd voice2voice/rune-desktop
 
 # Format, lint, and run all 20 unit + headless Rune Runtime UI tests
 cargo fmt --all -- --check
@@ -39,11 +39,11 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
 # Run the interactive GPU desktop app
-cargo run -p open-interview-rune
+cargo run -p voice2voice-rune
 
 # Render headless PNG + element tree snapshots (works on CPU via Mesa Lavapipe Vulkan)
-cargo build -p open-interview-rune
-./target/debug/open-interview-rune --scene studio --snap studio.png --tree studio.json
+cargo build -p voice2voice-rune
+./target/debug/voice2voice-rune --scene studio --snap studio.png --tree studio.json
 ```
 
 Available `--scene` presets: `studio`, `studio-dark`, `hardware`, `hardware-l4`, `installer`, `byok`, `monitor`, `updates`.
@@ -53,8 +53,8 @@ Available `--scene` presets: `studio`, `studio-dark`, `hardware`, `hardware-l4`,
 GitHub OAuth tokens without the `workflow` scope cannot push directly into `.github/workflows/`. To activate automatic CI and multi-OS auto-updating releases (`Linux x64`, `macOS arm64/x64`, `Windows x64`, `SHA256SUMS`, and `latest.json`), run once from a repo owner machine with `workflow` scope:
 
 ```bash
-bash open-interview/rune-desktop/scripts/install-github-workflows.sh
-git add open-interview/.github/workflows/
+bash voice2voice/rune-desktop/scripts/install-github-workflows.sh
+git add voice2voice/.github/workflows/
 git commit -m "ci(rune-desktop): enable automated Rune CI and multi-OS auto-update CD"
 git push
 ```

@@ -11,12 +11,12 @@ $artLicense = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../assets/Med
 $directory = New-Item -ItemType Directory -Force -Path $OutDir
 $label = $Version.TrimStart('v')
 if ($label -notlike '*-windows.*') { $label += '-windows' }
-$name = "open-interview-rune-$label-$Arch.zip"
+$name = "voice2voice-rune-$label-$Arch.zip"
 $zipPath = Join-Path $directory.FullName $name
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
 try {
-    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $exe, "open-interview-rune.exe") | Out-Null
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $exe, "voice2voice-rune.exe") | Out-Null
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $guide, "WINDOWS.md") | Out-Null
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $artLicense, "MediaPipe-LICENSE.txt") | Out-Null
 } finally {

@@ -659,7 +659,7 @@ impl Default for GatewayStatus {
     }
 }
 
-/// Polls the local Open Interview `voice_app/server.py` monitoring endpoint on loopback.
+/// Polls the local voice2voice `voice_app/server.py` monitoring endpoint on loopback.
 pub fn poll_local_gateway(base_url: &str) -> GatewayStatus {
     let url = format!("{}/api/monitor/status", base_url.trim_end_matches('/'));
     let config = ureq::Agent::config_builder()

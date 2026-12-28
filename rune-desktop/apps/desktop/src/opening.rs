@@ -45,7 +45,7 @@ impl Opening {
             .h_full()
             .center()
             .role("button")
-            .label("Voice2Voice. Skip opening")
+            .label("voice2voice. Skip opening")
             .focusable(true)
             .on_press(|s: &mut AppState| s.opening = None)
             .on_mount(|s: &mut AppState, tx| {
@@ -57,7 +57,7 @@ impl Opening {
             .child(scene.opacity(((LENGTH as f32 - self.time) / 0.18).clamp(0., 1.)))
             .child(
                 col().center().gap(16.).pt(112.).opacity(opacity).child(
-                    text("Voice2Voice")
+                    text("voice2voice")
                         .font(TextStyle::new(37., 630.))
                         .color(Color::WHITE),
                 ),

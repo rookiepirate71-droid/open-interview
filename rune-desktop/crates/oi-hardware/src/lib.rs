@@ -1,4 +1,4 @@
-//! Local hardware probing and empirically calibrated Open Interview model recommendations.
+//! Local hardware probing and empirically calibrated voice2voice model recommendations.
 //!
 //! Recommendations and admission limits are anchored to measured workspace benchmarks:
 //! - L4 24 GB NF4 DuetaSpan-7B: 9.84 GiB NVML peak, 57.22 ms p50 / 59.38 ms p95 (<80 ms frame),
@@ -183,7 +183,7 @@ pub fn probe_local_hardware(install_dir: &Path) -> HardwareProfile {
     }
 }
 
-/// Computes the empirically calibrated Open Interview stack recommendation for `hw`.
+/// Computes the empirically calibrated voice2voice stack recommendation for `hw`.
 pub fn recommend_config(hw: &HardwareProfile) -> ModelRecommendation {
     let vram = hw.gpu.vram_total_mib;
     let ram = hw.ram_total_mib;
