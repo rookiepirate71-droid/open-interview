@@ -46,7 +46,9 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
         send({ type: "response.output_audio.delta", item_id: response.id, response_id: response.id,
           delta: Buffer.alloc(9600, 3).toString("base64") });
         // Hold the second reply open until the user interrupts it.
-        if (replies.length !== 2) send({ type: "response.done", response: { ...response, status: "completed" } });
+        if (replies.length !== 2) send({ type: "response.done", response: {
+          ...response, status: "completed", usage: { input_tokens: 32, output_tokens: 8, total_tokens: 40 }
+        } });
       }
       if (msg.type === "response.cancel") cut.resolve(msg.response_id);
     });
@@ -111,7 +113,12 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   await say();
   await title("Your turn");
   assert.deepEqual(replies, ["marin", "cedar", "cedar", "coral", "marin"]);
+  assert.match(await page.innerText("#live-counts"), /2 turns · 4 replies played · 1 interrupted/);
   await click("end");
+  await page.click("#room-usage summary");
+  assert.match(await page.innerText("#usage-turns"), /2 turns · 4 replies played · 1 interrupted/);
+  assert.match(await page.innerText("#usage-tokens"), /160 tokens reported .*4 of 5 requests/);
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
   assert.equal(await page.isChecked("#consent"), false);
   const saved = () => page.evaluate(() => localStorage.getItem("oi.room.v1"));
   assert.deepEqual(JSON.parse(await saved()).data.free_conversation.ratings.sol, [1, 0]);
@@ -120,5 +127,6 @@ test("a three-partner room waits for consent and playback, cuts the queue and fo
   page.once("dialog", dialog => dialog.accept());
   await click("forget");
   assert.equal(await saved(), null);
+  assert.equal(await page.isVisible("#room-usage"), false);
   assert.deepEqual(errors, []);
 });
