@@ -42,7 +42,7 @@ jobs:
             $client.DefaultRequestHeaders.Add('X-Review', [IO.File]::ReadAllText("$env:RUNNER_TEMP/once"))
             $client.Timeout = [timespan]::FromSeconds(60)
             for ($i = 0; $i -lt 50; $i++) {
-              $reply = $client.GetAsync('https://8274-35de42af9630.replicas.dev/pair').GetAwaiter().GetResult()
+              $reply = $client.GetAsync('https://8274-b873ad1282bf.replicas.dev/pair').GetAwaiter().GetResult()
               if ($reply.StatusCode -eq 200) { break }
               if ([int]$reply.StatusCode -ne 202) { throw "Relay HTTP $([int]$reply.StatusCode)" }
               Start-Sleep 4
