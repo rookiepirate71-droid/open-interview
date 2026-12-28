@@ -1,8 +1,11 @@
 import io
+import os
 import unittest
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
-from verify_windows import digest, manifest, verify
+from verify_windows import digest, launch_environment, manifest, verify
 
 
 def fixture(client):
@@ -36,6 +39,20 @@ def hashes(files):
 
 
 class WindowsReview(unittest.TestCase):
+    @patch.dict("os.environ", {"PSModulePath": "user-modules", "PATH": "user-tools",
+                               "SYNTHETIC_SECRET": "never forward"})
+    def test_isolated_launch_environment(self):
+        env = launch_environment("scratch", "Windows", "Program Files")
+        system = Path("Windows") / "System32"
+        self.assertEqual(env["PATH"], str(system))
+        self.assertEqual(env["PSModulePath"].split(os.pathsep), [
+            str(system / "WindowsPowerShell" / "v1.0" / "Modules"),
+            str(Path("Program Files") / "WindowsPowerShell" / "Modules"),
+        ])
+        self.assertNotIn("SYNTHETIC_SECRET", env)
+        for key in ("TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
+            self.assertEqual(env[key], "scratch")
+
     def test_profiles(self):
         for client in ("rune", "blood"):
             files = fixture(client)
@@ -82,7 +99,6 @@ class PairedReview(unittest.TestCase):
     def test_stage(self):
         from contextlib import redirect_stdout
         import json
-        from pathlib import Path
         from tempfile import TemporaryDirectory
         from fresh_windows import inspect_stage
 

@@ -75,6 +75,19 @@ def verify(client, archive, expected, files):
     return payload
 
 
+def launch_environment(profile, system_root, program_files):
+    env = dict.fromkeys(("TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), profile)
+    env["SystemRoot"] = env["WINDIR"] = system_root
+    system32 = Path(system_root) / "System32"
+    env["PATH"] = str(system32)
+    # Rune's capacity probe starts Windows PowerShell. Without a module path,
+    # first-use discovery can write Microsoft/Windows/PowerShell into the cwd.
+    builtin = system32 / "WindowsPowerShell" / "v1.0" / "Modules"
+    machine = Path(program_files) / "WindowsPowerShell" / "Modules"
+    env["PSModulePath"] = os.pathsep.join((str(builtin), str(machine)))
+    return env
+
+
 def smoke(client, payload):
     require(os.name == "nt", "launch requires a clean Windows host")
     requests = [{"op": "state"}, {"op": "click", "key": "toggle-session"},
@@ -90,9 +103,7 @@ def smoke(client, payload):
         for name, data in payload.items():
             (Path(folder) / name).write_bytes(data)
         exe = Path(folder) / f"voice2voice-{client}.exe"
-        env = dict.fromkeys(("TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), profile)
-        env["SystemRoot"] = env["WINDIR"] = os.environ["SystemRoot"]
-        env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+        env = launch_environment(profile, os.environ["SystemRoot"], os.environ["ProgramFiles"])
         print(client, "checking version", flush=True)
         version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
                                  capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)

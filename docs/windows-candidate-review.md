@@ -70,7 +70,12 @@ inventory remaining profile files. Withhold signoff for missing evidence or fail
 
 ### Paired Actions check
 
-The [review workflow](../.github/workflows/windows-review.yml) calls the paired
+On pull requests the [review workflow](../.github/workflows/windows-review.yml)
+downloads only artifact 18036094537 from run 52261838782. It checks both ZIP
+hashes and the original merge commit against pins in the workflow. Expiry
+or mismatch stops the check. There is no fallback build or upload.
+
+For non-PR callers the reusable workflow calls the paired
 build and downloads its immutable artifact ID on a second GitHub-hosted runner.
 The review job gets the two expected SHA-256 values directly from the build job.
 It checks the commit and run ID in the measurements before launching either
@@ -86,3 +91,17 @@ This records runner image, administrator status and installed System32 runtime
 versions before checking both ZIPs and launching --version and --agent. A hosted
 runner can mask missing dependencies. It has development tools and network access
 and does not replicate a clean consumer device. The manual checks above still apply.
+
+### Diagnosing a slow first session
+
+Rune's hardware probe starts Windows PowerShell before the first agent reply.
+On a fresh standard account, stripping the module search path can delay that
+reply and leave a Microsoft/Windows/PowerShell directory under the working
+directory. To check attribution, run the capacity query alone in a separate
+empty directory with the same environment and a new account. Inventory the
+directory before starting any client. Keep the launch test cold by using
+another fresh account. A fast second launch cannot establish first-use behavior.
+
+Keep the 30-second agent timeout and reject every change to installed files
+and directories. Record failures separately for the stripped control and the
+isolated launch. Never copy a developer's module search path into the verifier.
