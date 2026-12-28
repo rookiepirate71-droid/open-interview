@@ -22,23 +22,23 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 52261838782
       - run: python -B -m unittest discover -s scripts/security -p test_verify_windows.py -v
-      - name: Fresh account folders
+      - name: Fresh account standard
         if: always() && !cancelled()
         env:
-          TRIAL: folders
+          TRIAL: standard
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account data
+      - name: Fresh account trustedModules
         if: always() && !cancelled()
         env:
-          TRIAL: data
+          TRIAL: trustedModules
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account common
+      - name: Fresh account identity
         if: always() && !cancelled()
         env:
-          TRIAL: common
+          TRIAL: identity
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account modules
+      - name: Fresh account shell
         if: always() && !cancelled()
         env:
-          TRIAL: modules
+          TRIAL: shell
         run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6

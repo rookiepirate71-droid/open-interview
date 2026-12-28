@@ -108,11 +108,13 @@ def trial(client, payload,variant):
         env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
         variant=Path("mode").read_text().strip()
         variables = {
-            "data": ("PROGRAMDATA",),
-            "common": ("ALLUSERSPROFILE",),
-            "folders": ("PROGRAMDATA","ALLUSERSPROFILE","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","SYSTEMDRIVE","PUBLIC"),
-            "modules": ("PSMODULEPATH",),
+            "identity": ("USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH"),
+            "shell": ("COMSPEC","PATHEXT","OS","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS"),
+            "standard": ("PROGRAMDATA","ALLUSERSPROFILE","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","SYSTEMDRIVE","PUBLIC","COMSPEC","PATHEXT","OS","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH"),
+            "trustedModules": (),
         }
+        if variant=="trustedModules":
+            env["PSModulePath"]=str(Path(env["PATH"])/"WindowsPowerShell/v1.0/Modules")
         for key in variables[variant]:
             if key in os.environ: env[key]=os.environ[key]
         print(client, "checking version", flush=True)
