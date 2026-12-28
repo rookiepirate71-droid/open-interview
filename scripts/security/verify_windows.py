@@ -76,7 +76,9 @@ def verify(client, archive, expected, files):
 
 
 def smoke(client,payload):
-    if client=="blood": return
+    if client=="blood" and Path("mode").read_text().strip() != "normal":
+        print("Blood covered by matching archive evidence")
+        return
     import time
     for variant in [Path("mode").read_text().strip()]:
         print("mode",variant,flush=True)
@@ -125,9 +127,13 @@ def trial(client, payload,variant):
                                  capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
         require(version.stdout.startswith(f"voice2voice-{client} ".encode()), "wrong product")
         print(client, "checking synthetic session", flush=True)
-        result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
+        try:
+            result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
                                 input=b"".join(json.dumps(r).encode() + b"\n" for r in requests),
                                 capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+        finally:
+            print("unexpected directories",sum(f.is_dir() for f in Path(folder).iterdir()))
+            print("directory labels", [f.name for f in Path(folder).rglob("*") if f.is_dir() and f.name.lower() in {"microsoft","windows","powershell","system32","programdata","application data","cache","appdata","temp","fonts","fontconfig","program files","local","roaming","common files","packages","en-us","cryptneturlcache","crypto","assembly","systemcertificates","psreadline","moduleanalysiscache"}])
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         require(len(replies) == len(requests), "unexpected reply count")
         for n, reply in enumerate(replies, 1):

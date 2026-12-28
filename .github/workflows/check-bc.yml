@@ -16,34 +16,34 @@ jobs:
           sparse-checkout: scripts/security
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 18038934316
+          artifact-ids: 18036094537
           merge-multiple: true
           path: stage
           github-token: ${{ github.token }}
-          run-id: 52269741298
+          run-id: 52261838782
       - run: python -B -m unittest discover -s scripts/security -p test_verify_windows.py -v
-      - name: Fresh account normal
-        if: always() && !cancelled()
-        env:
-          TRIAL: normal
-        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 54af699292c719fdbf2a2e037bcc1b9716fe2d03 -BuildRun 52269741298 -RuneHash 1b155d02b4a5d51088e43b2e1ce90c72540825cd3652dcd2bb0354edae24e246 -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account system
-        if: always() && !cancelled()
-        env:
-          TRIAL: system
-        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 54af699292c719fdbf2a2e037bcc1b9716fe2d03 -BuildRun 52269741298 -RuneHash 1b155d02b4a5d51088e43b2e1ce90c72540825cd3652dcd2bb0354edae24e246 -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account profile
-        if: always() && !cancelled()
-        env:
-          TRIAL: profile
-        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 54af699292c719fdbf2a2e037bcc1b9716fe2d03 -BuildRun 52269741298 -RuneHash 1b155d02b4a5d51088e43b2e1ce90c72540825cd3652dcd2bb0354edae24e246 -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
-      - name: Fresh account powershell
-        if: always() && !cancelled()
-        env:
-          TRIAL: powershell
-        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 54af699292c719fdbf2a2e037bcc1b9716fe2d03 -BuildRun 52269741298 -RuneHash 1b155d02b4a5d51088e43b2e1ce90c72540825cd3652dcd2bb0354edae24e246 -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
       - name: Fresh account baseline
         if: always() && !cancelled()
         env:
           TRIAL: baseline
-        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 54af699292c719fdbf2a2e037bcc1b9716fe2d03 -BuildRun 52269741298 -RuneHash 1b155d02b4a5d51088e43b2e1ce90c72540825cd3652dcd2bb0354edae24e246 -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
+        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
+      - name: Fresh account normal
+        if: always() && !cancelled()
+        env:
+          TRIAL: normal
+        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
+      - name: Fresh account system
+        if: always() && !cancelled()
+        env:
+          TRIAL: system
+        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
+      - name: Fresh account profile
+        if: always() && !cancelled()
+        env:
+          TRIAL: profile
+        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
+      - name: Fresh account powershell
+        if: always() && !cancelled()
+        env:
+          TRIAL: powershell
+        run: ./scripts/security/standard-user.ps1 -Stage "$env:GITHUB_WORKSPACE/stage" -Source 04608a78fdc6f0b83296e2de332a1c1bd7fcdcdd -BuildRun 52261838782 -RuneHash a2bbeea8d58a9afaf48feb5be95a18ede5f3bc73a41a25539f37fd7fdd41e39e -BloodHash afe0a908099fcdd8510409f2b1f184e4a5dde809c1038a5d17cdfaef1c67fcb6
