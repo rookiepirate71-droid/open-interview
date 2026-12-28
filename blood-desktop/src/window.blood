@@ -1,0 +1,226 @@
+namespace interview
+
+@derive(Copy)
+priv enum Action { Start, Stop, Clear, Poll(u64), Select(u64), Rate(i64) }
+
+priv const INK: ui.Color = ui.Color.srgb(27u8, 29u8, 57u8, 1.0)
+priv const GREY: ui.Color = ui.Color.srgb(81u8, 88u8, 115u8, 1.0)
+priv const BLUE: ui.Color = ui.Color.srgb(50u8, 57u8, 221u8, 1.0)
+priv const PAPER: ui.Color = ui.Color.srgb(247u8, 248u8, 255u8, 1.0)
+priv const WHITE: ui.Color = ui.Color.srgb(255u8, 255u8, 255u8, 1.0)
+
+priv fn mode_name(i: u64) -> str {
+    match i {
+        0 => "Interview"
+        1 => "Language"
+        2 => "Social skills"
+        3 => "Study"
+        4 => "Speech practice"
+        _ => "Free talk"
+    }
+}
+
+priv fn headline(i: u64) -> str {
+    match i {
+        0 => "Tell your story."
+        1 => "Describe a place."
+        2 => "Meet a colleague."
+        3 => "Explain Raft."
+        4 => "Find the right words."
+        _ => "How was your week?"
+    }
+}
+
+priv fn status(s: Room) -> str {
+    match s.phase {
+        .Idle => headline(s.mode)
+        .Starting => "Getting ready…"
+        .Speaking => if s.answers.len() == 2 { "Your feedback" } else { "Listen to the question" }
+        .Listening => "Your turn"
+        .Complete => "Practice complete"
+        .Stopped => "Practice stopped"
+        .Failed => "Speech unavailable"
+    }
+}
+
+priv fn note(s: Room) -> str {
+    if s.phase == .Failed { return "Check your microphone, speakers and English (US) speech pack." }
+    if s.phase == .Stopped { return "Your microphone is off and the transcript is clear." }
+    if s.phase == .Listening { return "Speak now. Pause when you finish your answer." }
+    if !s.prompt.is_empty() { return s.prompt.clone() }
+    if s.mode == 3 { return "Random election timeouts of 150 to 300 ms help prevent split votes." }
+    if s.phase == .Starting { return "Opening Windows Speech on this device." }
+    "Answer two spoken questions and hear feedback on your response."
+}
+
+priv fn type_style(mut v: ui.View<Action>, pt: f32, color: ui.Color, face: u8) -> ui.StyleId {
+    v.style(ui.Style { color: .Some(color), font: ui.Font.aligned(pt, face, .Left) })
+}
+
+priv fn button(mut v: ui.View<Action>, key: str, label: str, action: Action, selected: bool, width: f32) {
+    let bg = if selected { BLUE } else { WHITE }
+    let fg = if selected { WHITE } else { INK }
+    let font = ui.Font.aligned(15.0, ui.FACE_SEMIBOLD, if width == 192.0 { .Left } else { .Center })
+    let inset = if width == 192.0 { 18.0 } else { (width - v.measure_text(label, font)) * 0.5 }
+    let style = v.style(ui.Style {
+        font
+        pad: ui.Insets.xy(inset, 12.0)
+        bg: .Some(bg)
+        color: .Some(fg)
+        hover_bg: .Some(ui.Color.over_srgb(bg, fg, 0.08))
+        pressed_bg: .Some(ui.Color.over_srgb(bg, fg, 0.16))
+        radius: if width == 192.0 { 12.0 } else { 22.0 }
+        focus_for: v.scope_id().child(key)
+    })
+    v.button_box(key, label, .Fixed { pt: width }, .Fixed { pt: 44.0 }, style, action)
+}
+
+// Nested curves form a braided voice mark. The worker supplies amplitude alone.
+priv fn signal(mut c: ui.canvas.Ctx, level: u64) {
+    let amp = 1.0 + 0.22 * level.to_f32() / 100.0
+    for i in 0..96u64 {
+        let t = i.to_f32() / 95.0
+        let a = t.to_f64() * 6.2831853
+        let x = std.f64.cos(a).to_f32()
+        let y = std.f64.sin(a).to_f32()
+        let top = ui.canvas.Pt.new(163.0 + 86.0 * x, 130.0 + 90.0 * amp * y)
+        let bottom = ui.canvas.Pt.new(201.0 + 78.0 * y, 130.0 - 93.0 * amp * x)
+        let ink = ui.Color.mix_srgb(BLUE, ui.Color.srgb(125u8, 185u8, 255u8, 1.0), t)
+        let style = ui.canvas.StrokeStyle { width: 1.35, ink, caps: ui.CAP_ROUND }
+        c.quad_bezier(top, ui.canvas.Pt.new(170.0 + 162.0 * y, 130.0 - 115.0 * x), bottom, style)
+        c.quad_bezier(bottom, ui.canvas.Pt.new(182.0 - 153.0 * x, 130.0 - 145.0 * y), top, style)
+    }
+}
+
+priv fn draw(s: Room, mut v: ui.View<Action>) {
+    let root = v.style(ui.Style { bg: .Some(PAPER) })
+    let side = v.style(ui.Style { bg: .Some(WHITE), pad: ui.Insets.xy(24.0, 30.0) })
+    let panel = v.style(ui.Style { pad: ui.Insets.xy(36.0, 30.0) })
+    let small = type_style(mut v, 13.0, GREY, ui.FACE_MEDIUM)
+    let label = type_style(mut v, 15.0, INK, ui.FACE_SEMIBOLD)
+    let big = type_style(mut v, 35.0, INK, ui.FACE_SEMIBOLD)
+    let body = v.style(ui.Style { color: .Some(GREY), font: ui.Font.aligned(16.0, ui.FACE_REGULAR, .Center) })
+    v.row("app", ui.Box { h: .Fill, style: root }) { mut v =>
+        v.col("side", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fill, style: side, gap: 8.0 }) { mut v =>
+            v.text("brand", "voice2voice", type_style(mut v, 22.0, BLUE, ui.FACE_SEMIBOLD))
+            v.text("version", "Blood preview", small)
+            v.spacer("before", .Fill, .Fixed { pt: 32.0 })
+            v.text("modes", if active(s) { "Mode locked during practice" } else if !s.answers.is_empty() { "Clear to change mode" } else { "Practice modes" }, small)
+            for i in 0..6u64 {
+                if active(s) || !s.answers.is_empty() {
+                    v.text("locked-$i", mode_name(i), if i == s.mode { label } else { small })
+                } else {
+                    button(mut v, "mode-$i", mode_name(i), .Select(i), i == s.mode, 192.0)
+                }
+            }
+            v.space()
+            v.text("speed", "Voice speed", small)
+            if !active(s) {
+                v.row("rate", ui.Box { gap: 6.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+                    button(mut v, "slower", "Slower", .Rate(-1), false, 70.0)
+                    v.text("rate-value", "${s.rate}", label)
+                    button(mut v, "faster", "Faster", .Rate(1), false, 70.0)
+                }
+            } else { v.text("fixed-rate", "${s.rate}", label) }
+        }
+        v.col("studio", ui.Box { w: .Fill, h: .Fill, gap: 16.0, style: panel }) { mut v =>
+            v.row("bar", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+                v.text("mode", mode_name(s.mode), label)
+                v.text("engine", "Windows Speech   /   English (US)", small)
+            }
+            v.col("practice", ui.Box { align: .Center, justify: .Center, h: .Fill, gap: 16.0 }) { mut v =>
+                if s.answers.is_empty() {
+                    v.canvas("signal", ui.Size { w: 360.0, h: 260.0 }) { mut c, _ => signal(mut c, s.level) }
+                }
+                v.text("headline", status(s), big)
+                v.text_box("note", note(s), .Fill, .Hug, body)
+                if s.mode == 3 && active(s) {
+                    v.text("notes", "Raft uses a random timeout of 150 to 300 ms to avoid split votes.", small)
+                }
+                v.row("actions", ui.Box { justify: .Center, gap: 10.0 }) { mut v =>
+                    if active(s) { button(mut v, "stop", "Stop practice", .Stop, true, 200.0) }
+                    else if s.phase == .Complete || !s.answers.is_empty() {
+                        button(mut v, "clear", "Clear transcript", .Clear, true, 200.0)
+                    } else { button(mut v, "start", "Start with microphone", .Start, true, 228.0) }
+                }
+                if !s.answers.is_empty() {
+                    v.scroll("answers", ui.Box { h: .Fixed { pt: 202.0 }, gap: 14.0 }) { mut v =>
+                        for i in 0..s.answers.len() {
+                            v.text("answer-$i", "You  /  ${i + 1}", label)
+                            v.text_box("words-$i", s.answers[i], .Fill, .Hug, small)
+                        }
+                    }
+                }
+            }
+            v.text("privacy", if active(s) { "Press Esc to stop and clear this practice." } else { "Speech stays on this device. No recordings are saved." }, small)
+        }
+    }
+    if active(s) { v.key(ui.KeyIn.Escape, ui.Mods {}, .Stop) }
+}
+
+priv fn update(mut s: Room, action: Action) -> bool {
+    if s.preview { return false }
+    match action {
+        .Start => {
+            if active(s) || !s.answers.is_empty() { return false }
+            reset(mut s, .Starting)
+        }
+        .Poll(epoch) => return active(s) && epoch == s.epoch
+        .Stop => {
+            if !active(s) { return false }
+            reset(mut s, .Stopped)
+        }
+        .Clear => {
+            if active(s) { return false }
+            reset(mut s, .Idle)
+        }
+        .Select(i) => {
+            if active(s) || !s.answers.is_empty() || i >= 6 { return false }
+            reset(mut s, .Idle)
+            s.mode = i
+        }
+        .Rate(delta) => {
+            if active(s) { return false }
+            s.rate = std.num.clamp(s.rate + delta, -3, 3)
+        }
+    }
+    true
+}
+
+priv fn on(mut s: Room, move action: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<Action> needs { Speech, std.sys.Stdio } {
+    if !update(mut s, action) { return move cmds }
+    match action {
+        .Start => {
+            if Speech.start(s.mode, s.rate, "") == 0 { fail_session(mut s) }
+            else { cmds.after(std.time.millis(35), .Poll(s.epoch)) }
+        }
+        .Poll(epoch) => {
+            pump(mut s, epoch, false)
+            if active(s) { cmds.after(std.time.millis(35), .Poll(epoch)) }
+            else { let _ = Speech.stop() }
+        }
+        .Stop => { let _ = Speech.stop() }
+        _ => {}
+    }
+    move cmds
+}
+
+test "headless renders stay read-only" {
+    let s = Room { preview: true }
+    assert !update(mut s, .Start)
+    assert !update(mut s, .Rate(-1))
+    assert !update(mut s, .Select(3))
+    assert !active(s) && s.mode == 0 && s.rate == 0
+}
+
+priv fn run_window(preview: bool, example: bool) -> u8 needs { ui.WindowHost, Speech, std.sys.Stdio } {
+    let sh = ui.Window.open(1040.0, 720.0, "voice2voice / Blood", .Light, .Standard {})
+    if !sh.is_open() { return 2u8 }
+    defer sh.close()
+    let _ = sh.set_min_size(900.0, 650.0)
+    let scene = ui.Scene.new<Action>(1040.0, 720.0)
+    let state = Room { preview }
+    if preview && example { replay(mut state) }
+    sh.run_with(mut scene, mut state, 16u64, draw, on)
+    0u8
+}

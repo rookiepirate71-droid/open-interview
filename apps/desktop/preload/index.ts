@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { ExtractionProgress, ModelDownloadProgress } from "../../../packages/shared/src/desktopApi";
+import type { DuplexPreviewEvent, ExtractionProgress, ModelDownloadProgress } from "../../../packages/shared/src/desktopApi";
 import type { IpcChannel } from "../../../packages/shared/src/ipcChannels";
 import type { IpcEventChannel } from "../../../packages/shared/src/ipcChannels";
 import type { DesktopApi } from "../../../packages/shared/src/desktopApi";
@@ -129,6 +129,37 @@ const desktopApi: DesktopApi = {
       "rubric:approve" satisfies IpcChannel<"rubric", "approve">,
       versionId,
     ),
+  duplexAvailable: () => ipcRenderer.invoke("duplex:available" satisfies IpcChannel<"duplex", "available">),
+  startExperimentalDuplex: (rubricVersionId, consent) =>
+    ipcRenderer.invoke("duplex:start" satisfies IpcChannel<"duplex", "start">, rubricVersionId, consent),
+  duplexFrame: (sessionId, frame) =>
+    ipcRenderer.invoke("duplex:frame" satisfies IpcChannel<"duplex", "frame">, sessionId, frame),
+  duplexSubscribeOutput: (sessionId) =>
+    ipcRenderer.invoke("duplex:subscribe-output" satisfies IpcChannel<"duplex", "subscribeOutput">, sessionId),
+  duplexAckOutput: (sessionId, deliveryId) =>
+    ipcRenderer.invoke("duplex:ack-output" satisfies IpcChannel<"duplex", "ackOutput">, sessionId, deliveryId),
+  duplexInterrupt: (sessionId) =>
+    ipcRenderer.invoke("duplex:interrupt" satisfies IpcChannel<"duplex", "interrupt">, sessionId),
+  duplexResume: (sessionId) =>
+    ipcRenderer.invoke("duplex:resume" satisfies IpcChannel<"duplex", "resume">, sessionId),
+  duplexClose: (sessionId) =>
+    sessionId === undefined
+      ? ipcRenderer.invoke("duplex:close" satisfies IpcChannel<"duplex", "close">)
+      : ipcRenderer.invoke("duplex:close" satisfies IpcChannel<"duplex", "close">, sessionId),
+  onDuplexEvent: (listener) => {
+    const channel = "duplex:event" satisfies IpcEventChannel;
+    const handler = (_event: Electron.IpcRendererEvent, value: DuplexPreviewEvent) => {
+      if (!value || typeof value.sessionId !== "string") return;
+      if (value.type === "clear" || value.type === "failure") listener(value);
+      else if (value.type === "audio" && value.pcm instanceof Float32Array &&
+               Number.isSafeInteger(value.deliveryId) && value.deliveryId > 0 &&
+               Number.isSafeInteger(value.turnId) && value.turnId >= 0 &&
+               Number.isSafeInteger(value.version) && value.version >= 0 &&
+               Number.isFinite(value.expiresAt) && value.expiresAtMs === value.expiresAt * 1000) listener(value);
+    };
+    ipcRenderer.on(channel, handler);
+    return () => ipcRenderer.removeListener(channel, handler);
+  },
   startSession: (model, rubricVersionId, practice, brainProviderId, candidateBrief, answerMode) =>
     ipcRenderer.invoke(
       "voice:start" satisfies IpcChannel<"voice", "start">,

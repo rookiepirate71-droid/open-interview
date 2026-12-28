@@ -1,0 +1,46 @@
+name: Blood desktop
+
+on:
+  pull_request:
+    branches:
+      - qualia/duplex-live-integration-20261202
+      - 'voice/**'
+    paths:
+      - 'blood-desktop/**'
+      - 'experiments/desktop/dictation.ps1'
+      - 'rune-desktop/apps/desktop/src/speech.ps1'
+      - 'rune-desktop/apps/desktop/src/meter.cs'
+      - 'rune-desktop/apps/desktop/scripts/test-windows.ps1'
+      - '.github/workflows/blood-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Blood on Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: anomalyco/blood
+          ref: f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+          path: .blood-source
+          sparse-checkout: |
+            pkg/ui
+            pkg/abi
+            pkg/verify
+          persist-credentials: false
+      - name: Check archive contents and deterministic metadata
+        run: python blood-desktop/test_package_windows.py
+      - name: Compare synthetic dictation with and without the preceding prompt
+        shell: powershell
+        timeout-minutes: 3
+        run: ./experiments/desktop/dictation.ps1
+      - name: Build, package and verify replay, agent controls and synthetic Windows speech
+        shell: pwsh
+        run: ./blood-desktop/package-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/.blood-source"

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5fc">
+  <title>Voice2Voice — Real-time AI voice rooms</title>
+  <meta name="description" content="Talk with one to three AI voices in real time. Choose a partner, build a group and switch between eight modes, from free talk to debate.">
+  <meta property="og:title" content="Talk it through with Voice2Voice">
+  <meta property="og:description" content="One-to-one conversations and group chats with AI voices. Choose who joins, adjust the pace and interrupt at any time.">
+  <meta property="og:image" content="https://voice-voice.online/public/voice/crystal.webp">
+  <link rel="canonical" href="https://voice-voice.online/">
+  <link rel="icon" href="./public/voice/mark.svg">
+  <link rel="preload" as="font" href="./public/voice/sans.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="./public/voice/serif.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./src/voice/studio.css">
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@graph":[
+      {"@type":"SoftwareApplication","name":"Voice2Voice","applicationCategory":"CommunicationApplication","operatingSystem":"Web, Windows, Linux","url":"https://voice-voice.online/"},
+      {"@type":"FAQPage","mainEntity":[
+        {"@type":"Question","name":"Where does my voice go?","acceptedAnswer":{"@type":"Answer","text":"The microphone check stays in your browser. Joining a voice room sends audio to OpenAI Realtime. The app saves no recordings."}},
+        {"@type":"Question","name":"How do groups work?","acceptedAnswer":{"@type":"Answer","text":"Pick two or three AI partners. They respond in turn, hear each other and take turns going first. Each partner uses its own billed session."}}
+      ]}
+    ]
+  }
+  </script>
+  <script type="module" src="./src/voice/studio.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#studio">Skip to room setup</a>
+  <svg aria-hidden="true" class="definitions" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11a7 7 0 0014 0m-7 7v4m-3 0h6"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+  </svg>
+  <header class="shell mast">
+    <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="38" height="38" alt="Five blue waveform strokes">Voice2Voice</a>
+    <nav aria-label="Sections">
+      <a href="#studio">Studio</a>
+      <a href="#demo">Film</a>
+      <a href="#features">How it works</a>
+      <a href="#install">Desktop</a>
+      <a href="https://voice-voice.online/docs/">Docs <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="outline github" href="https://github.com/rookiepirate71-droid/voice2voice">GitHub <svg class="icon ne" aria-hidden="true"><use href="#arrow"/></svg></a>
+  </header>
+  <main id="content">
+    <section class="shell hero" aria-labelledby="title">
+      <div class="intro">
+        <p class="kicker"><span class="signal"></span> Voice-to-voice AI wrapper</p>
+        <h1 id="title">Talk it<br><em>through.</em></h1>
+        <p class="lede">Speak with one AI partner or bring up to three into a group chat. Practise a language, debate an idea or just talk.</p>
+        <div class="actions">
+          <a class="primary" href="#studio">Set up a room <svg class="icon se" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <button class="plain" id="quick-mic"><svg class="icon" aria-hidden="true"><use href="#mic"/></svg> Test your mic</button>
+        </div>
+      </div>
+      <div class="specimen">
+        <div id="art">
+          <img src="./public/voice/crystal.webp" width="1800" height="1800" fetchpriority="high" alt="Six clusters of cobalt and translucent crystals linked in a floating molecular ring">
+          <canvas id="particles" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="voice-dial" aria-label="Choose a solo voice" role="group">
+        <button id="prev" aria-label="Previous voice"><svg class="icon back" aria-hidden="true"><use href="#arrow"/></svg></button>
+        <div aria-live="polite"><span id="dial-count">01 / 06</span><strong id="dial-name">Mira</strong><span id="dial-role">Coach</span></div>
+        <button id="next" aria-label="Next voice"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+    </section>
+
+    <section id="studio" class="section shell" aria-labelledby="room-heading">
+      <div class="section-head">
+        <h2 id="room-heading">Your <em>room.</em></h2>
+        <button class="outline" id="tune"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg> Voice settings</button>
+      </div>
+      <noscript>Enable JavaScript to use a live audio room. The desktop app is available below.</noscript>
+      <div class="desk">
+        <div class="modes">
+          <h3>Choose a mode</h3>
+          <div id="modes" role="group" aria-label="Practice mode"></div>
+        </div>
+        <div class="people">
+          <h3>Who’s joining?</h3>
+          <div class="switcher" role="group" aria-label="Room size">
+            <button id="solo" aria-pressed="true">One to one</button>
+            <button id="group" aria-pressed="false">Group</button>
+          </div>
+          <div id="bots" role="group" aria-label="AI partners"></div>
+          <p class="hint" id="reason"></p>
+          <button class="link" id="suggest"></button>
+        </div>
+        <div class="join">
+          <span class="kicker" id="lineup">Mira</span>
+          <h3 id="mode-title">Free talk</h3>
+          <p id="prompt"></p>
+          <div id="context" hidden>
+            <button id="source" class="link">Add a source</button>
+            <span id="source-name"></span>
+          </div>
+          <div class="level">
+            <button id="check" class="plain"><svg class="icon" aria-hidden="true"><use href="#mic"/></svg> Check mic</button>
+            <button id="access" class="link">Connect</button>
+          </div>
+          <p class="hint" id="cost"></p>
+          <label class="check"><input type="checkbox" id="consent"><span id="approve">I agree to send live audio to OpenAI and pay for usage.</span></label>
+          <button id="join" class="primary">Join room <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+          <p id="status" class="notice" role="status"></p>
+          <details id="room-usage" hidden>
+            <summary>Last room</summary>
+            <p id="usage-turns"></p>
+            <p id="usage-audio"></p>
+            <p id="usage-tokens"></p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" id="demo" aria-labelledby="film-title">
+      <div class="section-head">
+        <h2 id="film-title">A lamp <em>for rain.</em></h2>
+        <span class="kicker">Pitch room · 27s · Silent</span>
+      </div>
+      <div class="screening">
+        <video width="1280" height="720" controls playsinline preload="none" poster="./public/voice/pitch.jpg" aria-labelledby="film-title" aria-describedby="film-about">
+          <source src="./public/voice/pitch.mp4" type="video/mp4">
+          <a href="./public/voice/pitch.mp4">Download the film</a>
+        </video>
+        <div class="questions">
+          <p id="film-about">A founder rehearses a pitch. Sol asks the awkward question. Mira catches the line worth keeping. Watch the second take in this illustrated conversation.</p>
+          <details>
+            <summary>Read the scene</summary>
+            <p><strong>You</strong> · I built a lamp that turns blue before it rains.</p>
+            <p><strong>Sol</strong> · Why a lamp? My phone already tells me that.</p>
+            <p><strong>You</strong> · The moment I check my phone, I lose ten minutes.</p>
+            <p><strong>Mira</strong> · There. That’s your opening line.</p>
+            <p><strong>You</strong> · I lose ten minutes every time I check the weather. So I built a lamp.</p>
+          </details>
+          <details>
+            <summary>Behind the scenes</summary>
+            <p>We grew the crystal ring in <a href="https://www.blender.org/">Blender</a> and animated the surrounding particles with C++ and WebAssembly. The studio draws them in WebGL.</p>
+            <a href="./public/voice/choir.mp4">Watch the crystal loop · 7s</a>
+            <p>Two voices meet in a waveform drawn in <a href="https://github.com/anomalyco/blood">Blood Language</a> and rendered in <a href="https://github.com/anomalyco/bloodshot">Bloodshot Studio</a>.</p>
+            <a href="./public/voice/signal.mp4">Watch the crossing voices · 2.5s</a>
+          </details>
+          <a class="link" href="#posters">Download the posters ↓</a>
+        </div>
+      </div>
+    </section>
+    <section class="section shell information" id="features">
+      <h2>Before you <em>talk.</em></h2>
+      <div class="questions">
+        <details><summary>What do I need to join?</summary><p>You can try the microphone check and set up a room here. For a live conversation, use your own OpenAI Realtime access. Run the <a href="https://github.com/rookiepirate71-droid/voice2voice#voice-rooms">local companion</a> or open Connect voice to supply a short-lived key for each partner.</p></details>
+        <details><summary>Where does my voice go?</summary><p>The microphone check stays in your browser. Joining a voice room sends audio to <a href="https://platform.openai.com/docs/guides/realtime">OpenAI Realtime</a>. The app saves no recordings. Check the provider’s <a href="https://platform.openai.com/docs/guides/your-data">data controls</a> before sharing anything sensitive.</p></details>
+        <details><summary>How do groups work?</summary><p>Pick two or three AI partners. They respond in turn, hear each other and take turns going first. Each partner uses its own billed session. Speak over a reply or press Interrupt to bring the whole room back to you.</p></details>
+        <details><summary>Can I control the pace?</summary><p>Yes. Adjust speed, waiting time and how easily the room hears quiet speech. Turn off automatic interruptions or choose manual turns to decide exactly when your microphone is live.</p></details>
+        <details><summary>What does the room remember?</summary><p>Learning starts off. Choose one session or this browser to adapt pause timing and suggest partners from thumbs up or down. Pause learning or delete local counters in Voice settings. Anyone using the same browser profile can see those preferences.</p></details>
+      </div>
+    </section>
+    <section class="section shell" id="posters" aria-labelledby="print-title">
+      <div class="section-head">
+        <h2 id="print-title">Room <em>posters.</em></h2>
+        <span class="kicker">1800 × 2400 · JPG</span>
+      </div>
+      <div class="prints">
+        <a download href="./public/voice/room-01.jpg"><img loading="lazy" src="./public/voice/room-01.jpg" width="1800" height="2400" alt="Cobalt crystals on a pale background. Rehearse out loud with Mira."><span>Talk it through. <span aria-hidden="true">↓</span></span></a>
+        <a download href="./public/voice/room-02.jpg"><img loading="lazy" src="./public/voice/room-02.jpg" width="1800" height="2400" alt="Close-up of the crystal chain against blue. Let Sol question your pitch."><span>A second take. <span aria-hidden="true">↓</span></span></a>
+        <a download href="./public/voice/room-03.jpg"><img loading="lazy" src="./public/voice/room-03.jpg" width="1800" height="2400" alt="Three overlapping circles on lime. Invite two partners into one room."><span>One idea. Three voices. <span aria-hidden="true">↓</span></span></a>
+      </div>
+    </section>
+    <section class="section shell information" id="install">
+      <h2>On your <em>desktop.</em></h2>
+      <div class="downloads">
+        <p>For local voice practice on Windows, choose Rune for profiles and visual feedback or Blood for a lightweight two-question session. Both use English (US) Windows Speech.</p>
+        <div class="actions">
+          <a class="outline" href="https://voice-voice.online/desktop.html#install">Compare Rune and Blood ↗</a>
+          <a class="outline" href="https://voice-voice.online/dashboard/">Desktop dashboard ↗</a>
+        </div>
+        <a class="link" href="https://voice-voice.online/docs/install/">Installation guide ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <a class="brand" href="#top"><img src="./public/voice/mark.svg" width="32" height="32" alt="Blue audio waveform">Voice2Voice</a>
+    <a href="https://voice-voice.online/docs/">Docs ↗</a>
+    <a href="https://voice-voice.online/dashboard/">Desktop dashboard ↗</a>
+    <a href="https://github.com/rookiepirate71-droid/voice2voice">Source ↗</a>
+  </footer>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">Voice settings</h2><button data-close aria-label="Close settings">×</button></div>
+    <form id="settings-form">
+      <div class="fields">
+        <label>Audio model<select name="model"></select></label>
+        <label>Reply style<select name="style"></select></label>
+        <label>Reply length<select name="length"><option value="brief">Brief</option><option value="detailed">Detailed</option></select></label>
+        <label>Speaking speed <output id="speed-out"></output><input type="range" min="0.7" max="1.3" step="0.05" name="speed"></label>
+      </div>
+      <div id="voice-fields" class="fields"></div>
+      <h3>Microphone</h3>
+      <div class="fields">
+        <label>When to send<select name="turns"><option value="auto">After a pause</option><option value="manual">When I press Send</option></select></label>
+        <label>Pause <output id="silenceMs-out"></output><input type="range" name="silenceMs" min="300" max="1800" step="50"></label>
+        <label>Speech threshold <output id="threshold-out"></output><input type="range" name="threshold" min="-65" max="-20"></label>
+        <span class="hint">Lower thresholds pick up quieter voices and more background noise.</span>
+      </div>
+      <label class="check"><input type="checkbox" name="bargeIn">Let me speak over a reply</label>
+      <label class="check"><input type="checkbox" name="captions">Show AI captions while we talk</label>
+      <h3>Personalization</h3>
+      <label>Learn from pauses and ratings<select name="learning"><option value="off">Off</option><option value="session">This room only</option><option value="device">Remember on this browser</option><option value="paused">Use saved preferences without learning</option></select></label>
+      <p class="hint">Learning changes pause timing and partner suggestions. It never changes the model, participant count or response limit. Audio and transcripts stay out of the saved profile.</p>
+      <label>Mood check-in<select name="mood">
+        <option value="off">Off</option>
+        <option value="report">Self-report only</option>
+        <option value="personal">Match my own labeled examples</option>
+      </select></label>
+      <p class="hint">Self-reports disappear on your next turn. Personal matching compares volume and pauses with your own labels. It needs three examples each for two moods. A match can be wrong. It never affects replies or scoring.</p>
+      <p class="hint">Choose this room only for temporary training. Remembering on this browser saves label counts and averages per mode. Anyone using this browser profile can see them.</p>
+      <details class="data"><summary>Review saved preferences</summary>
+        <pre id="data-view"></pre>
+        <button id="forget-mood" type="button" class="link" hidden>Delete mood examples</button>
+        <button id="forget" type="button" class="link">Delete saved preferences</button>
+      </details>
+      <p id="settings-notice" class="notice" role="status"></p>
+      <button type="submit" class="primary">Apply settings</button>
+    </form>
+  </dialog>
+
+  <dialog id="keys" aria-labelledby="keys-title">
+    <div class="dialog-head"><h2 id="keys-title">Connect voice</h2><button data-close aria-label="Close connection settings">×</button></div>
+    <div id="local-guide">
+      <p>Set <code>OPENAI_API_KEY</code> in your terminal. From the <a href="https://github.com/rookiepirate71-droid/voice2voice">Voice2Voice repository</a>, start the local companion with Node 24.</p>
+      <pre>node voice/serve.mjs</pre>
+      <p>Open the private link it prints. It creates a short-lived key for each selected voice.</p>
+      <details id="temporary">
+        <summary>I have short-lived keys</summary>
+        <p>Enter one fresh Realtime client secret per partner. Permanent API keys are rejected. These fields clear when you join or change the room.</p>
+        <div id="tokens"></div>
+      </details>
+    </div>
+    <p id="connected" hidden>The local companion is connected. Your permanent API key stays in its process.</p>
+    <p class="hint">Check <a href="https://openai.com/api/pricing/" target="_blank" rel="noopener">provider pricing ↗</a> before joining. Group replies use more audio than a solo exchange.</p>
+    <button class="primary" data-close>Back to setup</button>
+  </dialog>
+
+  <dialog id="sources" aria-labelledby="sources-title">
+    <div class="dialog-head"><h2 id="sources-title">One source</h2><button data-close aria-label="Close source panel">×</button></div>
+    <p>Give the room a public job description, a study page or a topic. Each lookup uses your Context.dev account and may use credits.</p>
+    <button class="outline" id="sign-in">Sign in to Context.dev ↗</button>
+    <div id="research" hidden>
+      <label>Look up<select id="kind"><option value="url">One public page</option><option value="query">One search result</option></select></label>
+      <label>Public URL or topic<input id="topic" type="text" autocomplete="off" maxlength="2048" placeholder="https://voice-voice.online/docs/modes/"></label>
+      <button class="outline" id="lookup">Run one lookup</button>
+      <div id="evidence" hidden>
+        <a id="citation" rel="noopener noreferrer" target="_blank"></a>
+        <p id="passage"></p>
+        <label class="check"><input id="attach" type="checkbox">Share this excerpt and source with OpenAI for the next room only</label>
+      </div>
+      <button class="link" id="disconnect">Disconnect and clear</button>
+      <a class="link" href="https://www.context.dev/dashboard/api-keys" target="_blank" rel="noopener">Revoke access ↗</a>
+    </div>
+    <p id="source-notice" role="status"></p>
+    <button class="primary" data-close>Back to setup</button>
+  </dialog>
+
+  <dialog id="live" aria-labelledby="live-title">
+    <div id="live-art"></div>
+    <span class="kicker" id="live-mode"></span>
+    <h2 id="live-title" role="status">Opening room…</h2>
+    <p id="live-info"></p>
+    <p id="live-counts"></p>
+    <meter min="0" max="1" id="meter" value="0" aria-label="Sound level"></meter>
+    <p id="caption" aria-live="polite"></p>
+    <div class="actions controls">
+      <button id="turn" class="primary" hidden>Start turn</button>
+      <button id="mute" class="outline" hidden>Mute</button>
+      <button id="cut" class="outline" hidden>Interrupt</button>
+      <button id="end" class="end">End room</button>
+    </div>
+    <details id="turn-review" hidden>
+      <summary>My last turn</summary>
+      <p id="quality" class="hint"></p>
+      <form id="mood-form" hidden>
+        <label>How did you feel?<select id="mood-label" required></select></label>
+        <button class="outline" type="submit">Label my own voice</button>
+      </form>
+      <p id="mood-note" class="hint"></p>
+    </details>
+    <details id="vote" hidden>
+      <summary id="rate-label">Rate this reply</summary>
+      <button id="yes" class="outline">Helpful</button>
+      <button id="no" class="outline">Try another</button>
+    </details>
+  </dialog>
+</body>
+</html>

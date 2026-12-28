@@ -1,0 +1,16 @@
+Package {
+    name: "interview"
+    entry: "interview.main"
+    caps: [.Env, .Stdio, .Clock]
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["oi_voice_*"]
+        windows: Link {
+            c_sources: ["worker.c"]
+            c_flags: ["-std=c23", "-DWIN32_LEAN_AND_MEAN", "-DUNICODE", "-D_UNICODE"]
+        }
+    } }
+}

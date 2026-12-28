@@ -1,0 +1,112 @@
+namespace captions
+
+priv fn cue(mut out: str, speaker: str, from: u64, until: u64, line: str) {
+    out.push(speaker)
+    out.push(", ")
+    std.text.push_u64(mut out, from)
+    out.push(" to ")
+    std.text.push_u64(mut out, until)
+    out.push(" ms. ")
+    out.push(line)
+    out.push("\n")
+}
+
+/// Estimated timing for synthetic turns. Width is in UTF-8 bytes. Keep oversized words intact.
+priv fn render(speaker: str, text: str, start: u64, width: u64) -> str {
+    let output = ""
+    let line = ""
+    let from = start
+    let until = start
+    for word in text.split(" ") {
+        if word.len == 0 { continue }
+        if line.len > 0 && line.len + 1 + word.len > width {
+            cue(mut output, speaker, from, until, line)
+            line = ""
+            from = until
+        }
+        if line.len > 0 { line.push(" ") }
+        line.push(word)
+        until += 400
+    }
+    if line.len > 0 { cue(mut output, speaker, from, until, line) }
+    output
+}
+
+priv fn interview(width: u64) -> str {
+    let question = render("Interviewer", "How did you test the change?", 0, width)
+    let answer = render("Candidate", "I checked keyboard navigation first.", 3000, width)
+    "$question$answer"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(interview(18))?
+}
+
+priv fn checked_size(width: u64) -> u64 {
+    let actual = interview(width)
+    let expected = if width == 18 {
+        "Interviewer, 0 to 1600 ms. How did you test\nInterviewer, 1600 to 2400 ms. the change?\nCandidate, 3000 to 4200 ms. I checked keyboard\nCandidate, 4200 to 5000 ms. navigation first.\n"
+    } else {
+        "Interviewer, 0 to 2400 ms. How did you test the change?\nCandidate, 3000 to 4200 ms. I checked keyboard\nCandidate, 4200 to 5000 ms. navigation first.\n"
+    }
+    assert actual == expected
+    actual.len
+}
+
+pub fn bench_interview(mut b: std.perf.Bencher) -> u64 {
+    let bytes: u64 = 0
+    let width: u64 = 18
+    while b.step() {
+        bytes = bytes.wrapping_add(checked_size(width.black_box()))
+        width = if width == 18 { 28 } else { 18 }
+    }
+    bytes.black_box()
+}
+
+test "benchmark checks both layouts" {
+    assert checked_size(18) > checked_size(28)
+}
+
+test "wrap at word boundaries" {
+    assert render("A", "one two three", 0, 7) == "A, 0 to 800 ms. one two\nA, 800 to 1200 ms. three\n"
+}
+
+test "silence produces no cue" {
+    assert render("A", "", 0, 18) == ""
+    assert render("A", "   ", 0, 18) == ""
+}
+
+test "spaces do not advance time" {
+    assert render("B", "  yes   please  ", 200, 10) == "B, 200 to 1000 ms. yes please\n"
+}
+
+test "long word remains intact" {
+    assert render("A", "keyboard now", 0, 4) == "A, 0 to 400 ms. keyboard\nA, 400 to 800 ms. now\n"
+}
+
+test "non-ASCII words stay intact even past the byte limit" {
+    assert render("A", "café 東京", 0, 5) == "A, 0 to 400 ms. café\nA, 400 to 800 ms. 東京\n"
+}
+
+pub fn bench_long_answer(mut b: std.perf.Bencher) -> u64 {
+    let answer = ""
+    for _ in 0..40u64 { answer.push("I checked the numbers every day. ") }
+    let bytes: u64 = 0
+    while b.step() {
+        let cues = render("Candidate", answer, 0, 18u64.black_box())
+        assert cues.ends_with("96000 ms. numbers every day.\n")
+        bytes = bytes.wrapping_add(cues.len)
+    }
+    bytes.black_box()
+}
+
+test "all eighty long answer cues retain order and times" {
+    let answer = ""
+    let expected = ""
+    for i in 0..40u64 {
+        answer.push("I checked the numbers every day. ")
+        let ms = i * 2400
+        expected.push("Candidate, $ms to ${ms + 1200} ms. I checked the\nCandidate, ${ms + 1200} to ${ms + 2400} ms. numbers every day.\n")
+    }
+    assert render("Candidate", answer, 0, 18) == expected
+}

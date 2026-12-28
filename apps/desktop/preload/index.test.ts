@@ -83,6 +83,14 @@ describe("preload API", () => {
     await api.getRubric("id");
     await api.saveRubric({ name: "name", rubric: {} as never, sources: [] });
     await api.approveRubric("id");
+    await api.duplexAvailable!();
+    await api.startExperimentalDuplex!("id", true);
+    await api.duplexFrame!("session", new Float32Array());
+    await api.duplexSubscribeOutput!("session");
+    await api.duplexAckOutput!("session", 1);
+    await api.duplexInterrupt!("session");
+    await api.duplexResume!("session");
+    await api.duplexClose!("session");
     await api.startSession("model");
     await api.submitAudio(new Uint8Array());
     await api.submitText("text");

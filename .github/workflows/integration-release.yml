@@ -1,0 +1,102 @@
+name: Integration prerelease
+
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+      && format('Integration prerelease backfill ({0})', inputs.merge_sha)
+      || format('Integration prerelease ({0})', github.event.workflow_run.head_sha) }}
+
+on:
+  workflow_run:
+    workflows:
+      - Voice and privacy
+    types:
+      - completed
+    branches:
+      - qualia/duplex-live-integration-20261202
+  workflow_dispatch:
+    inputs:
+      merge_sha:
+        description: Full 40-character merge commit SHA on qualia/duplex-live-integration-20261202
+        required: true
+        type: string
+      ci_run_id:
+        description: Completed successful "Voice and privacy" workflow run ID for merge_sha
+        required: true
+        type: string
+      dry_run:
+        description: Preview the release payload without creating a tag or release
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: integration-release
+  queue: max
+
+jobs:
+  publish:
+    name: Publish source-only prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: >-
+      github.repository_id == '1477107940' &&
+      github.repository == 'rookiepirate71-droid/voice2voice' &&
+      (
+        (
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'qualia/duplex-live-integration-20261202' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.path == '.github/workflows/voice.yml'
+        ) ||
+        (
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/qualia/duplex-live-integration-20261202'
+        )
+      )
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Check out trusted integration history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: refs/heads/qualia/duplex-live-integration-20261202
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Publish verified integration prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          WR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WR_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_MERGE_SHA: ${{ inputs.merge_sha }}
+          INPUT_CI_RUN_ID: ${{ inputs.ci_run_id }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            args=(
+              --sha "$INPUT_MERGE_SHA"
+              --ci-run-id "$INPUT_CI_RUN_ID"
+              --current-run-id "$CURRENT_RUN_ID"
+              --manual
+            )
+            if [ "$INPUT_DRY_RUN" != "false" ]; then
+              args+=(--preview)
+            fi
+          else
+            args=(
+              --sha "$WR_HEAD_SHA"
+              --ci-run-id "$WR_RUN_ID"
+              --current-run-id "$CURRENT_RUN_ID"
+            )
+          fi
+          python3 .github/integration-release/publish.py "${args[@]}"

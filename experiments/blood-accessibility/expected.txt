@@ -1,0 +1,4 @@
+Interviewer, 0 to 1600 ms. How did you test
+Interviewer, 1600 to 2400 ms. the change?
+Candidate, 3000 to 4200 ms. I checked keyboard
+Candidate, 4200 to 5000 ms. navigation first.
