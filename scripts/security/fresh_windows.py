@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 from verify_windows import require, smoke, verify
 
@@ -56,9 +57,24 @@ if __name__ == "__main__":
     parser.add_argument("run")
     parser.add_argument("--rune-sha256", required=True)
     parser.add_argument("--blood-sha256", required=True)
+    parser.add_argument("--scratch", type=Path)
     args = parser.parse_args()
+    if args.scratch:
+        tempfile.tempdir = str(args.scratch.resolve(strict=True))
     pins = {"rune": args.rune_sha256, "blood": args.blood_sha256}
     inventory()
+    failed = []
     for client, payload in inspect_stage(args.stage, args.source, args.run, pins).items():
-        smoke(client, payload)
+        try:
+            smoke(client, payload)
+        except Exception as error:
+            import traceback
+            frame = traceback.extract_tb(error.__traceback__)[-1]
+            print(client, type(error).__name__, Path(frame.filename).name, frame.lineno,
+                  "winerror", getattr(error, "winerror", None),
+                  "exit", getattr(error, "returncode", None), flush=True)
+            failed.append(client)
+            continue
         print(client, "fresh folder version and synthetic agent session passed")
+    if failed:
+        raise SystemExit(1)

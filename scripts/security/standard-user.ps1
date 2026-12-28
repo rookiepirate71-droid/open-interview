@@ -14,6 +14,9 @@ try {
     New-Item -Type Directory -Path $root | Out-Null
     icacls $root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "*$($user.SID):(OI)(CI)RX" | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot secure review directory' }
+    $scratch = New-Item -Type Directory -Path "$root/scratch"
+    icacls $scratch.FullName /grant "*$($user.SID):(OI)(CI)M" | Out-Null
+    if ($LASTEXITCODE) { throw 'Cannot prepare standard user scratch directory' }
     Copy-Item "$PSScriptRoot/*windows.py" $root
     $arguments = '-B -u -m unittest -v test_verify_windows'
     if ($Stage) {
@@ -22,7 +25,7 @@ try {
             throw 'Invalid candidate pins'
         }
         Copy-Item -LiteralPath $Stage -Destination "$root/stage" -Recurse
-        $arguments = "-B -u fresh_windows.py stage $Source $BuildRun --rune-sha256 $RuneHash --blood-sha256 $BloodHash"
+        $arguments = "-B -u fresh_windows.py --scratch scratch stage $Source $BuildRun --rune-sha256 $RuneHash --blood-sha256 $BloodHash"
     }
     $cred = [pscredential]::new("$env:COMPUTERNAME\$account", $password)
     function Invoke-ReviewProcess([string]$CommandLine) {

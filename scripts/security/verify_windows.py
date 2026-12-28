@@ -78,19 +78,23 @@ def smoke(client, payload):
                 {"op": "speech", "line": "Answer|Synthetic follow-up"},
                 {"op": "speech", "line": "Complete|Done"},
                 {"op": "click", "key": "clear-transcript"}]
-    with tempfile.TemporaryDirectory(prefix="Desktop review ") as folder:
+    print(client, "preparing clean install", flush=True)
+    with (tempfile.TemporaryDirectory(prefix="Desktop review ") as folder,
+          tempfile.TemporaryDirectory(prefix="Test profile ") as profile):
         for name, data in payload.items():
             (Path(folder) / name).write_bytes(data)
         exe = Path(folder) / f"open-interview-{client}.exe"
-        env = {k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "USERPROFILE",
-                                         "APPDATA", "LOCALAPPDATA", "WINDIR")}
+        env = dict.fromkeys(("TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), profile)
+        env["SystemRoot"] = env["WINDIR"] = os.environ["SystemRoot"]
         env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+        print(client, "checking version", flush=True)
         version = subprocess.run([str(exe), "--version"], cwd=folder, env=env, timeout=15,
-                                 capture_output=True, check=True)
+                                 capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
         require(version.stdout.startswith(f"open-interview-{client} ".encode()), "wrong product")
+        print(client, "checking synthetic session", flush=True)
         result = subprocess.run([str(exe), "--agent"], cwd=folder, env=env, timeout=30,
                                 input=b"".join(json.dumps(r).encode() + b"\n" for r in requests),
-                                capture_output=True, check=True)
+                                capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         require(len(replies) == len(requests), "unexpected reply count")
         for n, reply in enumerate(replies, 1):
