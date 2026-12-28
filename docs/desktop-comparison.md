@@ -28,3 +28,103 @@ Record OS, CPU, RAM, tool versions, source commits, fixture, build flags, run co
 Change one bottleneck at a time. Rerun the same checks against the original and the candidate. Keep a change only if it improves a measured cost without breaking the voice or privacy checks. A faster build does not establish a faster conversation. List unavailable features alongside the measurements and retain the baseline when the comparison is inconclusive.
 
 Ship parallel previews with distinct filenames, a commit reference and SHA-256 checksums. Do not redirect the stable updater. The [source prereleases](../.github/workflows/integration-release.yml) remain independent of desktop downloads.
+
+## Independent inference gates
+
+On an offline Windows x64 test account with English (US) recognition and a default
+Windows voice, run from the repository root with Python 3.10+ and both extracted
+binaries. Keep the test machine free of personal profiles and credentials. Record
+the source revisions, machine, speech pack and build options alongside the JSONL.
+
+```powershell
+python scripts/desktop_inference.py --rune .\rune\voice2voice-rune.exe --blood .\blood\voice2voice-blood.exe --runs 5 > inference.jsonl
+if ($LASTEXITCODE) { throw 'Inspect failed inference gates' }
+```
+
+* **replay** drives both packaged agents with injected speech. Require ordered
+  replies, an inactive session after stop, rejection of a late answer, recovery
+  from worker error, two answers, completion and clear. The deliberate rejection
+  makes exit 1 mandatory. No speech engine or model runs here.
+* **corrupt** supplies an invalid second WAV. Require one answer, an error,
+  failure exit and no completion or feedback file. **voice** then starts fresh
+  processes using identical synthesized answers. Require all words (allow 2/two,
+  case and punctuation), the verification question, matching spoken and completed
+  feedback events, and recognizable audio in all three output files. Recognition
+  of output audio checks intelligibility only at the nonempty transcript level.
+  These paths exercise Windows Speech and scripted branching. Neither runs an LLM.
+* Require every row including warmup to pass. Keep failures visible. Per-case
+  summaries exclude warmup and failed samples. Timings cover process creation
+  through exit, excluding fixture generation and output re-recognition. Rune
+  buffers speech events until worker exit. Do not use stdout arrival for turn
+  latency. Compare only equivalent passing runs. No speed threshold is assumed.
+
+The runner uses disposable directories and reports hashes, counts, timings and
+failure codes. This does not prove absence of egress, retained OS state or orphan
+workers. Verify those separately with OS tracing on the isolated machine.
+Other modes, UI interaction, physical devices and stale events during a new
+session remain separate gates. Run `python scripts/test_desktop_inference.py`
+on any platform to test the validator against synthetic replies.
+
+### Rune live selector
+
+With a trusted, offline, already loaded Ollama model on loopback port 11434,
+set `OI_QA_MODEL` to the installed tag. From `rune-desktop` run
+
+```powershell
+cargo test --locked -p voice2voice-rune --bin voice2voice-rune installed_model_selects_a_probe -- --ignored --nocapture
+```
+
+Require one executed test. Check the local server's loaded model and generation
+activity independently. Record model digest and hardware. The test times metadata
+and generation together, requires a valid label and one grounded follow-up, and
+rejects reuse of the turn. It cannot authenticate a server or judge whether the
+label was optimal. The ordinary selector test uses a mock HTTP listener. Blood
+has no equivalent model selector in this revision.
+
+### Reading speech failures
+
+Keep the system default trial. Repeat with `--voice "Microsoft David Desktop"`
+and `--voice "Microsoft Zira Desktop"` to identify voice-dependent errors.
+The worker gives Windows the spoken question as context for the numeric
+follow-up. It never supplies expected answers. The independent control uses
+the same WAVs with plain en-US dictation for both turns. Compare
+the fixture hashes and control results to the desktop rows. The control is
+diagnostic and never changes the expected text or selects different audio.
+
+Each voice row reports per-answer exact and semantic flags, event routing and
+output audio separately when available. The semantic diagnostic accepts only
+the observed present-tense variants of “saved” and “checked” in these otherwise
+identical answers. It cannot establish equivalent meaning for arbitrary speech.
+A changed tense still fails strict recognition and returns a nonzero exit.
+The suffix in recognition_2 or recognition_5 is the zero-based event index.
+Summary passes count measured sessions satisfying each check. Missing evidence
+contributes no passes. Only strict successes enter latency percentiles.
+
+### First-turn diagnostic without desktop launches
+
+On the offline Windows test account, run `python scripts/first_turn_diagnostic.py`.
+Compare its WAV digest to `fixture_sha256["answer-1.wav"]` in the paired evidence.
+Use only matching inputs for direct comparison. This generates the original
+fixture and decodes it twice with separate en-US dictation engines. The first
+uses default settings. The second requests up to ten alternatives. Neither
+reader receives a prompt, answer list or transcript. Python compares the
+returned text after both readers finish and emits no transcript.
+
+Exit 1 means the baseline missed the exact sentence even if an alternative
+matched. Exit 2 means the diagnostic failed. Check `top_changed` before
+interpreting `exact_position` (one-based, selected result first, repeated
+normalized phrases counted once). A null position means the reference was
+absent from the returned list. This cannot distinguish acoustic from language
+model errors. Never substitute an alternative into an interview or count it
+toward the strict gate.
+
+Use `--matrix` for the standalone Windows diagnostic job. This mode logs only
+generated synthetic speech hypotheses, normalized for comparison, for David
+and Zira at rates 0, −1, +1, −2 and +2. The one-based `verb_positions` list
+identifies “saved” anywhere in a candidate. `stem_positions` tracks “save”.
+Neither proves a complete match. The job checks that all trials ran and warns
+on baseline misses. It never runs a desktop or changes paired test results.
+
+An independent reader also requests the highest [SAPI CPU budget](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ms717035%28v%3Dvs.85%29).
+`high_effort_exact` is null when the installed recognizer cannot honor that setting.
+This probe changes no shared settings and cannot promote a failed baseline.
