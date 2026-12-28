@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from verify_windows import require, smoke, verify
+from verify_windows import ReviewFailure, require, smoke, verify
 
 
 def inspect_stage(stage, source, run, expected):
@@ -67,6 +67,10 @@ if __name__ == "__main__":
     for client, payload in inspect_stage(args.stage, args.source, args.run, pins).items():
         try:
             smoke(client, payload)
+        except ReviewFailure as error:
+            print(client, "review failed", str(error), flush=True)
+            failed.append(client)
+            continue
         except Exception as error:
             import traceback
             frame = traceback.extract_tb(error.__traceback__)[-1]

@@ -13,9 +13,13 @@ import tempfile
 import zipfile
 
 
+class ReviewFailure(ValueError):
+    """Only fixed diagnostic labels belong in the public build log."""
+
+
 def require(condition, message):
     if not condition:
-        raise ValueError(message)
+        raise ReviewFailure(message)
 
 
 def digest(data):
@@ -102,13 +106,21 @@ def smoke(client, payload):
         for n, reply in enumerate(replies, 1):
             require(reply["n"] == n and reply["ok"] is True, "agent rejected step")
         states = [reply["state"] for reply in replies]
-        require(states[0]["active"] is False and states[0]["answers"] == 0
-                and states[1]["active"] is True and states[-2]["active"] is False
-                and states[-2]["answers"] == 2 and states[-1]["answers"] == 0,
-                "unexpected synthetic session state")
-        require(set(os.listdir(folder)) == payload.keys()
-                and all((Path(folder) / k).read_bytes() == v for k, v in payload.items()),
-                "installation changed during launch")
+        require(states[0]["active"] is False and states[0]["answers"] == 0, "expected idle state")
+        require(states[1]["active"] is True, "start did not activate session")
+        require(states[-2]["active"] is False, "session did not finish")
+        require(states[-2]["answers"] == 2, "answer count before clear")
+        require(states[-1]["answers"] == 0, "answer count after clear")
+        added = set(os.listdir(folder)) - payload.keys()
+        # Restrict output to extensions. Never log user names or absolute paths.
+        if added:
+            print(client, "extra entries", len(added), "directories",
+                  sum((Path(folder) / k).is_dir() for k in added),
+                  "known extensions", sorted({Path(k).suffix.lower() for k in added}
+                                             & {".log", ".json", ".txt", ".tmp", ".dmp"}))
+        require(set(os.listdir(folder)) == payload.keys(), "installation file list changed")
+        require(all((Path(folder) / k).read_bytes() == v for k, v in payload.items()),
+                "installation file contents changed")
 
 
 if __name__ == "__main__":
