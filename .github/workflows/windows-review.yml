@@ -2,7 +2,11 @@ name: Windows preview review
 
 on:
   pull_request:
+    branches: [qualia/duplex-live-integration-20261202]
     paths:
+      - .github/workflows/windows-preview.yml
+      - experiments/desktop/windows.py
+      - experiments/desktop/test_windows.py
       - .github/workflows/windows-review.yml
       - scripts/security/standard-user.ps1
       - scripts/security/*windows.py

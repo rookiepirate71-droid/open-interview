@@ -1,11 +1,6 @@
 name: Paired Windows preview
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/windows-preview.yml
-      - experiments/desktop/windows.py
-      - experiments/desktop/test_windows.py
   workflow_call:
     outputs:
       rune:
