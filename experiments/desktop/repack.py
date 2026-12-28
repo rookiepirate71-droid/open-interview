@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import zipfile
 
@@ -31,14 +32,18 @@ def repack(source, dest):
             shutil.copyfile(archive, folder / archive.name)
             continue
         new = folder / archive.name.replace("-x64.zip", "-guide2-x64.zip")
-        guide = Path(__file__).resolve().parents[2] / "rune-desktop/WINDOWS.md"
+        # Keep the verified baseline independent of subsequent guide edits.
+        guide = subprocess.check_output(
+            ["git", "show", "665f466e599d334d4208a62b444cf9f12a0d76a1:rune-desktop/WINDOWS.md"],
+            cwd=Path(__file__).resolve().parents[2],
+        )
         with zipfile.ZipFile(archive) as old, zipfile.ZipFile(new, "x") as out:
             for name, expected in record["payload"].items():
                 data = old.read(name)
                 if sha(data) != expected:
                     raise ValueError(name)
                 if name == "WINDOWS.md":
-                    data = guide.read_text(encoding="utf-8").replace("\n", "\r\n").encode()
+                    data = guide.replace(b"\n", b"\r\n")
                     record["payload"][name] = sha(data)
                 out.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)
         record.update(archive=new.name, bytes=new.stat().st_size, sha256=sha(new.read_bytes()))

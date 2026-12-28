@@ -1,8 +1,8 @@
-# Open Interview Rune for Windows x64
+# Voice2Voice Rune for Windows x64
 
 Windows Preview 4 opens with two particle portraits that fold into the Open Interview mark. Click or press Escape, Enter or Space to go straight to Studio. To skip future openings, use **Settings → General → Reduce motion**. The orb uses the synthesized question’s audio levels and the Windows recognizer’s microphone levels. The studio is turn-based. Feedback uses local rules and does not grade candidates.
 
-[Open the documentation](https://rookiepirate71-droid.github.io/open-interview/docs/) or use the book icon at the bottom of the sidebar.
+[Open the documentation](https://voice-voice.online/docs/) or use the book icon at the bottom of the sidebar.
 
 ## Run
 
@@ -83,4 +83,4 @@ separately before enabling speakerphone use.
 
 ## Opening artwork
 
-The particle portraits use a modified [MediaPipe canonical face mesh](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj), distributed under Apache 2.0. See MediaPipe-LICENSE.txt in the ZIP. Open Interview samples the mesh into two moving point clouds in Blender. No camera, face scan or microphone is used during startup. [Rendering source and instructions](https://github.com/rookiepirate71-droid/open-interview/blob/gh-pages/tools/MOTION.md).
+The particle portraits use a modified [MediaPipe canonical face mesh](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj), distributed under Apache 2.0. See MediaPipe-LICENSE.txt in the ZIP. Open Interview samples the mesh into two moving point clouds in Blender. No camera, face scan or microphone is used during startup. [Rendering source and instructions](https://github.com/rookiepirate71-droid/voice2voice/blob/gh-pages/tools/MOTION.md).

@@ -1,21 +1,23 @@
 name: Paired Windows preview
 on:
   push:
-    branches: [rc/windows-desktops, rc/windows-desktops-build]
+    branches: [rc/windows-desktops]
 permissions:
   contents: read
 jobs:
   compare:
-    if: github.ref_name == 'rc/windows-desktops-build'
     runs-on: windows-2025
     timeout-minutes: 60
     env:
-      SOURCE: dcde6ea74c4e4f24ee10be5d96e6faec9ae72a42
+      SOURCE: ebbe1ffa05cc14d3237966b79c3ad50a3fd4cf94
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          sparse-checkout: experiments/desktop
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/desktop/
+            /rune-desktop/WINDOWS.md
           path: harness
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -56,18 +58,12 @@ jobs:
           rustc -Vv
           cargo build --locked --release -p open-interview-rune
           if ($LASTEXITCODE) { throw 'Rune build failed' }
-          ./apps/desktop/scripts/package-windows.ps1 -BinaryPath target/release/open-interview-rune.exe -OutDir ../../stage/rune -Version 0.2.1-windows.4-rc.dcde6ea
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: f7c332ab23a1fa3adf2b555ef41083460c02b3a1
-          path: packaging
-          sparse-checkout: blood-desktop
-          persist-credentials: false
+          # The sole packaging override is the updated Windows runtime guide.
+          Copy-Item ../../harness/rune-desktop/WINDOWS.md WINDOWS.md -Force
+          Get-FileHash WINDOWS.md | Format-List
+          ./apps/desktop/scripts/package-windows.ps1 -BinaryPath target/release/open-interview-rune.exe -OutDir ../../stage/rune -Version 0.2.1-windows.4-rc.ebbe1ff
       - name: Build, package and smoke test Blood
         run: |
-          foreach ($file in 'package-windows.ps1','package_windows.py','preview.txt','Blood-LICENSE.txt') {
-            Copy-Item "packaging/blood-desktop/$file" src/blood-desktop/
-          }
           ./src/blood-desktop/package-windows.ps1 -BloodSource "$env:GITHUB_WORKSPACE/compiler"
           Copy-Item src/blood-desktop/target/preview stage/blood -Recurse
       - name: Validate archives and run paired measurements
@@ -86,6 +82,12 @@ jobs:
           }
           python qa/scripts/desktop_inference.py --rune verify/rune/open-interview-rune.exe --blood verify/blood/open-interview-blood.exe --runs 5 > stage/inference.jsonl
           if ($LASTEXITCODE) { throw 'Review inference failures' }
+      - name: Log paired archive and manifest digests
+        if: always()
+        run: |
+          Get-ChildItem stage -Recurse -File | ForEach-Object {
+            Write-Output "$((Get-FileHash $_.FullName).Hash)  $($_.Name)"
+          }
       - name: Seal private evidence for the preview reviewer
         if: always()
         run: |
@@ -100,75 +102,4 @@ jobs:
           name: sealed-preview
           path: evidence.cms
           if-no-files-found: error
-          retention-days: 3
-
-  fresh:
-    if: github.ref_name == 'rc/windows-desktops'
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-          sparse-checkout: experiments/desktop
-          path: harness
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: 714da56485a287047a15ae6ce4a2310a155abcf9
-          path: review
-          sparse-checkout: scripts/security
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: dfb3e1c0a7c9e53d162f4b05c61a3ea8216a83c6
-          path: qa
-          sparse-checkout: scripts
-          persist-credentials: false
-      - name: Create a recipient for this job only
-        run: |
-          openssl req -new -x509 -newkey rsa:3072 -nodes -keyout "$env:RUNNER_TEMP/job.key" -out job.pem -days 1 -subj /CN=WindowsRetest
-          if ($LASTEXITCODE) { throw 'Recipient generation failed' }
-          Get-FileHash job.pem | Format-List
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: public-recipient
-          path: job.pem
-          retention-days: 1
-      - name: Receive sealed pair and check digest before unpacking
-        run: |
-          $url = "https://8419-e943c7424cdf.replicas.dev/$env:GITHUB_RUN_ID.cms"
-          try {
-            for ($i = 0; $i -lt 90; $i++) {
-              try {
-                Invoke-WebRequest $url -OutFile pair.cms -TimeoutSec 60
-                break
-              } catch { Start-Sleep 8 }
-            }
-            openssl cms -decrypt -binary -inform DER -in pair.cms -inkey "$env:RUNNER_TEMP/job.key" -out pair.tar
-            if ($LASTEXITCODE) { throw 'Transfer failed' }
-          } finally { Remove-Item "$env:RUNNER_TEMP/job.key" -Force }
-          if ((Get-FileHash pair.tar).Hash -ne '57b9d83acdc807f6eebf3d39c48a159a8dd29bda2ccca995c517f782cda179f7') { throw 'Unexpected bundle' }
-          tar -xf pair.tar
-      - name: Verify both archives and launch from fresh folders
-        run: |
-          python review/scripts/security/fresh_windows.py revised dcde6ea74c4e4f24ee10be5d96e6faec9ae72a42 52125277196 --rune-sha256 abc35664eeb0c564b78ca1fb53f1aad37edfbf55aaee59b4725120cf42dc35bb --blood-sha256 487c9c7c32b6e903cfdd4fa8e041a377898518189273469c57033a91530ff35a
-      - name: Repeat strict speech and compare direct dictation
-        run: |
-          foreach ($app in 'rune','blood') {
-            $zip = Get-ChildItem "revised/$app/*.zip"
-            Expand-Archive -LiteralPath $zip.FullName -DestinationPath "retest/$app"
-          }
-          python qa/scripts/desktop_inference.py --rune retest/rune/open-interview-rune.exe --blood retest/blood/open-interview-blood.exe --runs 5 > retest.jsonl
-          if ($LASTEXITCODE) { throw 'Review strict failures in sealed evidence' }
-      - name: Seal diagnostics including failed rows
-        if: always() && hashFiles('retest.jsonl') != ''
-        run: |
-          openssl cms -encrypt -binary -aes-256-cbc -in retest.jsonl -outform DER -out retest.cms harness/experiments/desktop/recipient.pem
-          if ($LASTEXITCODE) { throw 'Encryption failed' }
-          Get-FileHash retest.cms | Format-List
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && hashFiles('retest.cms') != ''
-        with:
-          name: sealed-retest
-          path: retest.cms
           retention-days: 3
